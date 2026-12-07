@@ -17,7 +17,7 @@ The ERP never handles Cyberzio's money. It reads its plan from the control plane
 1. `npm run admin:install`
 2. Database: the Docker database creates `pawn_admin` on first start (`deploy/postgres-init`). On an existing database run once: `CREATE DATABASE pawn_admin;`
 3. `cp admin-api/.env.example admin-api/.env`, then `npm run keys:generate` and paste the printed lines into `admin-api/.env` and `pawn-ts/.env` (same `CONTROL_PLANE_SECRET` in both).
-4. `npm run admin:migrate` (tables + default plans), then `ADMIN_MPIN=<6 digits> npm run admin:create -- --mobile 98xxxxxxxx --name "Your Name"` (without `ADMIN_MPIN` a random MPIN is printed once; add `--id <n>` to give an existing pre-MPIN team member a mobile and MPIN)
+4. Put `FIRST_ADMIN_MOBILE`, `FIRST_ADMIN_MPIN` (and optionally `FIRST_ADMIN_NAME`) in `admin-api/.env`; `npm run admin:migrate` then makes the tables, default plans and that first owner login (once: an existing login is never reset). Or, after migrating, `ADMIN_MPIN=<6 digits> npm run admin:create -- --mobile 98xxxxxxxx --name "Your Name"` (without `ADMIN_MPIN` a random MPIN is printed once; add `--id <n>` to give an existing pre-MPIN team member a mobile and MPIN)
 5. `npm run dev` now also starts the admin API, its worker and the admin panel.
 
 `GATEWAY_MOCK=1` (development only) gives a test gateway page, so signup and renewals can be tried without real money. The server refuses it when `NODE_ENV=production`.
