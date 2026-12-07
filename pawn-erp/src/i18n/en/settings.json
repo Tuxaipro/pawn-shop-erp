@@ -42,7 +42,8 @@
       "gl": "General ledger",
       "gl_hint": "Chart of accounts, journal entries, and trial balance.",
       "notifications": "Notifications",
-      "notifications_hint": "SMS / reminder processing and notification queue."
+      "notifications_hint": "SMS / reminder processing and notification queue.",
+      "none_licensed": "Your licence does not include any optional modules."
     }
   },
   "preferences": {
@@ -73,15 +74,11 @@
       "audit": "Audit trail"
     },
     "users": {
-      "hint": "Each person signs in with their own email. Their role decides what they can see and do.",
+      "hint": "Each person signs in with their own mobile number and a 6-digit MPIN. Their role decides what they can see and do.",
       "add_title": "Add user",
       "edit_title": "Edit user",
       "list_title": "Users",
       "name": "Name",
-      "email": "Email",
-      "password": "Password",
-      "password_optional": "Leave blank to keep current",
-      "password_required": "Password is required for new users.",
       "role": "User Role",
       "branch": "Branch",
       "no_branch": "All branches (super admin)",
@@ -90,7 +87,19 @@
       "inactive": "Inactive",
       "activate": "Activate",
       "deactivate": "Deactivate",
-      "invite": "Invite user"
+      "mobile": "Mobile number",
+      "mpin": "MPIN",
+      "mpin_hint": "Tell this person their MPIN. They can change it after signing in.",
+      "generate": "Make one",
+      "set_mpin": "Set MPIN",
+      "reset_mpin": "Reset MPIN",
+      "reset_title": "New MPIN for {{name}}",
+      "reset_hint": "This also unlocks the login. Tell {{name}} the new MPIN.",
+      "mpin_saved": "MPIN set for {{name}}",
+      "no_mpin": "No MPIN yet",
+      "locked": "Locked until {{time}}",
+      "mobile_required": "Mobile number is required",
+      "mpin_required": "MPIN is required for new users."
     },
     "roles": {
       "hint": "Six roles with fixed permissions. Super Admin has full access.",

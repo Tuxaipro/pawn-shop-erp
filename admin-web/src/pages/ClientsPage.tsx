@@ -130,7 +130,6 @@ interface ClientDetail {
   shopName: string;
   ownerName: string;
   mobile: string;
-  email: string;
   state: string;
   status: string;
   createdAt: string;
@@ -327,8 +326,6 @@ export function ClientDetailPage() {
             <dd>
               <a href={`tel:+91${c.mobile}`}>+91 {c.mobile}</a>
             </dd>
-            <dt className="text-zinc-500">Email</dt>
-            <dd>{c.email}</dd>
             <dt className="text-zinc-500">Shop address</dt>
             <dd className="truncate">
               <a href={c.shopUrl} target="_blank" rel="noreferrer">

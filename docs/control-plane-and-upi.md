@@ -17,26 +17,30 @@ The ERP never handles Cyberzio's money. It reads its plan from the control plane
 1. `npm run admin:install`
 2. Database: the Docker database creates `pawn_admin` on first start (`deploy/postgres-init`). On an existing database run once: `CREATE DATABASE pawn_admin;`
 3. `cp admin-api/.env.example admin-api/.env`, then `npm run keys:generate` and paste the printed lines into `admin-api/.env` and `pawn-ts/.env` (same `CONTROL_PLANE_SECRET` in both).
-4. `npm run admin:migrate` (tables + default plans), then `npm run admin:create -- --email you@example.com --name "Your Name"`
+4. `npm run admin:migrate` (tables + default plans), then `ADMIN_MPIN=<6 digits> npm run admin:create -- --mobile 98xxxxxxxx --name "Your Name"` (without `ADMIN_MPIN` a random MPIN is printed once; add `--id <n>` to give an existing pre-MPIN team member a mobile and MPIN)
 5. `npm run dev` now also starts the admin API, its worker and the admin panel.
 
 `GATEWAY_MOCK=1` (development only) gives a test gateway page, so signup and renewals can be tried without real money. The server refuses it when `NODE_ENV=production`.
 
 ## Signup → paid → shop ready
 
-1. Landing page → **Sign up**: owner, shop, mobile (WhatsApp code), email, password, state, branches. The password is stored only as a bcrypt hash and passed to the ERP as the hash.
+1. Landing page → **Sign up**: owner, shop, mobile (WhatsApp code), 6-digit MPIN (entered twice; not all-same digits or a straight sequence), state, branches. No email. The MPIN is stored only as a bcrypt hash (cost 10) and passed to the ERP as `ownerMpinHash` with `ownerMobile` (`POST /internal/tenants`); `POST /internal/availability` checks the shop address (`slug`) only.
 2. Plan, cycle, branches and data migration → the total is shown (no GST).
 3. **Pay** creates receipt `PR-YYYY-NNNN` and opens the gateway: Razorpay registration link (UPI AutoPay + first payment) or Cashfree subscription checkout. Above the AutoPay limit (`AUTOPAY_PER_DEBIT_LIMIT`, ₹15,000) a one-time payment link is used instead.
-4. Only the gateway **webhook** marks it paid (never the browser redirect). Then the shop is created in the ERP, the plan pushed, the receipt PDF emailed, and the page shows **Open my shop** (a 2-minute, single-use sign-in link).
-5. Abandoned signups get reminders after 1 hour and 24 hours; unpaid ones are removed after 30 days.
+4. Only the gateway **webhook** marks it paid (never the browser redirect). Then the shop is created in the ERP, the plan pushed, and the page shows **Open my shop** (a 2-minute, single-use sign-in link). After that the owner signs in with mobile + MPIN. Receipt PDFs are downloaded in the shop app (**Subscription & billing**) and in the admin app (client page); nothing is emailed.
+5. Abandoned signups get WhatsApp reminders (`pe_signup_resume`) after 1 hour and 24 hours; unpaid ones are removed after 30 days.
+
+**Sign in** on the landing page finds the shop by the owner's mobile number only and opens the shop's address.
 
 ## Billing job (admin-api worker, hourly, safe to run again)
 
-- A day before each renewal: receipt + pre-debit notice (email + WhatsApp; the gateway sends the official notice).
+- A day before each renewal: receipt + pre-debit notice on WhatsApp (`pe_predebit_notice`; the gateway sends the official notice). Shops without AutoPay see the open receipt and **Pay now** in Subscription & billing.
 - On the day (≥ 24 h after the notice): debit on the mandate, receipt number as the idempotency key.
-- Failure: retries on day 1, 3 and 7 with a pay link, then 3 grace days, then **read-only**: the ERP blocks new loans, renewals into new loans and reloans; viewing, payments and closures still work. Paying restores it immediately.
+- Failure: WhatsApp `pe_payment_failed` with a pay link; retries on day 1, 3 and 7, then 3 grace days, then **read-only** (shown in the shop app): the ERP blocks new loans, renewals into new loans and reloans; viewing, payments and closures still work. Paying restores it immediately.
 - Branch/plan changes mid-period: more branches are allowed at once; the difference for the rest of the period is added to the next charge. If the new charge exceeds the mandate ceiling, the owner is sent a new AutoPay approval.
-- Mandate revoked in the UPI app → webhook → owner asked to approve a new one.
+- Mandate revoked in the UPI app → webhook → owner asked on WhatsApp (`pe_mandate_revoked`) to approve a new one.
+
+The team sees failed debits on **Overview** and **Billing & gateways**, and new demo requests in **CRM & demos**; there are no team emails.
 
 ## Gateways — before going live
 
@@ -65,9 +69,11 @@ On-premise installs read the same limits from the licence file instead.
 
 owner (everything), sales (CRM, clients view), support (clients, migrations, **login as client** — always with a reason, logged in both audit logs, 60-minute session, banner shown in the shop), finance (billing, gateways). 2-step sign-in (authenticator app) from **My account**.
 
-## Email
+Team sign-in is **mobile number + 6-digit MPIN** (no email or password). Five wrong MPINs lock that member's sign-in for 15 minutes ("Try again after HH:MM"). The owner adds a member in **Admin users** with name, mobile, role and a first MPIN (typed or **Generate**), shown once on screen; **Reset MPIN** works the same way. Members change their own MPIN in **My account**.
 
-`EMAIL_PROVIDER=smtp` with SMTP settings for Amazon SES, Zoho ZeptoMail or Postmark; `console` prints mails in development. Sent: welcome, payment receipts (PDF), pre-debit notices, failed payments, read-only warning, AutoPay cancelled, signup reminders, team alerts (`TEAM_EMAIL`). Set up SPF, DKIM and DMARC for the sending domain.
+## No email
+
+The product sends no email. Owners get WhatsApp messages (below) and see everything else in the shop app; the team works from the admin app.
 
 ## WhatsApp templates for owners (shared platform number)
 
@@ -76,6 +82,6 @@ owner (everything), sales (CRM, clients view), support (clients, migrations, **l
 ## Not done yet
 
 - WhatsApp interest reminders do not yet carry a link to the portal pay page (needs a template with a URL button).
-- Pawn ticket PDF in the portal; email receipts from shops to their customers.
+- Pawn ticket PDF in the portal.
 - Bank statement CSV import for automatic UPI matching.
 - Subdomain routing (`<shop>.<domain>`) needs the domain and a wildcard certificate; until then `ERP_APP_URL` is one address for all shops.

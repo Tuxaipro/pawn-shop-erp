@@ -4,16 +4,14 @@ import { dec } from '../../lib/loan-helper.js';
 import { prisma } from '../../lib/prisma.js';
 import { getDeploymentMode } from '../../lib/deployment.js';
 import { AppError } from '../../shared/errors.js';
-import { emailReady, emailTransport, isValidEmail, textToHtml } from '../../lib/email.js';
-import { pawnTicketPdf } from '../../lib/pawn-ticket-pdf.js';
-import { getEmailConfig, getWhatsappConfig } from '../settings/organization.service.js';
+import { getWhatsappConfig } from '../settings/organization.service.js';
 import {
   getWhatsAppProvider,
   platformSender,
   toWhatsAppNumber,
   type WhatsAppSender,
 } from './whatsapp-provider.js';
-import { DEFAULT_TEMPLATES, emailSubjectFor, pickTemplateBody, renderTemplate, waLanguageFor } from './templates.js';
+import { DEFAULT_TEMPLATES, pickTemplateBody, renderTemplate, waLanguageFor } from './templates.js';
 
 export type TemplateVars = Record<string, string | number>;
 
@@ -89,14 +87,9 @@ interface QueueInput {
     whatsappNo: string;
     whatsappOptIn: boolean;
     preferredLanguage: string;
-    email?: string | null;
   };
   branchId?: number;
   loanId?: bigint;
-  /** Template for the email copy when it differs (e.g. the reminder with the portal link). */
-  emailTemplateKey?: string;
-  /** Attach the pawn ticket PDF to the email copy. */
-  attachTicket?: boolean;
 }
 
 /**
@@ -123,8 +116,6 @@ export async function queueMessage(input: QueueInput) {
     [status, error] = ['skipped', 'WhatsApp template not approved yet'];
   }
 
-  await queueEmailCopy(input, vars);
-
   const paramOrder = Array.isArray(template.paramOrder) ? (template.paramOrder as string[]) : [];
   return prisma.notification.create({
     data: {
@@ -141,44 +132,6 @@ export async function queueMessage(input: QueueInput) {
       error,
     },
   });
-}
-
-/**
- * Email copy of a customer message, when the shop has email on and the customer has an
- * address. Email does not wait for Meta template approval. Never throws.
- */
-async function queueEmailCopy(input: QueueInput, vars: TemplateVars) {
-  try {
-    if (!isValidEmail(input.customer.email)) return null;
-    const config = await getEmailConfig();
-    if (!config.enabled) return null;
-    const key = input.emailTemplateKey ?? input.templateKey;
-    const lang = input.customer.preferredLanguage || 'en';
-    const subject = emailSubjectFor(key, lang, vars);
-    if (!subject) return null;
-    const template = await prisma.notificationTemplate.findFirst({ where: { key } });
-    if (!template) return null;
-    const ready = emailReady(config);
-    return await prisma.notification.create({
-      data: {
-        branchId: input.branchId,
-        customerId: input.customer.id,
-        loanId: input.loanId,
-        channel: 'email',
-        language: lang,
-        recipient: input.customer.email!.trim(),
-        subject: subject.slice(0, 500),
-        body: renderTemplate(pickTemplateBody(template, lang), vars),
-        templateKey: key,
-        params: (input.attachTicket ? { attach: 'pawn_ticket' } : {}) as Prisma.InputJsonValue,
-        status: ready.ok ? 'pending' : 'skipped',
-        error: ready.ok ? null : ready.reason,
-      },
-    });
-  } catch (e) {
-    console.error('[notifications] email copy not queued:', e);
-    return null;
-  }
 }
 
 /**
@@ -296,89 +249,6 @@ export async function processPendingNotifications(limit = 50, now: Date = new Da
     if (giveUp) failed++;
   }
   return { processed: due.length, sent, failed, deferred: 0 };
-}
-
-/** Sends due emails for the current shop. Called every minute by the worker (no quiet hours). */
-export async function processPendingEmails(limit = 30, now: Date = new Date()) {
-  const due = await prisma.notification.findMany({
-    where: { status: 'pending', channel: 'email', OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }] },
-    orderBy: { createdOn: 'asc' },
-    take: limit,
-  });
-  if (due.length === 0) return { processed: 0, sent: 0, failed: 0 };
-  const config = await getEmailConfig();
-  const ready = emailReady(config);
-  let sent = 0;
-  let failed = 0;
-  for (const n of due) {
-    if (!config.enabled || !ready.ok) {
-      await prisma.notification.update({
-        where: { id: n.id },
-        data: { status: 'skipped', error: !config.enabled ? 'Email is turned off' : ready.ok ? null : ready.reason },
-      });
-      continue;
-    }
-    const params = (n.params ?? {}) as { attach?: string };
-    let attachments: { filename: string; content: Buffer; contentType: string }[] | undefined;
-    if (params.attach === 'pawn_ticket' && n.loanId) {
-      try {
-        const loan = await prisma.loan.findUnique({ where: { id: n.loanId }, select: { invoiceNo: true } });
-        attachments = [{ filename: `pawn-ticket-${loan?.invoiceNo ?? n.loanId}.pdf`, content: await pawnTicketPdf(n.loanId), contentType: 'application/pdf' }];
-      } catch (e) {
-        console.error('[notifications] pawn ticket PDF failed:', e);
-      }
-    }
-    const footer = `${config.shopName || 'Pawn shop'}${config.mode === 'shared' && isValidEmail(config.from) ? ' - reply to this email to contact the shop.' : ''}`;
-    const result = await emailTransport({ ...config }).send(config, {
-      to: n.recipient,
-      subject: n.subject ?? config.shopName,
-      text: `${n.body}
-
--- 
-${footer}`,
-      html: textToHtml(n.body, footer),
-      attachments,
-    });
-    if (result.ok) {
-      await prisma.notification.update({
-        where: { id: n.id },
-        data: { status: 'sent', sentOn: new Date(), providerMessageId: result.id ?? null, error: null, attempts: n.attempts + 1 },
-      });
-      sent++;
-      continue;
-    }
-    const attempts = n.attempts + 1;
-    const delay = RETRY_DELAYS_MIN[attempts - 1];
-    const giveUp = !!result.permanent || delay === undefined;
-    await prisma.notification.update({
-      where: { id: n.id },
-      data: {
-        attempts,
-        error: result.error,
-        status: giveUp ? 'failed' : 'pending',
-        nextAttemptAt: giveUp ? null : new Date(now.getTime() + delay * 60_000),
-      },
-    });
-    if (giveUp) failed++;
-  }
-  return { processed: due.length, sent, failed };
-}
-
-/** Sends a test email with the shop's current settings. */
-export async function testEmail(to: string) {
-  if (!isValidEmail(to)) throw new AppError(422, 'VALIDATION_ERROR', 'Enter a valid email address');
-  const config = await getEmailConfig();
-  const ready = emailReady(config);
-  if (!ready.ok) throw new AppError(422, 'EMAIL_NOT_READY', ready.reason);
-  const body = 'This is a test email from your pawn shop software. Customer emails will look like this.';
-  const r = await emailTransport(config).send(config, {
-    to: to.trim(),
-    subject: `${config.shopName || 'Pawn shop'}: test email`,
-    text: body,
-    html: textToHtml(body, config.shopName),
-  });
-  if (!r.ok) throw new AppError(502, 'EMAIL_FAILED', `Could not send: ${r.error}`);
-  return { ok: true };
 }
 
 export async function retryNotification(id: number) {

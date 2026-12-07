@@ -40,8 +40,9 @@
       </div>
       <div class="field"><label for="otp">Code</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required /></div>
       <div class="fields2">
-        <div class="field"><label for="email">Email (for receipts)</label><input id="email" type="email" autocomplete="email" required /></div>
-        <div class="field"><label for="password">Password (8+ characters)</label><input id="password" type="password" autocomplete="new-password" minlength="8" required /></div>
+        <div class="field"><label for="mpin">Choose a 6-digit MPIN</label><input id="mpin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" required />
+          <div class="hint">You sign in with your mobile number and this MPIN. Avoid 111111 or 123456.</div></div>
+        <div class="field"><label for="mpin2">Enter the MPIN again</label><input id="mpin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" required /></div>
         <div class="field"><label for="state">State</label>
           <select id="state"><option>Tamil Nadu</option><option>Kerala</option><option>Karnataka</option><option>Andhra Pradesh</option><option>Telangana</option><option>Puducherry</option><option>Other</option></select>
           <div class="hint">Sets the receipt language and state register; you can change it later.</div></div>
@@ -97,7 +98,7 @@
           <h3 style="display:flex;justify-content:space-between">Order summary <button class="linkbtn" type="button" id="back3">Change</button></h3>
           <table class="lines" id="lines" aria-label="First payment"></table>
           <p class="muted" id="autopayNote" style="margin-top:12px;font-size:13px"></p>
-          <p class="muted" style="font-size:13px">No GST is charged. A payment receipt is emailed to you.</p>
+          <p class="muted" style="font-size:13px">No GST is charged. Download the payment receipt any time from Subscription &amp; billing in your shop.</p>
           <p class="error" id="e3" role="alert"></p>
           <button class="btn primary gold wide" type="button" id="pay">Pay</button>
         </div>
@@ -150,13 +151,25 @@
         $('#otp').focus();
       } catch (e) { $('#e1').textContent = e.message; }
     });
+    // Same rules as the server: 6 digits, not all the same, not a straight sequence.
+    function mpinProblem(m) {
+      if (!/^\d{6}$/.test(m)) return 'The MPIN must be exactly 6 digits.';
+      if (/^(\d)\1{5}$/.test(m)) return 'The MPIN cannot be the same digit six times.';
+      const d = [...m].map(Number), steps = d.slice(1).map((v, i) => v - d[i]);
+      if (steps.every((s) => s === 1) || steps.every((s) => s === -1)) return 'The MPIN cannot be a straight sequence like 123456.';
+      return null;
+    }
     $('#s1').addEventListener('submit', async (e) => {
       e.preventDefault();
       $('#e1').textContent = '';
+      const mpin = $('#mpin').value, mpin2 = $('#mpin2').value;
+      const pinProblem = mpinProblem(mpin);
+      if (pinProblem) { $('#e1').textContent = pinProblem; return; }
+      if (mpin !== mpin2) { $('#e1').textContent = 'The two MPINs do not match.'; return; }
       try {
         const r = await call('/signup', {
           ownerName: $('#ownerName').value, shopName: $('#shopName').value, mobile: $('#mobile').value, otp: $('#otp').value,
-          email: $('#email').value, password: $('#password').value, state: $('#state').value, branches: Number($('#branches').value || 1),
+          mpin, mpinConfirm: mpin2, state: $('#state').value, branches: Number($('#branches').value || 1),
         });
         token = r.token;
         sessionStorage.setItem('pe_signup', token);
@@ -240,7 +253,7 @@
         if (s.status === 'provisioning') $('#waitText').textContent = 'Payment received. Creating your shop…';
       } catch (ex) { /* keep trying */ }
       if (++polls < 120) setTimeout(poll, 3000);
-      else $('#waitText').textContent = 'This is taking longer than usual. We will email you as soon as the payment is confirmed.';
+      else $('#waitText').textContent = 'This is taking longer than usual. Keep this page open, or sign in later with your mobile number once the payment is confirmed.';
     }
     $('#retry').addEventListener('click', async () => { await loadPlans(); show(2); });
 

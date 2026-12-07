@@ -31,12 +31,10 @@ export const env = {
       name: process.env.COMPANY_NAME ?? 'Cyberzio',
       address: process.env.COMPANY_ADDRESS ?? '',
       supportPhone: process.env.SUPPORT_PHONE ?? '',
+      /** Only passed to the shop app's billing page (its help line); nothing is emailed. */
       supportEmail: process.env.SUPPORT_EMAIL ?? '',
       /** Not GST-registered yet: payment receipts, no GST. */
       gstin: process.env.COMPANY_GSTIN ?? '',
     };
-  },
-  get teamEmail() {
-    return process.env.TEAM_EMAIL ?? '';
   },
 };

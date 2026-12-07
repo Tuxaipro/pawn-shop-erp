@@ -74,7 +74,7 @@ export interface LoanFormData {
 export interface LoanListItem {
   id: number;
   invoiceNo: number;
-  customer: { id: number; customerId: number; name: string; fatherHusbandName: string };
+  customer: { id: number; customerId: number; name: string; fatherHusbandName: string; mobileNo?: string };
   loanDate: string;
   renewalDate: string;
   loanAmount: number;

@@ -105,8 +105,6 @@
   },
   "login": {
     "title": "Pawn ERP में साइन इन करें",
-    "email": "ईमेल",
-    "password": "पासवर्ड",
     "shop": "{{shop}} के लिए"
   },
   "dashboard": {

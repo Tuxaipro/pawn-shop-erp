@@ -10,6 +10,7 @@ function lazyNamed<T extends Record<string, ComponentType<unknown>>>(
 }
 
 export const LoginPage = lazyNamed(() => import('./pages/LoginPage'), 'LoginPage');
+export const ChangeMpinPage = lazyNamed(() => import('./pages/ChangeMpinPage'), 'ChangeMpinPage');
 export const DashboardPage = lazyNamed(() => import('./pages/DashboardPage'), 'DashboardPage');
 export const CustomerListPage = lazyNamed(
   () => import('./pages/customers/CustomerListPage'),

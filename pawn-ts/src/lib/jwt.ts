@@ -14,7 +14,8 @@ export interface JwtPayload {
   sub: number;
   /** Shop (tenant) the user belongs to. Tokens without it are rejected. */
   tenantId: number;
-  email: string;
+  /** Sign-in mobile number (staff no longer have email logins). */
+  mobileNo: string;
   role: AppUserRole;
   branchId: number | null;
   name: string;

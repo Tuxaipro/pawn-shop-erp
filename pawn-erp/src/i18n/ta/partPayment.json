@@ -76,6 +76,9 @@
     "whatsapp_note": "The customer gets the receipt on WhatsApp when messages are switched on.",
     "confirm": "Confirm {{amount}} received",
     "saved": "பணம் சேமிக்கப்பட்டது.",
-    "back_to_loan": "Back to loan"
+    "back_to_loan": "Back to loan",
+    "subtitle": "வட்டி, பகுதி கட்டணம் அல்லது முழு தீர்வு",
+    "principal_left": "மீதமுள்ள அசல்",
+    "paid_earlier": "முன்பு செலுத்தியது"
   }
 }

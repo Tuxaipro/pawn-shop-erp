@@ -171,9 +171,6 @@ export function CustomerForm({
               <Field label={t('fields.whatsapp')}>
                 <Input type="tel" value={form.whatsappNo ?? ''} onChange={(e) => update('whatsappNo', e.target.value)} />
               </Field>
-              <Field label={t('fields.email')} className="sm:col-span-2">
-                <Input type="email" value={form.email ?? ''} onChange={(e) => update('email', e.target.value)} />
-              </Field>
               <Field label={t('fields.preferred_language')}>
                 <Select value={form.preferredLanguage ?? 'ta'} onChange={(e) => update('preferredLanguage', e.target.value)}>
                   {LANGUAGES.map((l) => (

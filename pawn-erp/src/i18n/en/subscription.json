@@ -62,7 +62,7 @@
   "licence_state": "Status",
   "licensed_to": "Licensed to",
   "not_connected": "Billing is not connected on this installation.",
-  "help": "Questions about billing? Call/WhatsApp {{phone}} or email {{email}}.",
+  "help": "Questions about billing? Call or WhatsApp {{phone}}.",
   "support_banner": "Cyberzio support ({{name}}) is signed in to help you. Every action is recorded in the activity log.",
   "read_only_banner": "Subscription payment overdue: new loans are paused.",
   "read_only_link": "Pay now",

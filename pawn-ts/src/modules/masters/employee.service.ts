@@ -9,7 +9,7 @@ export async function listEmployees(includeInactive = false) {
     },
     include: {
       branch: { select: { id: true, name: true, code: true } },
-      user: { select: { id: true, email: true, role: true } },
+      user: { select: { id: true, mobileNo: true, role: true } },
     },
     orderBy: { name: 'asc' },
   });
@@ -23,7 +23,7 @@ export async function listEmployees(includeInactive = false) {
     branchId: e.branchId,
     branchName: e.branch?.name ?? null,
     userId: e.userId,
-    userEmail: e.user?.email ?? null,
+    userMobile: e.user?.mobileNo ?? null,
     userRole: e.user?.role ?? null,
     joiningDate: e.joiningDate?.toISOString().slice(0, 10) ?? null,
     isActive: e.isActive,

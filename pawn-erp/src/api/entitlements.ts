@@ -21,6 +21,8 @@ export interface Entitlements {
   maxStaff: number | null;
   features: Feature[];
   source: 'control_plane' | 'licence' | 'none';
+  /** saas = subscription (plan decides modules); onprem = standalone install (shop switches modules) */
+  mode: 'saas' | 'onprem';
   readOnly: boolean;
   /** Name of the Cyberzio person when this is a logged support session */
   support: string | null;

@@ -30,11 +30,16 @@ npm run dev     # starts API + UI together (Ctrl+C stops both)
 
 Default logins (from the seed):
 
-| User | Email | Password |
-|------|-------|----------|
-| Super admin | admin@pawn.local | admin123 |
-| Branch manager (Main) | manager@pawn.local | manager123 |
-| Branch manager (North) | manager2@pawn.local | manager123 |
+Staff sign in with their mobile number and a 6-digit MPIN; there is no email anywhere in the app.
+Every seeded login uses the MPIN `482916` (local use only). Open the shop's own address,
+`http://default.localhost:5175` (see `.claude/launch.json`), or the shared address with shop code `default`.
+
+| User | Mobile |
+|------|--------|
+| Owner (Super Admin) | 9876500001 |
+| Branch manager (Main) | 9876500002 |
+| Branch manager (North) | 9876500003 |
+| Cashier (Main) | 9876500004 |
 
 ### Without Docker
 

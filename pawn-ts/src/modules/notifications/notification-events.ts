@@ -20,8 +20,7 @@ export type LoanEvent =
 export async function notifyLoanEvent(
   event: LoanEvent,
   loanId: bigint,
-  extra: TemplateVars = {},
-  opts: { emailTemplateKey?: string } = {}
+  extra: TemplateVars = {}
 ) {
   try {
     const loan = await prisma.loan.findUnique({
@@ -35,9 +34,6 @@ export async function notifyLoanEvent(
       customer: loan.customer,
       branchId: loan.branchId,
       loanId: loan.id,
-      emailTemplateKey: opts.emailTemplateKey,
-      // The new-loan email carries a PDF copy of the pawn ticket.
-      attachTicket: event === 'loan_created',
       vars: {
         customer_name: loan.customer.name,
         receipt_no: String(loan.invoiceNo),

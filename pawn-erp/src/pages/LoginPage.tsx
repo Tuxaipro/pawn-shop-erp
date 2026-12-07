@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { authApi } from '../api/auth';
+import { ApiError } from '../api/client';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
@@ -9,14 +10,20 @@ import { Card } from '../components/ui/Card';
 import { Field, Input } from '../components/ui/Input';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 
+/** The shop code typed last time on the shared address, so staff type it once per device. */
+const SHOP_KEY = 'pawn_shop_code';
+
 export function LoginPage() {
   const { t } = useTranslation();
-  // On a shop's own sub-domain, show which shop this sign-in is for.
-  const { data: hostShop } = useQuery({ queryKey: ['host-shop'], queryFn: authApi.hostShop, staleTime: Infinity, retry: false });
+  // On a shop's own sub-domain the shop is known; on the shared address staff type the shop code.
+  const hostShopQuery = useQuery({ queryKey: ['host-shop'], queryFn: authApi.hostShop, staleTime: Infinity, retry: false });
+  const hostShop = hostShopQuery.data;
+  const needsShopCode = hostShopQuery.isFetched && !hostShop;
   const { user, loading, login, loginWithHandoff } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState('admin@pawn.local');
-  const [password, setPassword] = useState('admin123');
+  const [mobile, setMobile] = useState('');
+  const [mpin, setMpin] = useState('');
+  const [shop, setShop] = useState(() => localStorage.getItem(SHOP_KEY) ?? '');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -36,15 +43,30 @@ export function LoginPage() {
 
   if (!loading && user && !submitting) return <Navigate to="/" replace />;
 
+  const errorText = (err: unknown) => {
+    if (!(err instanceof ApiError)) return (err as Error).message;
+    if (err.code === 'INVALID_CREDENTIALS') return t('login.wrong');
+    if (err.code === 'SHOP_REQUIRED') return t('login.shop_required');
+    if (err.code === 'LOGIN_LOCKED') {
+      const until = (err.details as { lockedUntil?: string } | undefined)?.lockedUntil;
+      const time = until ? new Date(until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+      return t('login.locked', { time });
+    }
+    return err.message;
+  };
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
     setSubmitting(true);
     try {
-      await login(email, password);
+      const shopCode = needsShopCode ? shop.trim().toLowerCase() : undefined;
+      await login(mobile, mpin, shopCode);
+      if (shopCode) localStorage.setItem(SHOP_KEY, shopCode);
       navigate('/');
     } catch (err) {
-      setError((err as Error).message);
+      setError(errorText(err));
+      setMpin('');
     } finally {
       setSubmitting(false);
     }
@@ -59,30 +81,58 @@ export function LoginPage() {
         <h1 className="text-xl font-semibold text-zinc-950">{t('login.title')}</h1>
         {hostShop && <p className="mt-1 text-sm text-zinc-600">{t('login.shop', { shop: hostShop.name })}</p>}
         <form onSubmit={onSubmit} className="mt-6 space-y-4" data-testid="login-form">
-          <Field label={t('login.email')} required>
+          {needsShopCode && (
+            <div>
+              <Field label={t('login.shop_code')} required>
+                <Input
+                  data-testid="login-shop"
+                  value={shop}
+                  onChange={(e) => setShop(e.target.value)}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  required
+                />
+              </Field>
+              <p className="mt-1 text-xs text-zinc-500">{t('login.shop_code_hint')}</p>
+            </div>
+          )}
+          <Field label={t('login.mobile')} required>
             <Input
-              data-testid="login-email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              data-testid="login-mobile"
+              type="tel"
+              inputMode="numeric"
+              autoComplete="username"
+              maxLength={14}
+              value={mobile}
+              onChange={(e) => setMobile(e.target.value.replace(/[^\d+\s-]/g, ''))}
               required
             />
           </Field>
-          <Field label={t('login.password')} required>
+          <Field label={t('login.mpin')} required>
             <Input
-              data-testid="login-password"
+              data-testid="login-mpin"
               type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              inputMode="numeric"
+              autoComplete="current-password"
+              pattern="\d{6}"
+              maxLength={6}
+              placeholder={t('login.mpin_hint')}
+              value={mpin}
+              onChange={(e) => setMpin(e.target.value.replace(/\D/g, '').slice(0, 6))}
               required
             />
           </Field>
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <Button type="submit" className="w-full" disabled={submitting} data-testid="login-submit">
+          {error && (
+            <p className="text-sm text-red-600" role="alert">
+              {error}
+            </p>
+          )}
+          <Button type="submit" className="w-full" disabled={submitting || mpin.length !== 6} data-testid="login-submit">
             {t('actions.login')}
           </Button>
         </form>
-        <p className="mt-4 text-center text-xs text-zinc-500">admin@pawn.local / admin123</p>
+        <p className="mt-4 text-center text-xs text-zinc-500">{t('login.forgot')}</p>
       </Card>
     </div>
   );

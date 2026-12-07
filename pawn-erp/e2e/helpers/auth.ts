@@ -3,8 +3,11 @@ import { TEST_ADMIN } from './api';
 
 export async function loginAsAdmin(page: Page) {
   await page.goto('/login');
-  await page.getByTestId('login-email').fill(TEST_ADMIN.email);
-  await page.getByTestId('login-password').fill(TEST_ADMIN.password);
+  // On the shared address (no shop sub-domain) the login page asks for the shop code.
+  const shop = page.getByTestId('login-shop');
+  if (await shop.isVisible({ timeout: 2_000 }).catch(() => false)) await shop.fill(TEST_ADMIN.shop);
+  await page.getByTestId('login-mobile').fill(TEST_ADMIN.mobile);
+  await page.getByTestId('login-mpin').fill(TEST_ADMIN.mpin);
   await page.getByTestId('login-submit').click();
   await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 15_000 });
 }

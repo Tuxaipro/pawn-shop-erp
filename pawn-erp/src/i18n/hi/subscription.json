@@ -62,7 +62,6 @@
   "licence_state": "स्थिति",
   "licensed_to": "लाइसेंसधारी",
   "not_connected": "इस इंस्टॉलेशन पर बिलिंग जुड़ी नहीं है।",
-  "help": "बिलिंग पर सवाल? कॉल/WhatsApp {{phone}} या ईमेल {{email}}।",
   "support_banner": "Cyberzio सहायता ({{name}}) आपकी मदद के लिए साइन इन है। हर काम गतिविधि लॉग में दर्ज होता है।",
   "read_only_banner": "सदस्यता भुगतान बकाया: नए ऋण रुके हैं।",
   "read_only_link": "अभी चुकाएँ",

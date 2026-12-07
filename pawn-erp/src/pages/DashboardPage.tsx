@@ -382,7 +382,7 @@ export function DashboardPage() {
             <>
               <QuickAction to="/part-payments/record" icon="collections" title={t('dash.qa_collect')} hint={`F3 · ${t('dash.qa_collect_hint')}`} />
               <QuickAction to="/renewals/record" icon="renew" title={t('dash.qa_renew')} hint="F4" />
-              <QuickAction to="/renewals/record" icon="lock" title={t('dash.qa_close')} hint="F5" />
+              <QuickAction to="/renewals/close" icon="lock" title={t('dash.qa_close')} hint="F5" />
             </>
           )}
         </div>

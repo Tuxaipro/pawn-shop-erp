@@ -7,6 +7,7 @@ import { settingsApi } from '../../api/settings';
 import { OPTIONAL_MODULE_KEYS } from '../../lib/appModules';
 import { MIN_DASHBOARD_REFRESH_SECONDS } from '../../lib/dashboardRefresh';
 import { useAuth } from '../../context/AuthContext';
+import { useModuleSettings } from '../../context/ModuleSettingsContext';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -26,6 +27,11 @@ const MAX_SESSION_MINUTES = 480;
 export function ApplicationSettingsPage() {
   const { t } = useTranslation(['settings', 'common']);
   const { user } = useAuth();
+  const { entitlements, hasFeature, moduleFeature } = useModuleSettings();
+  // Standalone (on-prem) shops switch optional modules themselves, within their licence.
+  // On a subscription the plan decides, so the section is not shown.
+  const showModules = entitlements?.mode === 'onprem';
+  const moduleKeys = OPTIONAL_MODULE_KEYS.filter((key) => hasFeature(moduleFeature(key)));
   const queryClient = useQueryClient();
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
@@ -79,7 +85,7 @@ export function ApplicationSettingsPage() {
         receiptLanguage: form.receiptLanguage,
         qrCodesEnabled: form.qrCodesEnabled,
         supportedLanguages: form.supportedLanguages,
-        modules: form.modules,
+        ...(showModules ? { modules: form.modules } : {}),
       });
     },
     onSuccess: async () => {
@@ -130,7 +136,7 @@ export function ApplicationSettingsPage() {
       )}
       {saved && <p className="mt-3 text-sm font-medium text-emerald-700">{t('preferences.saved')}</p>}
       <form onSubmit={handleSubmit} className="mt-4 space-y-6">
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className={showModules ? 'grid gap-6 lg:grid-cols-2' : 'max-w-xl'}>
           <div className="space-y-4">
         <Field label={t('organization.dashboard_refresh_seconds')} required>
           <Input
@@ -241,11 +247,12 @@ export function ApplicationSettingsPage() {
         </label>
           </div>
 
+          {showModules && (
           <div className="border-t border-zinc-200 pt-6 lg:border-l lg:border-t-0 lg:pt-0 lg:pl-6">
           <h3 className="text-sm font-semibold text-zinc-950">{t('organization.modules.title')}</h3>
           <p className="mt-1 text-xs text-zinc-500">{t('organization.modules.hint')}</p>
           <div className="mt-3 space-y-2">
-            {OPTIONAL_MODULE_KEYS.map((key) => (
+            {moduleKeys.map((key) => (
               <label
                 key={key}
                 className="flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-200/80 px-3 py-2.5 hover:bg-zinc-50"
@@ -271,8 +278,12 @@ export function ApplicationSettingsPage() {
                 </span>
               </label>
             ))}
+            {moduleKeys.length === 0 && (
+              <p className="text-xs text-zinc-500">{t('organization.modules.none_licensed')}</p>
+            )}
           </div>
           </div>
+          )}
         </div>
 
         <Button type="submit" disabled={saveMutation.isPending}>

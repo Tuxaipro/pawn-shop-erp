@@ -4,6 +4,7 @@ import { base32Encode, totpCode, verifyTotp } from '../src/lib/totp.js';
 import { canonicalPayload, setSigningKey, signPayload } from '../src/lib/signing.js';
 import { cashfree, razorpay } from '../src/billing/gateway.js';
 import { normalizeMobile, slugify } from '../src/modules/public.routes.js';
+import { generateMpin, isValidMpin, lockedMessage, mpinProblem } from '../src/lib/mpin.js';
 
 describe('2-step sign-in codes', () => {
   it('matches the RFC 6238 test vector', () => {
@@ -53,5 +54,28 @@ describe('signup helpers', () => {
     expect(slugify('ஸ்ரீ')).toMatch(/^shop-/);
     expect(normalizeMobile('+91 98765-43210')).toBe('9876543210');
     expect(normalizeMobile('123')).toBeNull();
+  });
+});
+
+describe('mobile + MPIN sign-in rules', () => {
+  it('normalises Indian mobile numbers', () => {
+    expect(normalizeMobile('919876543210')).toBe('9876543210');
+    expect(normalizeMobile('09876543210')).toBe('9876543210');
+    expect(normalizeMobile('5876543210')).toBeNull();
+  });
+  it('accepts 6 digits, rejects repeats and straight sequences', () => {
+    expect(mpinProblem('246810')).toBeNull();
+    expect(mpinProblem('12345')).not.toBeNull();
+    expect(mpinProblem('12a456')).not.toBeNull();
+    expect(mpinProblem('111111')).not.toBeNull();
+    expect(mpinProblem('123456')).not.toBeNull();
+    expect(mpinProblem('654321')).not.toBeNull();
+    expect(mpinProblem('345678')).not.toBeNull();
+  });
+  it('generated MPINs always pass the rules', () => {
+    for (let i = 0; i < 200; i++) expect(isValidMpin(generateMpin())).toBe(true);
+  });
+  it('lock message gives the time to try again', () => {
+    expect(lockedMessage(new Date('2026-12-07T10:00:00Z'))).toBe('Too many wrong tries. Try again after 15:30');
   });
 });

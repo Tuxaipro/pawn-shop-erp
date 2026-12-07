@@ -13,7 +13,7 @@ import PgBoss from 'pg-boss';
 import { basePrisma } from './lib/prisma.js';
 import { ensureCommodityIdCache } from './lib/interest.js';
 import { runWithTenant } from './lib/tenant-context.js';
-import { processPendingEmails, processPendingNotifications } from './modules/notifications/notification.service.js';
+import { processPendingNotifications } from './modules/notifications/notification.service.js';
 import { queueInterestDueReminders, queueMarginAlerts } from './modules/notifications/daily-jobs.js';
 import { callControlPlane, controlPlaneConfigured } from './lib/control-plane.js';
 import { applyEntitlements, type SignedEntitlements } from './lib/entitlements.js';
@@ -93,10 +93,7 @@ async function main() {
   await boss.schedule(JOBS.atRisk, '15 8 * * *', {}, { tz: 'Asia/Kolkata' });
 
   await boss.work(JOBS.send, async () =>
-    forEachShop('send', async () => {
-      await processPendingNotifications();
-      await processPendingEmails();
-    })
+    forEachShop('send', () => processPendingNotifications())
   );
   await boss.work(JOBS.reminders, async () => forEachShop('reminders', () => queueInterestDueReminders()));
   await boss.work(JOBS.atRisk, async () => forEachShop('at-risk', () => queueMarginAlerts()));

@@ -17,7 +17,6 @@ export type GatewayName = 'razorpay' | 'cashfree' | 'mock';
 export interface Payer {
   clientId: number;
   name: string;
-  email: string;
   mobile: string;
 }
 
@@ -148,7 +147,7 @@ export const razorpay: BillingGateway = {
         await http<{ id: string }>('https://api.razorpay.com/v1/customers', {
           method: 'POST',
           headers: auth,
-          json: { name: req.payer.name, email: req.payer.email, contact: req.payer.mobile, fail_existing: '0' },
+          json: { name: req.payer.name, contact: req.payer.mobile, fail_existing: '0' },
         })
       ).id;
     // Registration link: the owner approves the UPI AutoPay mandate and pays the first amount.
@@ -156,7 +155,7 @@ export const razorpay: BillingGateway = {
       method: 'POST',
       headers: auth,
       json: {
-        customer: { name: req.payer.name, email: req.payer.email, contact: req.payer.mobile },
+        customer: { name: req.payer.name, contact: req.payer.mobile },
         type: 'link',
         amount: paise(req.firstAmount),
         currency: 'INR',
@@ -191,7 +190,6 @@ export const razorpay: BillingGateway = {
       method: 'POST',
       headers: auth,
       json: {
-        email: req.payer.email,
         contact: req.payer.mobile,
         amount: paise(req.amount),
         currency: 'INR',
@@ -225,7 +223,7 @@ export const razorpay: BillingGateway = {
         currency: 'INR',
         description: req.description,
         reference_id: req.receiptNumber,
-        customer: { name: req.payer.name, contact: req.payer.mobile, email: req.payer.email },
+        customer: { name: req.payer.name, contact: req.payer.mobile },
         notify: { sms: false, email: false },
         callback_url: req.returnUrl,
         callback_method: 'get',
@@ -308,7 +306,7 @@ export const cashfree: BillingGateway = {
         headers: cfHeaders(k),
         json: {
           subscription_id: subscriptionId,
-          customer_details: { customer_name: req.payer.name, customer_email: req.payer.email, customer_phone: req.payer.mobile },
+          customer_details: { customer_name: req.payer.name, customer_phone: req.payer.mobile },
           plan_details: {
             plan_name: 'Pawn ERP subscription',
             plan_type: 'ON_DEMAND',
@@ -365,7 +363,7 @@ export const cashfree: BillingGateway = {
         link_amount: req.amount,
         link_currency: 'INR',
         link_purpose: req.description.slice(0, 500),
-        customer_details: { customer_phone: req.payer.mobile, customer_email: req.payer.email, customer_name: req.payer.name },
+        customer_details: { customer_phone: req.payer.mobile, customer_name: req.payer.name },
         link_meta: { return_url: req.returnUrl },
         link_notify: { send_sms: false, send_email: false },
       },

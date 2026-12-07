@@ -500,19 +500,28 @@ model Branch {
 model User {
   id                Int      @id @default(autoincrement())
   tenantId          Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
-  email             String   @unique @db.VarChar(200)
-  passwordHash      String   @map("password_hash") @db.VarChar(200)
-  name              String   @db.VarChar(200)
+  /// Unused since mobile + MPIN login; kept until a cleanup migration drops it.
+  email             String?   @unique @db.VarChar(200)
+  /// Unused since mobile + MPIN login; kept until a cleanup migration drops it.
+  passwordHash      String?   @map("password_hash") @db.VarChar(200)
+  /// 10-digit Indian mobile, unique within the shop. Sign-in name.
+  mobileNo          String?   @map("mobile_no") @db.VarChar(10)
+  /// bcrypt hash of the 6-digit MPIN.
+  mpinHash          String?   @map("mpin_hash") @db.VarChar(100)
+  failedLogins      Int       @default(0) @map("failed_logins")
+  lockedUntil       DateTime? @map("locked_until")
+  name              String    @db.VarChar(200)
   role              UserRole
-  branchId          Int?     @map("branch_id")
-  preferredLanguage String   @default("en") @map("preferred_language") @db.VarChar(5)
-  isActive          Boolean  @default(true) @map("is_active")
-  createdOn         DateTime @default(now()) @map("created_on")
+  branchId          Int?      @map("branch_id")
+  preferredLanguage String    @default("en") @map("preferred_language") @db.VarChar(5)
+  isActive          Boolean   @default(true) @map("is_active")
+  createdOn         DateTime  @default(now()) @map("created_on")
 
   branch    Branch?    @relation(fields: [branchId], references: [id])
   auditLogs AuditLog[]
   employee  Employee?
 
+  @@unique([tenantId, mobileNo])
   @@index([tenantId])
   @@map("users")
 }

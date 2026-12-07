@@ -136,13 +136,6 @@ export function EmployeeManagementPage() {
               onChange={(e) => setForm((f) => ({ ...f, mobile: e.target.value }))}
             />
           </Field>
-          <Field label={t('employees.email')}>
-            <Input
-              type="email"
-              value={form.email}
-              onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-            />
-          </Field>
           <Field label={t('employees.branch')}>
             <Select
               value={form.branchId ?? ''}
@@ -175,7 +168,7 @@ export function EmployeeManagementPage() {
                 <option value="">{t('employees.no_user')}</option>
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>
-                    {u.name} ({u.email})
+                    {u.name} ({u.mobileNo ?? '—'})
                   </option>
                 ))}
               </Select>
@@ -238,7 +231,7 @@ export function EmployeeManagementPage() {
                       <TD>{row.name}</TD>
                       <TD>{row.designation || '—'}</TD>
                       <TD>{row.branchName ?? '—'}</TD>
-                      <TD className="text-xs">{row.userEmail ?? '—'}</TD>
+                      <TD className="text-xs">{row.userMobile ?? '—'}</TD>
                       <TD>
                         <StatusToggle
                           active={row.isActive}

@@ -59,12 +59,19 @@ its own number under Settings → WhatsApp; on-premise installs always use their
 ## Creating a shop
 
 ```bash
-SHOP_OWNER_PASSWORD='…' npx tsx src/cli/create-shop.ts \
-  --name "Sri Lakshmi Bankers" --slug sri-lakshmi --owner-name "R. Kumar" --owner-email owner@example.com
+SHOP_OWNER_MPIN='<6 digits>' npx tsx src/cli/create-shop.ts \
+  --name "Sri Lakshmi Bankers" --slug sri-lakshmi --owner-name "R. Kumar" --owner-mobile 98xxxxxxxx
 ```
 
 Creates the shop, settings, first branch, commodity masters, interest slabs, GL accounts,
-message templates and the owner's login. (The self-service signup flow will call the same code.)
+message templates and the owner's login (mobile number + 6-digit MPIN; the MPIN is read from the
+environment so it stays out of shell history). The self-service signup flow calls the same code.
+
+A locked-out owner, or a login made before mobile + MPIN sign-in:
+
+```bash
+LOGIN_MPIN='<6 digits>' npx tsx src/cli/reset-login.ts --shop sri-lakshmi --owner --mobile 98xxxxxxxx
+```
 
 ## On-premise (one shop, customer's own machine)
 
@@ -72,8 +79,8 @@ Needs Docker with Compose v2.
 
 ```bash
 sh deploy/install-onprem.sh            # writes .env with random secrets, builds, starts
-docker compose -f docker-compose.onprem.yml exec -e SHOP_OWNER_PASSWORD='…' api \
-  node dist/cli/create-shop.js --slug default --name "<Shop>" --owner-name "<Owner>" --owner-email <email>
+docker compose -f docker-compose.onprem.yml exec -e SHOP_OWNER_MPIN='<6 digits>' api \
+  node dist/cli/create-shop.js --slug default --name "<Shop>" --owner-name "<Owner>" --owner-mobile <mobile>
 ```
 
 - Data: Docker volumes `pg_data` (database) and `file_storage` (photos, KYC). Back both up.

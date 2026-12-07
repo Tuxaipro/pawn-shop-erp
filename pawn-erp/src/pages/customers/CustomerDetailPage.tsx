@@ -190,7 +190,6 @@ export function CustomerDetailPage() {
               <Row k={t('fields.whatsapp')} v={customer.whatsappOptIn ? t('whatsapp.opted_in') : t('whatsapp.not_opted_in')} />
               <Row k={t('fields.father_husband')} v={customer.fatherHusbandName || '—'} />
               <Row k={t('sections.address')} v={[customer.address1, customer.address2, customer.city, customer.pinCode].filter(Boolean).join(', ')} />
-              {customer.email && <Row k={t('fields.email')} v={customer.email} />}
               {customer.occupation && <Row k={t('fields.occupation')} v={customer.occupation} />}
               <Row k={t('sections.nominee')} v={customer.nomineeName ? `${customer.nomineeName}${customer.nomineeRelation ? ` (${customer.nomineeRelation})` : ''}` : '—'} />
               {customer.referenceName && <Row k={t('sections.reference')} v={`${customer.referenceName}${customer.referenceMobile ? ` · ${customer.referenceMobile}` : ''}`} />}

@@ -36,8 +36,9 @@ Full machine-readable snapshot: [`docs/legacy-data-snapshot.json`](legacy-data-s
 | Item | Value |
 |------|-------|
 | URL | `http://localhost:5174/login` (development) |
-| Default admin | `admin@pawn.local` |
-| Password | `admin123` |
+| Sign in with | Mobile number and 6-digit MPIN |
+| Shop code | Asked only on the shared address; a shop's own address (e.g. `sri-lakshmi.…`) knows the shop |
+| Forgot MPIN | The shop owner resets it under Settings → Users → Reset MPIN. A login locks for 15 minutes after 5 wrong MPINs; a reset also unlocks it |
 
 After sign-in you land on the **Dashboard**. Use the **branch selector** (top toolbar) to work in the correct branch. Use the **language switcher** for English or Tamil.
 

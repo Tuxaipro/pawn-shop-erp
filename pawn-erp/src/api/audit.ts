@@ -4,7 +4,7 @@ export interface AuditLogItem {
   id: string;
   userId: number;
   userName: string;
-  userEmail: string;
+  userMobile: string | null;
   userRole: string;
   action: string;
   entity: string;

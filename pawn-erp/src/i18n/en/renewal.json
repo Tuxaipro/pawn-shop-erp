@@ -1,18 +1,22 @@
 {
-  "title": "Renewal & Defaults",
-  "subtitle": "Overdue loans, defaults, and easy renewal",
+  "title": "Renew & close",
+  "subtitle": "Pledges past their renew-by date, and the renew and close counters",
   "nav": {
     "list": "Defaults list",
     "record": "Renew loan"
   },
   "list": {
-    "title": "Overdue & defaulted loans",
-    "empty": "No overdue or defaulted loans.",
+    "title": "Overdue & defaulted pledges",
+    "empty": "No pledge is past its renew-by date or marked as default.",
     "renew": "Renew",
     "record_new": "Renew loan",
     "overdue": "Overdue",
     "default": "Default",
-    "open": "Open"
+    "open": "Open",
+    "empty_title": "Nothing overdue",
+    "count": "{{count}} pledges",
+    "collect": "Collect",
+    "close": "Close"
   },
   "record": {
     "title": "Easy renewal",
@@ -53,5 +57,52 @@
       "duplicate_invoice": "Receipt number already exists",
       "invalid_amount": "Enter a valid loan amount"
     }
+  },
+  "counter": {
+    "find_title": "Find the pledge",
+    "find_placeholder": "Receipt no., customer name or mobile",
+    "find_hint": "Type the receipt number and press Enter, or search by name or mobile number.",
+    "searching": "Searching…",
+    "no_match": "No open pledge matches “{{q}}”.",
+    "change": "Change",
+    "view_pledge": "View pledge",
+    "loan_amount": "Loan amount",
+    "loan_date": "Loan date",
+    "renew_by": "Renew by",
+    "rate": "Interest",
+    "rate_value": "{{rate}}% / month",
+    "weight_value": "{{g}} g",
+    "overdue": "Overdue",
+    "at_bank": "At {{bank}}",
+    "details": "Items ({{items}}) & earlier payments ({{payments}})",
+    "items": "Items",
+    "earlier_payments": "Earlier payments",
+    "no_payments": "No payments yet."
+  },
+  "renew": {
+    "title": "Renew loan",
+    "subtitle": "Settle the current receipt and issue a new one on the same gold",
+    "terms": "New loan terms",
+    "valuation": "Gold value check",
+    "summary": "Renewal summary",
+    "interest_months": "Interest ({{months}} months)",
+    "due_now": "Due on current loan",
+    "nothing_to_settle": "Nothing to settle"
+  },
+  "close": {
+    "title": "Close & release",
+    "subtitle": "Settle the pledge in full and hand back the gold",
+    "settlement": "Settlement",
+    "received": "Amount received",
+    "summary": "Closing summary",
+    "collect": "Collect from customer",
+    "submit": "Close & release · {{amount}}",
+    "submitting": "Closing…",
+    "short": "Received amount is {{amount}} less than the amount due.",
+    "release_note": "Check the packet against the items before handing over the gold.",
+    "bank_deposit": "This pledge is re-pledged at a bank. Settle the bank loan before closing.",
+    "success_title": "Pledge closed",
+    "success_body": "Receipt #{{no}} is closed. Check the packet and hand over the gold.",
+    "close_another": "Close another"
   }
 }

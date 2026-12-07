@@ -44,6 +44,7 @@ import {
   WhatsappSettingsPage,
   ApprovalsPage,
   UpiPage,
+  ChangeMpinPage,
   UpiSettingsPage,
   SubscriptionPage,
   PortalLayout,
@@ -186,6 +187,7 @@ export default function App() {
             <Route path="renewals" element={<RenewalLayout />}>
               <Route index element={<RenewalListPage />} />
               <Route path="record" element={<RenewalRecordPage />} />
+              <Route path="close" element={<LoanClosePage />} />
             </Route>
             <Route
               path="repledges"
@@ -233,6 +235,7 @@ export default function App() {
             <Route path="reports" element={<ReportsPage />} />
             <Route path="approvals" element={<ApprovalsPage />} />
             <Route path="upi" element={<UpiPage />} />
+            <Route path="my-mpin" element={<ChangeMpinPage />} />
             <Route path="vault" element={<VaultPage />} />
             <Route path="registers" element={<RegistersPage />} />
             <Route path="gst" element={<GstPage />} />

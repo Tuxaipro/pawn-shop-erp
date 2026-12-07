@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "pawn-erp-local",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "set PORT=3002&& set ERP_APP_URL=http://{slug}.localhost:5175&& set TRUST_PROXY=1&& npm run dev"],
+      "port": 5174
+    }
+  ]
+}

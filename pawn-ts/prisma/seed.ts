@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import { hashMpin } from '../src/lib/login-credentials.js';
 import { basePrisma, prisma } from '../src/lib/prisma.js';
 import { requireTenantId, runWithTenant } from '../src/lib/tenant-context.js';
 import { DEFAULT_GL_ACCOUNTS, DEFAULT_NOTIFICATION_TEMPLATES } from '../src/lib/tenant-provisioning.js';
@@ -170,45 +170,31 @@ async function seedCustomersAndLoan(commodityMasters: CommodityMasterSeedResult)
   }
 }
 
+/** Dev logins for the default shop. Every one uses the MPIN 482916 (local and test use only). */
+const DEV_MPIN = '482916';
+const DEV_LOGINS = [
+  { mobileNo: '9876500001', legacyEmail: 'admin@pawn.local', name: 'Super Admin', role: 'SUPER_ADMIN', branchId: null, preferredLanguage: 'en' },
+  { mobileNo: '9876500002', legacyEmail: 'manager@pawn.local', name: 'Branch Manager', role: 'BRANCH_MANAGER', branchId: 1, preferredLanguage: 'ta' },
+  { mobileNo: '9876500003', legacyEmail: 'manager2@pawn.local', name: 'North Branch Manager', role: 'BRANCH_MANAGER', branchId: 2, preferredLanguage: 'en' },
+  { mobileNo: '9876500004', legacyEmail: null, name: 'Priya', role: 'CASHIER', branchId: 1, preferredLanguage: 'ta' },
+] as const;
+
 async function seedUsers() {
-  const hash = await bcrypt.hash('admin123', 10);
-  await prisma.user.upsert({
-    where: { email: 'admin@pawn.local' },
-    update: {},
-    create: {
-      email: 'admin@pawn.local',
-      passwordHash: hash,
-      name: 'Super Admin',
-      role: 'SUPER_ADMIN',
-      preferredLanguage: 'en',
-    },
-  });
-  const mgrHash = await bcrypt.hash('manager123', 10);
-  await prisma.user.upsert({
-    where: { email: 'manager@pawn.local' },
-    update: {},
-    create: {
-      email: 'manager@pawn.local',
-      passwordHash: mgrHash,
-      name: 'Branch Manager',
-      role: 'BRANCH_MANAGER',
-      branchId: 1,
-      preferredLanguage: 'ta',
-    },
-  });
-  const mgr2Hash = await bcrypt.hash('manager123', 10);
-  await prisma.user.upsert({
-    where: { email: 'manager2@pawn.local' },
-    update: {},
-    create: {
-      email: 'manager2@pawn.local',
-      passwordHash: mgr2Hash,
-      name: 'North Branch Manager',
-      role: 'BRANCH_MANAGER',
-      branchId: 2,
-      preferredLanguage: 'en',
-    },
-  });
+  const mpinHash = await hashMpin(DEV_MPIN);
+  for (const l of DEV_LOGINS) {
+    // Logins seeded before mobile + MPIN sign-in are found by their old email and converted.
+    const existing =
+      (await prisma.user.findFirst({ where: { mobileNo: l.mobileNo } })) ??
+      (l.legacyEmail ? await prisma.user.findFirst({ where: { email: l.legacyEmail } }) : null);
+    const login = { mobileNo: l.mobileNo, mpinHash, failedLogins: 0, lockedUntil: null };
+    if (existing) {
+      await prisma.user.update({ where: { id: existing.id }, data: login });
+    } else {
+      await prisma.user.create({
+        data: { ...login, name: l.name, role: l.role, branchId: l.branchId, preferredLanguage: l.preferredLanguage },
+      });
+    }
+  }
 }
 
 async function seedGlAccounts() {
@@ -259,7 +245,8 @@ async function seedTenant() {
 async function main() {
   const tenant = await ensureDefaultTenant();
   await runWithTenant(tenant.id, seedTenant);
-  console.log('Seed completed (admin@pawn.local / admin123)');
+  console.log(`Seed completed. Logins for http://default.localhost:5175 (MPIN ${DEV_MPIN}):`);
+  for (const l of DEV_LOGINS) console.log(`  ${l.role.padEnd(16)} ${l.name.padEnd(22)} ${l.mobileNo}`);
 }
 
 main()

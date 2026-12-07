@@ -76,6 +76,9 @@
     "whatsapp_note": "The customer gets the receipt on WhatsApp when messages are switched on.",
     "confirm": "Confirm {{amount}} received",
     "saved": "Payment saved.",
-    "back_to_loan": "Back to loan"
+    "back_to_loan": "Back to loan",
+    "subtitle": "Interest, a part payment or full settlement",
+    "principal_left": "Principal left",
+    "paid_earlier": "Paid earlier"
   }
 }

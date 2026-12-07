@@ -218,9 +218,9 @@ export function SubscriptionPage() {
           </TBody>
         </DataTable>
       </TableCard>
-      {data.support && (data.support.phone || data.support.email) && !data.support.phone.startsWith('[') && (
+      {data.support?.phone && !data.support.phone.startsWith('[') && (
         <p className="text-xs text-zinc-500">
-          {t('help', { phone: data.support.phone, email: data.support.email })}
+          {t('help', { phone: data.support.phone })}
         </p>
       )}
     </div>

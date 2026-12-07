@@ -1,5 +1,4 @@
 import { tenantIdForSlug } from '../../lib/shop-host.js';
-import bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
 import type { AppUserRole } from '../../lib/rbac.js';
 import { basePrisma, prisma } from '../../lib/prisma.js';
@@ -7,6 +6,7 @@ import { getTenantStatus } from '../../lib/tenant-cache.js';
 import { requireTenantId, runWithTenant } from '../../lib/tenant-context.js';
 import { assertWithinLimit } from '../../lib/entitlements.js';
 import { signToken } from '../../lib/jwt.js';
+import { checkMpin, hashMpin, LOCK_MINUTES, MAX_FAILED_LOGINS, normalizeMobile } from '../../lib/login-credentials.js';
 import { logAudit } from '../../lib/audit.service.js';
 import { getRolePermissionsMatrix, ALL_PERMISSIONS } from '../../lib/rbac.js';
 import { AppError } from '../../shared/errors.js';
@@ -14,27 +14,49 @@ import { getSessionTimeoutMinutes, supportedLanguages } from '../settings/organi
 import type { createUserSchema, updateUserSchema } from './auth.schema.js';
 import type { z } from 'zod';
 
-export async function login(email: string, password: string, hostShop?: string | null) {
-  // Email is unique across all shops, so the lookup runs before a shop is known.
-  const user = await basePrisma.user.findUnique({ where: { email: email.toLowerCase() } });
-  if (!user || !user.isActive) {
-    throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
-  }
-  // On a shop's own sub-domain only that shop's staff can sign in (same answer as a wrong password).
-  if (hostShop && (await tenantIdForSlug(hostShop)) !== user.tenantId) {
-    throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
+/** Same answer for an unknown mobile, a wrong MPIN or another shop's staff (no hints). */
+const badLogin = () => new AppError(401, 'INVALID_CREDENTIALS', 'Wrong mobile number or MPIN');
+const locked = (until: Date) =>
+  new AppError(423, 'LOGIN_LOCKED', 'Too many wrong tries. Try again later.', { lockedUntil: until.toISOString() });
+
+/**
+ * Staff sign-in with mobile number + 6-digit MPIN. The shop comes from the sub-domain, or on the
+ * shared address from the shop code typed on the login page. 5 wrong MPINs lock the login for 15 minutes.
+ */
+export async function login(input: { mobile: string; mpin: string; shop?: string }, hostShop?: string | null) {
+  const slug = hostShop || input.shop || null;
+  if (!slug) throw new AppError(422, 'SHOP_REQUIRED', 'Enter your shop code');
+  const tenantId = await tenantIdForSlug(slug);
+  const mobileNo = normalizeMobile(input.mobile);
+  if (!tenantId || !mobileNo) throw badLogin();
+
+  // Mobile numbers are unique per shop, so the lookup needs the shop first.
+  const user = await basePrisma.user.findUnique({ where: { tenantId_mobileNo: { tenantId, mobileNo } } });
+  if (!user || !user.isActive || !user.mpinHash) throw badLogin();
+  if (user.lockedUntil && user.lockedUntil > new Date()) throw locked(user.lockedUntil);
+
+  if (!(await checkMpin(input.mpin, user.mpinHash))) {
+    const failed = user.failedLogins + 1;
+    if (failed >= MAX_FAILED_LOGINS) {
+      const until = new Date(Date.now() + LOCK_MINUTES * 60_000);
+      await basePrisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: until } });
+      await runWithTenant(user.tenantId, () => logAudit(user.id, 'LOGIN_LOCKED', 'auth', String(user.id)));
+      throw locked(until);
+    }
+    await basePrisma.user.update({ where: { id: user.id }, data: { failedLogins: failed } });
+    throw badLogin();
   }
 
-  const ok = await bcrypt.compare(password, user.passwordHash);
-  if (!ok) throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
-
+  if (user.failedLogins > 0 || user.lockedUntil) {
+    await basePrisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
+  }
   return issueSession(user);
 }
 
 type SessionUser = {
   id: number;
   tenantId: number;
-  email: string;
+  mobileNo: string | null;
   role: AppUserRole;
   branchId: number | null;
   name: string;
@@ -53,7 +75,7 @@ async function issueSession(user: SessionUser, support?: { actor: string; reason
       {
         sub: user.id,
         tenantId: user.tenantId,
-        email: user.email,
+        mobileNo: user.mobileNo ?? '',
         role: user.role,
         branchId: user.branchId,
         name: user.name,
@@ -75,7 +97,7 @@ async function issueSession(user: SessionUser, support?: { actor: string; reason
       sessionTimeoutMinutes: sessionMinutes,
       user: {
         id: user.id,
-        email: user.email,
+        mobileNo: user.mobileNo,
         name: user.name,
         role: user.role,
         branchId: user.branchId,
@@ -144,7 +166,7 @@ export async function getMe(userId: number) {
   const sessionTimeoutMinutes = await getSessionTimeoutMinutes();
   return {
     id: user.id,
-    email: user.email,
+    mobileNo: user.mobileNo,
     name: user.name,
     role: user.role,
     branchId: user.branchId,
@@ -155,88 +177,100 @@ export async function getMe(userId: number) {
   };
 }
 
-export async function createUser(
-  input: z.infer<typeof createUserSchema>,
-  actorId: number
-) {
-  // Email is unique across all shops.
-  const existing = await basePrisma.user.findUnique({ where: { email: input.email.toLowerCase() } });
-  if (existing) throw new AppError(409, 'DUPLICATE_EMAIL', 'Email already registered');
+type UserRow = {
+  id: number;
+  mobileNo: string | null;
+  name: string;
+  role: string;
+  branchId: number | null;
+  isActive: boolean;
+  lockedUntil: Date | null;
+  mpinHash: string | null;
+};
+
+const publicUser = (u: UserRow) => ({
+  id: u.id,
+  mobileNo: u.mobileNo,
+  name: u.name,
+  role: u.role,
+  branchId: u.branchId,
+  isActive: u.isActive,
+  /** False for logins made before MPINs: the owner must set one before they can sign in. */
+  hasMpin: !!u.mpinHash,
+  lockedUntil: u.lockedUntil && u.lockedUntil > new Date() ? u.lockedUntil.toISOString() : null,
+});
+
+async function assertMobileFree(mobileNo: string, exceptUserId?: number) {
+  const taken = await prisma.user.findFirst({
+    where: { mobileNo, ...(exceptUserId ? { id: { not: exceptUserId } } : {}) },
+    select: { id: true },
+  });
+  if (taken) throw new AppError(409, 'DUPLICATE_MOBILE', 'This mobile number already has a login in this shop');
+}
+
+export async function createUser(input: z.infer<typeof createUserSchema>, actorId: number) {
+  await assertMobileFree(input.mobileNo);
   await assertWithinLimit(requireTenantId(), 'staff', await prisma.user.count({ where: { isActive: true } }));
 
-  const passwordHash = await bcrypt.hash(input.password, 10);
   const user = await prisma.user.create({
     data: {
-      email: input.email.toLowerCase(),
-      passwordHash,
+      mobileNo: input.mobileNo,
+      mpinHash: await hashMpin(input.mpin),
       name: input.name,
       role: input.role,
       branchId: input.branchId ?? null,
       preferredLanguage: input.preferredLanguage ?? 'en',
     },
   });
-
-  await logAudit(actorId, 'CREATE', 'user', String(user.id), {
-    email: user.email,
-    role: user.role,
-  });
-
-  return {
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-    branchId: user.branchId,
-    isActive: user.isActive,
-  };
+  await logAudit(actorId, 'CREATE', 'user', String(user.id), { mobileNo: user.mobileNo, role: user.role });
+  return publicUser(user);
 }
 
-export async function updateUser(
-  id: number,
-  input: z.infer<typeof updateUserSchema>,
-  actorId: number
-) {
+export async function updateUser(id: number, input: z.infer<typeof updateUserSchema>, actorId: number) {
   const user = await prisma.user.findUnique({ where: { id } });
   if (!user) throw new AppError(404, 'USER_NOT_FOUND', 'User not found');
+  if (input.mobileNo && input.mobileNo !== user.mobileNo) await assertMobileFree(input.mobileNo, id);
 
-  if (input.email && input.email.toLowerCase() !== user.email) {
-    const existing = await basePrisma.user.findUnique({
-      where: { email: input.email.toLowerCase() },
-    });
-    if (existing) throw new AppError(409, 'DUPLICATE_EMAIL', 'Email already registered');
-  }
-
-  const data: {
-    email?: string;
-    name?: string;
-    role?: typeof user.role;
-    branchId?: number | null;
-    preferredLanguage?: string;
-    passwordHash?: string;
-  } = {};
-
-  if (input.email) data.email = input.email.toLowerCase();
-  if (input.name) data.name = input.name;
-  if (input.role) data.role = input.role;
-  if (input.branchId !== undefined) data.branchId = input.branchId;
-  if (input.preferredLanguage) data.preferredLanguage = input.preferredLanguage;
-  if (input.password) data.passwordHash = await bcrypt.hash(input.password, 10);
-
-  const updated = await prisma.user.update({ where: { id }, data });
-
-  await logAudit(actorId, 'UPDATE', 'user', String(id), {
-    email: updated.email,
-    role: updated.role,
+  const updated = await prisma.user.update({
+    where: { id },
+    data: {
+      ...(input.mobileNo ? { mobileNo: input.mobileNo } : {}),
+      ...(input.name ? { name: input.name } : {}),
+      ...(input.role ? { role: input.role } : {}),
+      ...(input.branchId !== undefined ? { branchId: input.branchId } : {}),
+      ...(input.preferredLanguage ? { preferredLanguage: input.preferredLanguage } : {}),
+    },
   });
+  await logAudit(actorId, 'UPDATE', 'user', String(id), { mobileNo: updated.mobileNo, role: updated.role });
+  return publicUser(updated);
+}
 
-  return {
-    id: updated.id,
-    email: updated.email,
-    name: updated.name,
-    role: updated.role,
-    branchId: updated.branchId,
-    isActive: updated.isActive,
-  };
+/** Owner sets or resets a staff member's MPIN. Also unlocks the login. */
+export async function setUserMpin(id: number, mpin: string, actorId: number) {
+  const user = await prisma.user.findUnique({ where: { id } });
+  if (!user) throw new AppError(404, 'USER_NOT_FOUND', 'User not found');
+  const updated = await prisma.user.update({
+    where: { id },
+    data: { mpinHash: await hashMpin(mpin), failedLogins: 0, lockedUntil: null },
+  });
+  await logAudit(actorId, 'RESET_MPIN', 'user', String(id));
+  return publicUser(updated);
+}
+
+/** A signed-in user changes their own MPIN; the current one is checked first. */
+export async function changeOwnMpin(userId: number, currentMpin: string, newMpin: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw new AppError(404, 'USER_NOT_FOUND', 'User not found');
+  if (!(await checkMpin(currentMpin, user.mpinHash))) {
+    throw new AppError(422, 'WRONG_MPIN', 'Current MPIN is wrong');
+  }
+  if (currentMpin === newMpin) throw new AppError(422, 'VALIDATION_ERROR', 'Choose a different MPIN');
+  await prisma.user.update({
+    where: { id: userId },
+    data: { mpinHash: await hashMpin(newMpin), failedLogins: 0, lockedUntil: null },
+  });
+  await logAudit(userId, 'CHANGE_MPIN', 'user', String(userId));
+  return { changed: true };
 }
 
 export async function setUserActive(id: number, isActive: boolean, actorId: number) {
@@ -261,13 +295,8 @@ export async function listUsers() {
     orderBy: { name: 'asc' },
   });
   return rows.map((u) => ({
-    id: u.id,
-    email: u.email,
-    name: u.name,
-    role: u.role,
-    branchId: u.branchId,
+    ...publicUser(u),
     branchName: u.branch?.name ?? null,
-    isActive: u.isActive,
     preferredLanguage: u.preferredLanguage,
     createdOn: u.createdOn.toISOString(),
   }));

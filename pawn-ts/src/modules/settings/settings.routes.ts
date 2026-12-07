@@ -11,11 +11,9 @@ import {
   getLendingSettings,
   updateLendingSettings,
   updateWhatsappSettings,
-  updateEmailSettings,
 } from './organization.service.js';
 import { getDeploymentMode } from '../../lib/deployment.js';
 import { AppError } from '../../shared/errors.js';
-import { testEmail } from '../notifications/notification.service.js';
 
 export const settingsRouter = Router();
 
@@ -41,17 +39,6 @@ const whatsappSchema = z.object({
   businessAccountId: z.string().trim().max(64).regex(/^\d*$/, 'Digits only').optional(),
   accessToken: z.string().trim().max(1000).optional(),
   appSecret: z.string().trim().max(200).optional(),
-});
-
-const emailSchema = z.object({
-  enabled: z.boolean().optional(),
-  mode: z.enum(['shared', 'own']).optional(),
-  from: z.union([z.literal(''), z.string().trim().email().max(200)]).optional(),
-  smtpHost: z.string().trim().max(200).regex(/^[a-zA-Z0-9.-]*$/, 'Host name only').optional(),
-  // Mail submission ports only (the server should not be pointed at other services).
-  smtpPort: z.union([z.literal(25), z.literal(465), z.literal(587), z.literal(2525)]).optional(),
-  smtpUser: z.string().trim().max(200).optional(),
-  smtpPassword: z.string().max(500).optional(),
 });
 
 const modulesSchema = z.object({
@@ -163,28 +150,6 @@ settingsRouter.put('/whatsapp', requirePermission('branches.write'), async (req,
   }
 });
 
-settingsRouter.put('/email', requirePermission('branches.write'), async (req, res, next) => {
-  try {
-    const body = emailSchema.parse(req.body);
-    // Hosted (SaaS): the mail server must be a public host name, not an address inside our network.
-    if (body.smtpHost && getDeploymentMode() !== 'onprem' && isInternalHost(body.smtpHost)) {
-      throw new AppError(422, 'VALIDATION_ERROR', 'Enter your mail provider\'s host name (for example smtp.gmail.com)');
-    }
-    sendSuccess(res, await updateEmailSettings(body));
-  } catch (e) {
-    next(e);
-  }
-});
-
-settingsRouter.post('/email/test', requirePermission('branches.write'), async (req, res, next) => {
-  try {
-    const { to } = z.object({ to: z.string().trim().max(200) }).parse(req.body);
-    sendSuccess(res, await testEmail(to));
-  } catch (e) {
-    next(e);
-  }
-});
-
 settingsRouter.put('/preferences', requirePermission('branches.write'), async (req, res, next) => {
   try {
     const body = preferencesSchema.parse(req.body);
@@ -204,10 +169,3 @@ settingsRouter.put('/organization/all', requirePermission('branches.write'), asy
     next(e);
   }
 });
-
-function isInternalHost(host: string) {
-  const h = host.toLowerCase().replace(/\.$/, '');
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h)) return true; // IP addresses: use the provider's name
-  if (!h.includes('.')) return true;
-  return h === 'localhost' || /\.(localhost|local|internal|lan|intranet|home|corp)$/.test(h);
-}

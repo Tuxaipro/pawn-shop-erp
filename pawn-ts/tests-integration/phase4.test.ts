@@ -36,7 +36,7 @@ describe.skipIf(!url)('Phase 4 with PostgreSQL', () => {
       const sub = await prisma.commoditySubCategory.create({ data: { commodityTypeId: gold.id, nameEn: 'Ring' } });
       const item = await prisma.commoditySubItem.create({ data: { commodityTypeId: gold.id, subCategoryId: sub.id, nameEn: 'Ring', nameTa: 'மோதிரம்', names: { ml: 'മോതിരം' } } });
       await refreshCommodityIdCache();
-      cashierId = (await prisma.user.create({ data: { email: `c-${run}@t.local`, name: 'Priya', passwordHash: 'x', role: 'CASHIER', branchId } })).id;
+      cashierId = (await prisma.user.create({ data: { name: 'Priya', role: 'CASHIER', branchId } })).id;
       const customer = await prisma.customer.create({
         data: { customerId: 1n, name: 'R. Murugan', fatherHusbandName: 'Raman', address1: '4 Car St', city: 'Salem', mobileNo: '9811122233', aadhaarLast4: '4821' },
       });

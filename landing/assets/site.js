@@ -28,11 +28,6 @@ async function fillContact() {
       if (!c.phone || c.phone.startsWith('[')) return el.remove();
       el.href = el.dataset.phone === 'wa' ? `https://wa.me/${c.phone.replace(/\D/g, '')}` : `tel:${c.phone}`;
     });
-    $$('[data-email]').forEach((el) => {
-      if (!c.email) return el.remove();
-      el.textContent = c.email;
-      el.href = `mailto:${c.email}`;
-    });
     $$('[data-company]').forEach((el) => (el.textContent = c.company));
   } catch (e) {
     /* offline: keep defaults */

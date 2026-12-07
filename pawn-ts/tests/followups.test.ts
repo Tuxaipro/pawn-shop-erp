@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { matchStatement, parseAmount, parseBankDate, readStatement, upiRefs } from '../src/lib/bank-statement.js';
-import { isValidEmail, textToHtml } from '../src/lib/email.js';
 import { maskMobile } from '../src/lib/pawn-ticket-pdf.js';
 import { portalUrl, shopAppUrl, slugFromHost, usesSubdomains } from '../src/lib/shop-host.js';
-import { DEFAULT_TEMPLATES, EMAIL_SUBJECTS, emailSubjectFor } from '../src/modules/notifications/templates.js';
+import { DEFAULT_TEMPLATES } from '../src/modules/notifications/templates.js';
 
 describe('shop web addresses', () => {
   const old = process.env.ERP_APP_URL;
@@ -120,34 +119,7 @@ describe('bank statement', () => {
   });
 });
 
-describe('customer email', () => {
-  it('checks addresses', () => {
-    expect(isValidEmail('ravi@example.in')).toBe(true);
-    expect(isValidEmail('ravi@example')).toBe(false);
-    expect(isValidEmail('a b@example.in')).toBe(false);
-    expect(isValidEmail('')).toBe(false);
-  });
-
-  it('escapes text and links URLs in HTML', () => {
-    const html = textToHtml('Pay <now>: https://x.example.in/p\n\nThanks');
-    expect(html).toContain('&lt;now&gt;');
-    expect(html).toContain('<a href="https://x.example.in/p">');
-    expect(html).not.toContain('<now>');
-  });
-
-  it('has subjects in every language for each customer message', () => {
-    for (const t of DEFAULT_TEMPLATES) {
-      if (t.key === 'portal_otp' || t.key === 'vault_release_ok') {
-        expect(EMAIL_SUBJECTS[t.key]).toBeUndefined();
-        continue;
-      }
-      for (const l of ['en', 'ta', 'ml', 'kn', 'te', 'hi'] as const) expect(EMAIL_SUBJECTS[t.key]?.[l]).toBeTruthy();
-    }
-    expect(emailSubjectFor('loan_created', 'hi', { receipt_no: '10431' })).toBe('आपकी गिरवी पर्ची 10431');
-    expect(emailSubjectFor('loan_created', 'xx', { receipt_no: '1' })).toBe('Your pawn ticket 1');
-    expect(emailSubjectFor('portal_otp', 'en', {})).toBeNull();
-  });
-
+describe('customer messages', () => {
   it('reminder with portal link has the link parameter in every language', () => {
     const t = DEFAULT_TEMPLATES.find((x) => x.key === 'interest_due_link')!;
     expect(t.paramOrder).toContain('portal_link');

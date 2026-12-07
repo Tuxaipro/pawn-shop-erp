@@ -1,12 +1,10 @@
 import { Prisma, type Client, type Plan, type Receipt } from '@prisma/client';
 import { audit } from '../lib/audit.js';
 import { addDays, addMonths, daysBetween, iso, todayIST } from '../lib/dates.js';
-import { emails, sendEmail } from '../lib/email.js';
 import { env } from '../lib/env.js';
 import { erp, handoffUrl } from '../lib/erp-client.js';
 import { AppError } from '../lib/errors.js';
 import { prisma } from '../lib/prisma.js';
-import { receiptPdf } from '../lib/receipt-pdf.js';
 import { signPayload } from '../lib/signing.js';
 import { OWNER_TEMPLATES, sendOwnerWhatsApp } from '../lib/whatsapp.js';
 import { defaultGateway, getGateway, type Payer, type WebhookEvent } from './gateway.js';
@@ -57,7 +55,7 @@ export async function currentPlan(code: string) {
   return p;
 }
 
-const payer = (c: Client): Payer => ({ clientId: c.id, name: c.ownerName, email: c.email, mobile: c.mobile });
+const payer = (c: Client): Payer => ({ clientId: c.id, name: c.ownerName, mobile: c.mobile });
 
 export async function nextReceiptNumber(now = new Date()) {
   const year = todayIST(now).getUTCFullYear();
@@ -227,22 +225,6 @@ export async function startFirstPayment(c: ClientWithPlan, returnUrl: string) {
 
 // ─── payment results ───────────────────────────────────────────────────────
 
-async function emailReceipt(r: Receipt, c: Client) {
-  const pdf = await receiptPdf({
-    number: r.number,
-    date: iso(r.paidAt ?? new Date())!,
-    shopName: c.shopName,
-    ownerName: c.ownerName,
-    state: c.state,
-    description: r.description,
-    lines: r.lines as unknown as Line[],
-    amount: r.amount,
-    method: r.method === 'manual' ? 'bank transfer / cheque' : `UPI (${r.gateway ?? 'gateway'})`,
-  });
-  const m = emails.receipt(r.number, r.amount, r.description);
-  await sendEmail({ to: c.email, ...m, attachments: [{ filename: `${r.number}.pdf`, content: pdf, contentType: 'application/pdf' }] });
-}
-
 /**
  * A receipt was paid (webhook, synchronous charge, or manual entry). Idempotent: a second
  * call for a paid receipt does nothing.
@@ -276,7 +258,7 @@ export async function markPaid(receiptId: number, gatewayRef: string | undefined
   } else if (r.kind === 'migration') {
     await prisma.migration.updateMany({ where: { clientId: c.id, feePaid: false }, data: { feePaid: true, stage: 'waiting_data' } });
   }
-  await emailReceipt(r, c).catch((e) => console.error('[billing] receipt email', e));
+  // The receipt PDF is downloaded in the shop app (Subscription & billing) and in the admin app.
   await audit(null, 'RECEIPT_PAID', 'receipt', r.id, { number: r.number, amount: r.amount, gatewayRef });
 }
 
@@ -302,10 +284,8 @@ export async function markFailed(receiptId: number, reason: string) {
     },
   });
   const link = await ensurePayLink(r.id).catch(() => null);
-  const m = emails.failed(r.amount, reason, iso(nextRetryOn), link?.url ?? null);
-  await sendEmail({ to: c.email, ...m });
   await sendOwnerWhatsApp(c.mobile, OWNER_TEMPLATES.paymentFailed, [`₹${r.amount.toLocaleString('en-IN')}`, link?.url ?? env.erpAppUrl(c.slug)]);
-  if (env.teamEmail) await sendEmail({ to: env.teamEmail, ...emails.teamFailedDebit(c.shopName, r.amount, reason) });
+  // The team sees failed debits on Overview and Billing & gateways in the admin app.
   await audit(null, 'RECEIPT_FAILED', 'receipt', r.id, { reason, attempts });
 }
 
@@ -389,7 +369,6 @@ async function applyEvent(gateway: string, ev: WebhookEvent) {
       if (!c) return;
       await prisma.client.update({ where: { id: c.id }, data: { mandateStatus: 'revoked' } });
       const url = `${env.erpAppUrl(c.slug)}`;
-      await sendEmail({ to: c.email, ...emails.mandateRevoked(url) });
       await sendOwnerWhatsApp(c.mobile, OWNER_TEMPLATES.mandateRevoked, [url]);
       await audit(null, 'MANDATE_REVOKED', 'client', c.id, { reason: ev.reason });
       return;
@@ -451,6 +430,11 @@ export async function chargeReceipt(receiptId: number) {
 
 // ─── provisioning ──────────────────────────────────────────────────────────
 
+function ownerMpinHash(c: Client): string {
+  if (!c.mpinHash) throw new Error('Owner MPIN missing (signup made before MPIN sign-in): set it again through signup or support');
+  return c.mpinHash;
+}
+
 /** First payment received: create the shop in the ERP and start the billing period. */
 export async function activateClient(clientId: number) {
   const c = await prisma.client.findUniqueOrThrow({ where: { id: clientId }, include: { plan: true } });
@@ -463,8 +447,8 @@ export async function activateClient(clientId: number) {
           shopName: c.shopName,
           slug: c.slug,
           ownerName: c.ownerName,
-          ownerEmail: c.email,
-          ownerPasswordHash: c.passwordHash ?? '',
+          ownerMobile: c.mobile,
+          ownerMpinHash: ownerMpinHash(c),
           language: c.language,
           entitlements: entitlementFor({ ...c, status: 'active' }),
         });
@@ -477,12 +461,11 @@ export async function activateClient(clientId: number) {
         activatedAt: new Date(),
         periodStart: today,
         nextChargeOn: periodEnd(today, c.cycle),
-        passwordHash: null,
+        mpinHash: null,
       },
       include: { plan: true },
     });
     await pushEntitlements(c.id);
-    await sendEmail({ to: c.email, ...emails.welcome(c.shopName, env.erpAppUrl(c.slug)) });
     await audit(null, 'CLIENT_PROVISIONED', 'client', c.id, { slug: c.slug, tenantId: out.tenantId });
     return updated;
   } catch (e) {
@@ -613,12 +596,11 @@ export async function runBillingCycle(now = new Date()) {
     if (c.creditBalance) await prisma.client.update({ where: { id: c.id }, data: { creditBalance: Math.max(0, c.creditBalance - period.amount) } });
     const onMandate = c.mandateStatus === 'active' && canChargeOnMandate(r.amount, c.mandateMax, env.perDebitLimit);
     if (onMandate) {
-      await sendEmail({ to: c.email, ...emails.preDebit(r.amount, iso(dueOn)!, r.description) });
       await sendOwnerWhatsApp(c.mobile, OWNER_TEMPLATES.preDebit, [`₹${r.amount.toLocaleString('en-IN')}`, iso(dueOn)!]);
     } else {
-      const link = await ensurePayLink(r.id).catch(() => null);
+      // No AutoPay: the shop app's Subscription & billing page shows the open receipt with "Pay now".
+      await ensurePayLink(r.id).catch(() => null);
       await prisma.receipt.update({ where: { id: r.id }, data: { method: 'link' } });
-      await sendEmail({ to: c.email, subject: `Pawn ERP renewal: ₹${r.amount.toLocaleString('en-IN')} due ${iso(dueOn)}`, text: `Your renewal is due on ${iso(dueOn)}.${link ? `\nPay here: ${link.url}` : ''}` });
     }
     log.push(`notice ${c.slug} ${r.number} ₹${r.amount}`);
   }
@@ -646,9 +628,9 @@ export async function runBillingCycle(now = new Date()) {
   for (const c of overdue) {
     await prisma.client.update({ where: { id: c.id }, data: { status: 'read_only' } });
     await pushEntitlements(c.id);
+    // The shop app shows the read-only state and the open receipt with "Pay now".
     const open = await prisma.receipt.findFirst({ where: { clientId: c.id, status: 'failed' }, orderBy: { id: 'desc' } });
-    const link = open ? await ensurePayLink(open.id).catch(() => null) : null;
-    await sendEmail({ to: c.email, ...emails.readOnly(c.shopName, link?.url ?? null) });
+    if (open) await ensurePayLink(open.id).catch(() => null);
     await audit(null, 'CLIENT_READ_ONLY', 'client', c.id, {});
     log.push(`read-only ${c.slug}`);
   }
@@ -674,7 +656,6 @@ export async function runBillingCycle(now = new Date()) {
         log.push(`purged ${c.slug}`);
       }
     } else if ((c.resumeCount === 0 && age > 3_600_000) || (c.resumeCount === 1 && age > 86_400_000)) {
-      await sendEmail({ to: c.email, ...emails.resumeSignup(c.shopName, url) });
       await sendOwnerWhatsApp(c.mobile, OWNER_TEMPLATES.resume, [c.shopName, url]);
       await prisma.client.update({ where: { id: c.id }, data: { resumeCount: c.resumeCount + 1, resumeSentAt: now } });
       log.push(`resume ${c.slug}`);

@@ -22,7 +22,7 @@ export async function queueInterestDueReminders(today = todayInIndia()) {
   const tenant = await basePrisma.tenant.findUnique({ where: { id: tenantId }, select: { slug: true } });
   const portalLink = tenant && hasFeature(await getEntitlements(tenantId), 'portal') ? portalUrl(tenant.slug) : null;
   const linkTemplate = await prisma.notificationTemplate.findFirst({ where: { key: 'interest_due_link' }, select: { waStatus: true } });
-  // WhatsApp uses the link version once Meta has approved it; email always gets the link.
+  // WhatsApp uses the link version once Meta has approved it.
   const waKey = portalLink && linkTemplate?.waStatus === 'approved' ? 'interest_due_link' : 'interest_due';
   let queued = 0;
   for (const loan of loans) {
@@ -39,8 +39,7 @@ export async function queueInterestDueReminders(today = todayInIndia()) {
         due_date: formatDateOnly(loan.renewalDate),
         amount: calc?.netPayable ?? Number(loan.loanAmount),
         ...(portalLink ? { portal_link: portalLink } : {}),
-      },
-      { emailTemplateKey: portalLink ? 'interest_due_link' : undefined }
+      }
     );
     queued++;
   }

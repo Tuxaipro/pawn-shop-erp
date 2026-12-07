@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { errorHandler } from './lib/error-handler.js';
 import { signLinkToken } from './lib/auth.js';
+import { env } from './lib/env.js';
 import { adminAuthRouter } from './modules/admin-auth.routes.js';
 import { adminRouter } from './modules/admin.routes.js';
 import { erpRouter } from './modules/erp.routes.js';
@@ -36,7 +37,8 @@ export function createApp() {
   app.use('/v1/receipts', receiptRouter);
   app.use('/v1/admin/auth', adminAuthRouter);
   app.get('/v1/admin/receipts/:id/pdf-link', requireAdmin, (req, res) => {
-    sendSuccess(res, { url: `/v1/receipts/${req.params.id}/pdf?t=${signLinkToken({ receiptId: Number(req.params.id) })}` });
+    // Absolute: the admin app may run on another address than this API.
+    sendSuccess(res, { url: `${env.publicSiteUrl}/v1/receipts/${req.params.id}/pdf?t=${signLinkToken({ receiptId: Number(req.params.id) })}` });
   });
   app.use('/v1/admin', adminRouter);
 

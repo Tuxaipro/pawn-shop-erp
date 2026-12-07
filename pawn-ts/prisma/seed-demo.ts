@@ -9,12 +9,14 @@
  * If the control plane (admin-api `npm run seed:demo`) created the shops first, their plan
  * entitlements are kept; otherwise the shops are created here with every feature on.
  *
- * Every demo login uses the password Demo-pass-123 (local and test use only).
+ * Every demo login signs in with its mobile number and the MPIN 482916 (local and test use only).
+ * Pick shops with --shop: npm run db:seed-demo -- --shop demo-business
  */
-import bcrypt from 'bcryptjs';
+import { parseArgs } from 'node:util';
 import { Prisma, type UserRole } from '@prisma/client';
 import { basePrisma, prisma } from '../src/lib/prisma.js';
 import { runWithTenant } from '../src/lib/tenant-context.js';
+import { hashMpin } from '../src/lib/login-credentials.js';
 import { provisionTenant } from '../src/lib/tenant-provisioning.js';
 import { seedCommodityMasters } from '../src/lib/commodity-masters.js';
 import { refreshCommodityIdCache } from '../src/lib/interest.js';
@@ -24,7 +26,8 @@ import { packetCode } from '../src/lib/packet-code.js';
 import { buildLoanInterestCalc } from '../src/lib/loan-helper.js';
 import { addCalendarDays, parseDateOnly, todayInIndia } from '../src/lib/loan-dates.js';
 
-export const DEMO_PASSWORD = 'Demo-pass-123';
+/** MPIN for every demo login (local and test use only). */
+export const DEMO_MPIN = '482916';
 
 type Plan = 'starter' | 'business' | 'enterprise';
 
@@ -34,7 +37,7 @@ interface DemoShop {
   shopName: string;
   ownerName: string;
   branches: { code: string; name: string; state: string }[];
-  /** Roles besides the owner; each gets name@slug.test */
+  /** Roles besides the owner; each gets the next demo mobile number */
   staff: { role: UserRole; name: string; branch: number }[];
   modules: { bankLoans: boolean; auctions: boolean; investments: boolean; gl: boolean; notifications: boolean };
   loansPerBranch: number;
@@ -94,8 +97,11 @@ export const DEMO_SHOPS: DemoShop[] = [
   },
 ];
 
-export const ownerEmail = (slug: string) => `owner@${slug}.test`;
-const staffEmail = (slug: string, role: UserRole, name: string) =>
+/** Demo mobile numbers: 98 + shop number + 00000 + login number, e.g. 9820000001 for shop 2's owner. */
+export const demoMobile = (shopIndex: number, login: number) => `98${shopIndex + 1}00000${String(login).padStart(2, '0')}`;
+const shopIndex = (shop: DemoShop) => DEMO_SHOPS.indexOf(shop);
+/** Old demo logins used these emails; kept only to find and convert them. */
+const legacyStaffEmail = (slug: string, role: UserRole, name: string) =>
   `${role === 'BRANCH_MANAGER' ? 'manager' : role.toLowerCase()}${name === 'Suresh' || name === 'Divya' || name === 'Karthik' ? `.${name.toLowerCase()}` : ''}@${slug}.test`;
 
 const FIRST = ['Anitha', 'Murugan', 'Selvi', 'Ganesan', 'Kavitha', 'Rajesh', 'Saraswathi', 'Vignesh', 'Revathi', 'Palani', 'Deepa', 'Karuppasamy', 'Malathi', 'Bala', 'Shanthi', 'Mani', 'Jothi', 'Ravi', 'Sumathi', 'Kumar', 'Valli', 'Sekar', 'Uma', 'Prakash', 'Gomathi', 'Velu', 'Indira', 'Arun'];
@@ -118,15 +124,15 @@ function todayAt(today: string, hh: number, mm: number) {
   return new Date(`${today}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00+05:30`);
 }
 
-async function ensureShop(shop: DemoShop, passwordHash: string) {
+async function ensureShop(shop: DemoShop, mpinHash: string) {
   let tenant = await basePrisma.tenant.findUnique({ where: { slug: shop.slug } });
   if (!tenant) {
     const out = await provisionTenant({
       shopName: shop.shopName,
       slug: shop.slug,
       ownerName: shop.ownerName,
-      ownerEmail: ownerEmail(shop.slug),
-      ownerPasswordHash: passwordHash,
+      ownerMobile: demoMobile(shopIndex(shop), 1),
+      ownerMpinHash: mpinHash,
       branchName: shop.branches[0].name,
       language: 'ta',
     });
@@ -136,9 +142,36 @@ async function ensureShop(shop: DemoShop, passwordHash: string) {
   return tenant;
 }
 
-async function fillShop(shop: DemoShop, passwordHash: string, tenantId: number) {
+/**
+ * The owner and staff logins, with mobile numbers and the demo MPIN. Runs every time, so a shop
+ * seeded before mobile + MPIN sign-in gets its logins converted. Returns user ids by staff index.
+ */
+async function ensureLogins(shop: DemoShop, mpinHash: string, branchIds: number[]) {
+  const i = shopIndex(shop);
+  const login = { mpinHash, failedLogins: 0, lockedUntil: null };
+  const owner = await prisma.user.findFirstOrThrow({ where: { role: 'SUPER_ADMIN' }, orderBy: { id: 'asc' } });
+  await prisma.user.update({ where: { id: owner.id }, data: { mobileNo: demoMobile(i, 1), ...login } });
+  const ids: number[] = [];
+  for (const [n, s] of shop.staff.entries()) {
+    const mobileNo = demoMobile(i, n + 2);
+    const existing =
+      (await prisma.user.findFirst({ where: { mobileNo } })) ??
+      (await prisma.user.findFirst({ where: { email: legacyStaffEmail(shop.slug, s.role, s.name) } }));
+    const u = existing
+      ? await prisma.user.update({ where: { id: existing.id }, data: { mobileNo, ...login } })
+      : await prisma.user.create({
+          data: { mobileNo, ...login, name: s.name, role: s.role, branchId: branchIds[s.branch], preferredLanguage: 'en' },
+        });
+    ids.push(u.id);
+  }
+  return { ownerId: owner.id, staffIds: ids };
+}
+
+async function fillShop(shop: DemoShop, mpinHash: string, tenantId: number) {
   if (await prisma.customer.findFirst({ where: { legacyRef: 'demo-1' } })) {
-    console.log(`  ${shop.slug}: demo data already there, skipped`);
+    const branches = await prisma.branch.findMany({ orderBy: { id: 'asc' }, select: { id: true } });
+    await ensureLogins(shop, mpinHash, branches.map((b) => b.id));
+    console.log(`  ${shop.slug}: demo data already there, logins updated`);
     return;
   }
   const today = todayInIndia();
@@ -192,14 +225,9 @@ async function fillShop(shop: DemoShop, passwordHash: string, tenantId: number) 
   const userIds: Partial<Record<UserRole, number>> = {};
   const owner = await prisma.user.findFirstOrThrow({ where: { role: 'SUPER_ADMIN' } });
   userIds.SUPER_ADMIN = owner.id;
-  for (const s of shop.staff) {
-    const email = staffEmail(shop.slug, s.role, s.name);
-    const u =
-      (await basePrisma.user.findUnique({ where: { email } })) ??
-      (await prisma.user.create({
-        data: { email, passwordHash, name: s.name, role: s.role, branchId: branchIds[s.branch], preferredLanguage: 'en' },
-      }));
-    if (s.branch === 0) userIds[s.role] = u.id;
+  const logins = await ensureLogins(shop, mpinHash, branchIds);
+  for (const [n, s] of shop.staff.entries()) {
+    if (s.branch === 0) userIds[s.role] = logins.staffIds[n];
   }
   const cashierId = userIds.CASHIER ?? owner.id;
 
@@ -529,21 +557,28 @@ async function fillShop(shop: DemoShop, passwordHash: string, tenantId: number) 
   console.log(`  ${shop.slug}: ${shop.branches.length} branch(es), ${shop.staff.length + 1} logins, ${customers.length} customers`);
 }
 
-export async function seedDemo() {
-  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
-  for (const shop of DEMO_SHOPS) {
-    const tenant = await ensureShop(shop, passwordHash);
-    await runWithTenant(tenant.id, () => fillShop(shop, passwordHash, tenant.id));
+export async function seedDemo(only?: string[]) {
+  const shops = only?.length ? DEMO_SHOPS.filter((d) => only.includes(d.slug)) : DEMO_SHOPS;
+  if (only?.length && shops.length !== only.length) throw new Error(`Unknown demo shop. Pick from: ${DEMO_SHOPS.map((d) => d.slug).join(', ')}`);
+  const mpinHash = await hashMpin(DEMO_MPIN);
+  for (const shop of shops) {
+    const tenant = await ensureShop(shop, mpinHash);
+    await runWithTenant(tenant.id, () => fillShop(shop, mpinHash, tenant.id));
   }
-  console.log('\nDemo logins (password Demo-pass-123):');
-  for (const shop of DEMO_SHOPS) {
-    console.log(`  ${shop.plan.padEnd(10)} ${ownerEmail(shop.slug)}  +  ${shop.staff.map((s) => staffEmail(shop.slug, s.role, s.name)).join(', ')}`);
+  console.log(`
+Demo logins (MPIN ${DEMO_MPIN}), at http://<shop-id>.localhost:5175:`);
+  for (const shop of shops) {
+    const i = shopIndex(shop);
+    console.log(`  ${shop.slug} (${shop.shopName})`);
+    console.log(`    ${'Owner'.padEnd(16)} ${shop.ownerName.padEnd(12)} ${demoMobile(i, 1)}`);
+    shop.staff.forEach((s, n) => console.log(`    ${s.role.padEnd(16)} ${s.name.padEnd(12)} ${demoMobile(i, n + 2)}`));
   }
 }
 
 const isMain = process.argv[1]?.replace(/\\/g, '/').endsWith('prisma/seed-demo.ts');
 if (isMain) {
-  seedDemo()
+  const { values } = parseArgs({ options: { shop: { type: 'string', multiple: true } } });
+  seedDemo(values.shop)
     .catch((e) => {
       console.error(e);
       process.exit(1);

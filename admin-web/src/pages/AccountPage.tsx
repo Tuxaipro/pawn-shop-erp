@@ -7,23 +7,25 @@ import { PageTitle } from '../components/Shell';
 import { Button } from '../components/ui/Button';
 import { Card, CardTitle } from '../components/ui/Card';
 import { Field, Input } from '../components/ui/Input';
+import { digits, mpinProblem } from '../lib/mpin';
 
 export function AccountPage() {
   const { user, refresh } = useAuth();
   const toast = useToast();
   const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
   const [code, setCode] = useState('');
-  const [pw, setPw] = useState({ current: '', next: '' });
+  const [pin, setPin] = useState({ current: '', next: '', again: '' });
+  const pinIssue = pin.next.length === 6 ? mpinProblem(pin.next) ?? (pin.again.length === 6 && pin.again !== pin.next ? 'The two MPINs do not match' : null) : null;
   return (
     <div className="flex max-w-2xl flex-col gap-5">
-      <PageTitle title="My account" subtitle={`${user?.name} · ${user?.email} · ${user?.role}`} />
+      <PageTitle title="My account" subtitle={`${user?.name} · ${user?.mobile ? `+91 ${user.mobile}` : ''} · ${user?.role}`} />
       <Card>
         <CardTitle>2-step sign-in</CardTitle>
         {user?.totpEnabled ? (
           <p className="mt-2 text-sm text-emerald-700">On. You enter a code from your authenticator app at every sign-in.</p>
         ) : !setup ? (
           <>
-            <p className="mt-2 text-sm text-zinc-600">Protects client data and billing if your password leaks. Use Google or Microsoft Authenticator.</p>
+            <p className="mt-2 text-sm text-zinc-600">Protects client data and billing if your MPIN leaks. Use Google or Microsoft Authenticator.</p>
             <Button className="mt-3" onClick={async () => setSetup(await api.post('/admin/auth/totp/setup'))}>
               Set up
             </Button>
@@ -60,23 +62,27 @@ export function AccountPage() {
         )}
       </Card>
       <Card>
-        <CardTitle>Change password</CardTitle>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <Field label="Current password">
-            <Input type="password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
+        <CardTitle>Change MPIN</CardTitle>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <Field label="Current MPIN">
+            <Input type="password" inputMode="numeric" autoComplete="current-password" maxLength={6} value={pin.current} onChange={(e) => setPin({ ...pin, current: digits(e.target.value, 6) })} />
           </Field>
-          <Field label="New password (10+ characters)">
-            <Input type="password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
+          <Field label="New 6-digit MPIN">
+            <Input type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={pin.next} onChange={(e) => setPin({ ...pin, next: digits(e.target.value, 6) })} />
+          </Field>
+          <Field label="New MPIN again">
+            <Input type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={pin.again} onChange={(e) => setPin({ ...pin, again: digits(e.target.value, 6) })} />
           </Field>
         </div>
+        {pinIssue && <p role="alert" className="mt-2 text-sm font-semibold text-alert">{pinIssue}</p>}
         <Button
           className="mt-3"
-          disabled={pw.next.length < 10 || !pw.current}
+          disabled={pin.current.length !== 6 || pin.next.length !== 6 || pin.again !== pin.next || !!pinIssue}
           onClick={async () => {
             try {
-              await api.post('/admin/auth/password', pw);
-              toast('Password changed', 'success');
-              setPw({ current: '', next: '' });
+              await api.post('/admin/auth/mpin', { current: pin.current, next: pin.next });
+              toast('MPIN changed', 'success');
+              setPin({ current: '', next: '', again: '' });
             } catch (e) {
               toast((e as Error).message, 'error');
             }

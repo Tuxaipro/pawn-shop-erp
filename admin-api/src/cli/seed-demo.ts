@@ -6,20 +6,20 @@
  *   2. npm run seed:demo            (here, in admin-api)
  *   3. npm run db:seed-demo         (in pawn-ts: staff, customers, pledges…)
  *
- * Safe to run again. Demo owner logins: owner@demo-<plan>.test / Demo-pass-123 (local use only).
+ * Safe to run again. Demo owner logins: the client's mobile below + MPIN 482916, the same as pawn-ts prisma/seed-demo.ts (local use only).
  */
 import 'dotenv/config';
-import bcrypt from 'bcryptjs';
+import { hashMpin } from '../lib/mpin.js';
 import { prisma } from '../lib/prisma.js';
 import { addDays, addMonths, todayIST } from '../lib/dates.js';
 import { activateClient, currentPlan, nextReceiptNumber } from '../billing/billing.service.js';
 
-const PASSWORD = 'Demo-pass-123';
+const DEMO_MPIN = '482916';
 
 const CLIENTS = [
-  { slug: 'demo-starter', plan: 'starter', shopName: 'Kabilan Pawn Shop', ownerName: 'Kabilan', mobile: '9000000101', branches: 1, cycle: 'monthly' },
-  { slug: 'demo-business', plan: 'business', shopName: 'Sri Murugan Bankers', ownerName: 'Senthil', mobile: '9000000102', branches: 2, cycle: 'monthly' },
-  { slug: 'demo-enterprise', plan: 'enterprise', shopName: 'Sri Lakshmi Gold Finance', ownerName: 'Head office', mobile: '9000000103', branches: 3, cycle: 'yearly' },
+  { slug: 'demo-starter', plan: 'starter', shopName: 'Kabilan Pawn Shop', ownerName: 'Kabilan', mobile: '9810000001', branches: 1, cycle: 'monthly' },
+  { slug: 'demo-business', plan: 'business', shopName: 'Sri Murugan Bankers', ownerName: 'Senthil', mobile: '9820000001', branches: 2, cycle: 'monthly' },
+  { slug: 'demo-enterprise', plan: 'enterprise', shopName: 'Sri Lakshmi Gold Finance', ownerName: 'Head office', mobile: '9830000001', branches: 3, cycle: 'yearly' },
 ] as const;
 
 const LEADS = [
@@ -31,7 +31,7 @@ const LEADS = [
 ] as const;
 
 async function main() {
-  const passwordHash = await bcrypt.hash(PASSWORD, 10);
+  const mpinHash = await hashMpin(DEMO_MPIN);
   const today = todayIST();
 
   for (const c of CLIENTS) {
@@ -44,13 +44,12 @@ async function main() {
           shopName: c.shopName,
           ownerName: c.ownerName,
           mobile: c.mobile,
-          email: `owner@${c.slug}.test`,
           state: 'Tamil Nadu',
           language: 'ta',
           planId: plan.id,
           cycle: c.cycle,
           branches: c.branches,
-          passwordHash,
+          mpinHash,
           status: 'pending_payment',
           gateway: 'razorpay',
           mandateStatus: 'active',

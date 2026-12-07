@@ -13,9 +13,17 @@ datasource db {
 
 model AdminUser {
   id           Int       @id @default(autoincrement())
-  email        String    @unique @db.VarChar(200)
+  /// Sign-in: 10-digit Indian mobile + 6-digit MPIN (bcrypt). Null = cannot sign in until reset.
+  mobile       String?   @unique @db.VarChar(10)
+  mpinHash     String?   @map("mpin_hash") @db.VarChar(100)
+  /// Wrong MPIN tries since the last success; 5 locks sign-in for 15 minutes
+  mpinFailed   Int       @default(0) @map("mpin_failed")
+  mpinLockedUntil DateTime? @map("mpin_locked_until")
+  /// Unused (email sign-in removed); dropped in a later cleanup
+  email        String?   @unique @db.VarChar(200)
   name         String    @db.VarChar(120)
-  passwordHash String    @map("password_hash") @db.VarChar(100)
+  /// Unused (password sign-in removed); dropped in a later cleanup
+  passwordHash String?   @map("password_hash") @db.VarChar(100)
   /// owner | sales | support | finance
   role         String    @db.VarChar(20)
   /// TOTP secret (base32), encrypted; null = 2-step sign-in off
@@ -86,7 +94,8 @@ model Client {
   shopName       String    @map("shop_name") @db.VarChar(200)
   ownerName      String    @map("owner_name") @db.VarChar(200)
   mobile         String    @unique @db.VarChar(15)
-  email          String    @db.VarChar(200)
+  /// Unused (no email in the product); dropped in a later cleanup
+  email          String?   @db.VarChar(200)
   state          String    @db.VarChar(40)
   language       String    @default("en") @db.VarChar(5)
   gstin          String?   @db.VarChar(15)
@@ -97,7 +106,10 @@ model Client {
   erpTenantId    Int?      @map("erp_tenant_id")
   notes          String    @default("") @db.Text
   // signup (cleared after provisioning)
+  /// Unused (password signup removed); dropped in a later cleanup
   passwordHash   String?   @map("password_hash") @db.VarChar(100)
+  /// bcrypt of the owner's 6-digit MPIN, sent to the shop ERP when the shop is created
+  mpinHash       String?   @map("mpin_hash") @db.VarChar(100)
   signupToken    String?   @unique @map("signup_token") @db.VarChar(60)
   resumeSentAt   DateTime? @map("resume_sent_at")
   resumeCount    Int       @default(0) @map("resume_count")

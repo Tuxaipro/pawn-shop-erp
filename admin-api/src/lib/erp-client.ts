@@ -33,13 +33,17 @@ export interface SignedEntitlements {
 }
 
 export const erp = {
-  availability: (slug: string, email: string) => call<{ slugFree: boolean; emailFree: boolean }>('POST', '/availability', { slug, email }),
+  /** A mobile number only has to be unique within a shop, and a new shop has no staff yet: slug only. */
+  availability: (slug: string) => call<{ slugFree: boolean }>('POST', '/availability', { slug }),
   provision: (input: {
     shopName: string;
     slug: string;
     ownerName: string;
-    ownerEmail: string;
-    ownerPasswordHash: string;
+    /** Normalised 10-digit mobile */
+    ownerMobile: string;
+    /** bcrypt (cost 10) of the owner's 6-digit MPIN; the plain MPIN is never sent */
+    ownerMpinHash: string;
+    branchName?: string;
     language?: string;
     entitlements?: SignedEntitlements;
   }) => call<{ tenantId: number; slug: string }>('POST', '/tenants', input),

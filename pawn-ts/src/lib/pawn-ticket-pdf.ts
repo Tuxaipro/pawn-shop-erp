@@ -1,5 +1,5 @@
 /**
- * A copy of the pawn ticket as a PDF, for the customer portal and the new-loan email.
+ * A copy of the pawn ticket as a PDF, for download from the app and the customer portal.
  *
  * English only (the printed ticket at the counter stays the legal original, in the receipt
  * language). Amounts use "Rs." because the built-in PDF fonts have no rupee sign. The QR code

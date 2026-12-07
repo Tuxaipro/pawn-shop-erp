@@ -20,7 +20,7 @@ test.describe('Workflow — Loan renewal', () => {
     await loginAsAdmin(page);
     await page.goto(`/renewals/record?loanId=${loan.id}&invoiceNo=${loan.invoiceNo}`);
 
-    await expect(page.getByRole('heading', { name: /Easy renewal/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Renew loan/i })).toBeVisible();
     await expect(page.getByText(String(loan.invoiceNo)).first()).toBeVisible({ timeout: 15_000 });
 
     // Settlement preview (calculate dues)

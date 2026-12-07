@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import { hashMpin, mpinProblem, normalizeMobile } from './login-credentials.js';
 import { seedCommodityMasters } from './commodity-masters.js';
 import { refreshCommodityIdCache } from './interest.js';
 import { seedInterestSlabsForBranch } from './interest-slabs.js';
@@ -36,10 +36,11 @@ export interface ProvisionTenantInput {
   /** Short unique id, e.g. "sri-lakshmi-bankers". */
   slug: string;
   ownerName: string;
-  ownerEmail: string;
-  /** Plain password (CLI) or a bcrypt hash made by the control plane at signup. */
-  ownerPassword?: string;
-  ownerPasswordHash?: string;
+  /** Owner's sign-in mobile number (any common format; stored as 10 digits). */
+  ownerMobile: string;
+  /** Plain 6-digit MPIN (CLI) or a bcrypt hash made by the control plane at signup. */
+  ownerMpin?: string;
+  ownerMpinHash?: string;
   branchName?: string;
   /** Receipt language from the shop's state (ta, ml, kn, te, hi or en). */
   language?: string;
@@ -61,12 +62,13 @@ export async function provisionTenant(input: ProvisionTenantInput) {
   if (!SLUG_RE.test(slug)) {
     throw new AppError(422, 'VALIDATION_ERROR', 'Shop id must be 3-60 lowercase letters, digits or hyphens');
   }
-  if (input.ownerPasswordHash ? !/^\$2[aby]\$\d{2}\$/.test(input.ownerPasswordHash) : (input.ownerPassword ?? '').length < 8) {
-    throw new AppError(422, 'VALIDATION_ERROR', 'Password must be at least 8 characters');
-  }
-  const email = input.ownerEmail.trim().toLowerCase();
-  if (await basePrisma.user.findUnique({ where: { email } })) {
-    throw new AppError(409, 'DUPLICATE_EMAIL', 'Email already registered');
+  const ownerMobile = normalizeMobile(input.ownerMobile);
+  if (!ownerMobile) throw new AppError(422, 'VALIDATION_ERROR', 'Enter a valid 10-digit mobile number for the owner');
+  if (input.ownerMpinHash) {
+    if (!/^\$2[aby]\$\d{2}\$/.test(input.ownerMpinHash)) throw new AppError(422, 'VALIDATION_ERROR', 'Invalid MPIN hash');
+  } else {
+    const problem = mpinProblem(input.ownerMpin ?? '');
+    if (problem) throw new AppError(422, 'VALIDATION_ERROR', problem);
   }
 
   let tenant = await basePrisma.tenant.findUnique({ where: { slug } });
@@ -83,7 +85,7 @@ export async function provisionTenant(input: ProvisionTenantInput) {
     });
   }
   const tenantId = tenant.id;
-  const passwordHash = input.ownerPasswordHash ?? (await bcrypt.hash(input.ownerPassword!, 10));
+  const mpinHash = input.ownerMpinHash ?? (await hashMpin(input.ownerMpin!));
 
   const result = await runWithTenant(tenantId, async () => {
     await prisma.organizationSettings.upsert({
@@ -116,7 +118,7 @@ export async function provisionTenant(input: ProvisionTenantInput) {
     }
 
     const owner = await prisma.user.create({
-      data: { email, passwordHash, name: input.ownerName, role: 'SUPER_ADMIN', preferredLanguage: input.language === 'ta' ? 'ta' : 'en' },
+      data: { mobileNo: ownerMobile, mpinHash, name: input.ownerName, role: 'SUPER_ADMIN', preferredLanguage: input.language === 'ta' ? 'ta' : 'en' },
     });
     return { branchId: branch.id, ownerId: owner.id };
   });

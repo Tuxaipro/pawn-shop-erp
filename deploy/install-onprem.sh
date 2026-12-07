@@ -33,5 +33,5 @@ docker compose -f docker-compose.onprem.yml up -d --build
 echo
 echo "Started. Open $(grep '^PUBLIC_URL=' .env | cut -d= -f2-)"
 echo "First time only, create the shop and the owner's login:"
-echo "  docker compose -f docker-compose.onprem.yml exec -e SHOP_OWNER_PASSWORD='<password>' api \\"
-echo "    node dist/cli/create-shop.js --slug default --name '<Shop name>' --owner-name '<Owner>' --owner-email '<email>'"
+echo "  docker compose -f docker-compose.onprem.yml exec -e SHOP_OWNER_MPIN='<6 digits>' api \\"
+echo "    node dist/cli/create-shop.js --slug default --name '<Shop name>' --owner-name '<Owner>' --owner-mobile '<mobile>'"

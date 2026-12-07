@@ -33,10 +33,13 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
       } else if (e.key === 'F3') {
         e.preventDefault();
         navigate('/part-payments/record');
-      } else if (e.key === 'F4' || e.key === 'F5') {
-        // F5 (close & release) opens the same renew / close screen instead of reloading the page.
+      } else if (e.key === 'F4') {
         e.preventDefault();
         navigate('/renewals/record');
+      } else if (e.key === 'F5') {
+        // F5 opens close & release instead of reloading the page.
+        e.preventDefault();
+        navigate('/renewals/close');
       }
     };
     window.addEventListener('keydown', onKey);

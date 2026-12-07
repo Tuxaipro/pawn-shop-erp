@@ -166,7 +166,7 @@ export interface EmployeeRecord {
   branchId: number | null;
   branchName: string | null;
   userId: number | null;
-  userEmail: string | null;
+  userMobile: string | null;
   userRole: string | null;
   joiningDate: string | null;
   isActive: boolean;

@@ -4,9 +4,11 @@ import { TEST_SECURITY_PIN, uniqueInvoice, uniqueMobile, uniqueName } from './fi
 const API_BASE = 'http://localhost:3002/api/v1';
 export const DEFAULT_BRANCH_ID = 1;
 
+/** The default shop's owner from `npm run db:seed` (pawn-ts prisma/seed.ts); local test data only. */
 export const TEST_ADMIN = {
-  email: 'admin@pawn.local',
-  password: 'admin123',
+  mobile: '9876500001',
+  mpin: '482916',
+  shop: 'default',
 };
 
 export interface ApiAuth {

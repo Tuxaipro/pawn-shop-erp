@@ -262,8 +262,14 @@ export async function listLoans(params: {
   if (params.search || params.fatherHusbandName) {
     where.customer = {
       isDeleted: false,
+      // Name or mobile number (counter staff often know only one of them).
       ...(params.search
-        ? { name: { contains: params.search, mode: 'insensitive' } }
+        ? {
+            OR: [
+              { name: { contains: params.search, mode: 'insensitive' as const } },
+              { mobileNo: { contains: params.search } },
+            ],
+          }
         : {}),
       ...(params.fatherHusbandName
         ? { fatherHusbandName: { contains: params.fatherHusbandName, mode: 'insensitive' } }

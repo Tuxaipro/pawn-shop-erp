@@ -105,9 +105,16 @@
   },
   "login": {
     "title": "Sign in to Pawn ERP",
-    "email": "Email",
-    "password": "Password",
-    "shop": "for {{shop}}"
+    "shop": "for {{shop}}",
+    "mobile": "Mobile number",
+    "mpin": "MPIN",
+    "mpin_hint": "6 digits",
+    "shop_code": "Shop code",
+    "shop_code_hint": "From your shop's web address, e.g. sri-lakshmi in sri-lakshmi.pawnerp.in",
+    "forgot": "Forgot your MPIN? Ask the shop owner to reset it.",
+    "wrong": "Wrong mobile number or MPIN",
+    "locked": "Too many wrong tries. Try again after {{time}}.",
+    "shop_required": "Enter your shop code"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -419,5 +426,15 @@
     "profit_amount": "Profit share amount",
     "record_profit": "Record profit share",
     "notes": "Notes"
+  },
+  "mpin": {
+    "title": "Change my MPIN",
+    "current": "Current MPIN",
+    "new": "New MPIN",
+    "confirm": "Enter new MPIN again",
+    "rules": "6 digits. Not all the same digit and not in a row like 123456.",
+    "mismatch": "The two new MPINs do not match",
+    "saved": "MPIN changed. Use the new MPIN next time you sign in.",
+    "save": "Change MPIN"
   }
 }

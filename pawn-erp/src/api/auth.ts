@@ -2,7 +2,7 @@ import { api, setAuthToken } from './client';
 
 export interface AuthUser {
   id: number;
-  email: string;
+  mobileNo: string | null;
   name: string;
   role: string;
   branchId: number | null;
@@ -14,19 +14,23 @@ export interface AuthUser {
 
 export interface UserRecord {
   id: number;
-  email: string;
+  mobileNo: string | null;
   name: string;
   role: string;
   branchId: number | null;
   branchName: string | null;
   isActive: boolean;
+  /** False for logins made before mobile + MPIN sign-in: they cannot sign in until an MPIN is set. */
+  hasMpin: boolean;
+  /** Set while the login is locked after 5 wrong MPINs. */
+  lockedUntil: string | null;
   preferredLanguage: string;
   createdOn: string;
 }
 
 export type CreateUserInput = {
-  email: string;
-  password: string;
+  mobileNo: string;
+  mpin: string;
   name: string;
   role: string;
   branchId?: number | null;
@@ -34,8 +38,7 @@ export type CreateUserInput = {
 };
 
 export type UpdateUserInput = {
-  email?: string;
-  password?: string;
+  mobileNo?: string;
   name?: string;
   role?: string;
   branchId?: number | null;
@@ -54,12 +57,13 @@ export interface RoleMatrix {
 export const authApi = {
   /** Shop whose own sub-domain this page is on (null on a shared address). */
   hostShop: () => api.get<{ slug: string; name: string; languages?: string[] } | null>('/auth/shop'),
-  login: async (email: string, password: string) => {
+  /** Mobile + 6-digit MPIN. `shop` (shop code) is needed only on the shared address. */
+  login: async (mobile: string, mpin: string, shop?: string) => {
     const data = await api.post<{
       token: string;
       user: AuthUser;
       sessionTimeoutMinutes: number;
-    }>('/auth/login', { email, password });
+    }>('/auth/login', { mobile, mpin, ...(shop ? { shop } : {}) });
     setAuthToken(data.token);
     localStorage.setItem('pawn_user', JSON.stringify(data.user));
     localStorage.setItem('pawn_session_minutes', String(data.sessionTimeoutMinutes));
@@ -86,6 +90,9 @@ export const authApi = {
   createUser: (data: CreateUserInput) => api.post<UserRecord>('/auth/users', data),
   updateUser: (id: number, data: UpdateUserInput) =>
     api.put<UserRecord>(`/auth/users/${id}`, data),
+  /** Owner sets or resets a staff MPIN (also unlocks the login). */
+  setUserMpin: (id: number, mpin: string) => api.put<UserRecord>(`/auth/users/${id}/mpin`, { mpin }),
+  changeOwnMpin: (currentMpin: string, newMpin: string) => api.post<{ ok: boolean }>('/auth/me/mpin', { currentMpin, newMpin }),
   setUserActive: (id: number, isActive: boolean) =>
     api.patch<{ id: number; isActive: boolean }>(`/auth/users/${id}/status`, { isActive }),
   listRoles: () => api.get<RoleMatrix>('/auth/roles'),

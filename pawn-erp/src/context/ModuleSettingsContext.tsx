@@ -26,6 +26,8 @@ interface ModuleSettingsContextValue {
   isPathEnabled: (path: string) => boolean;
   /** What the shop's plan includes (everything when no plan is stored) */
   hasFeature: (f: Feature) => boolean;
+  /** Feature an optional module needs from the plan / licence */
+  moduleFeature: (key: OptionalModuleKey) => Feature;
   entitlements: Entitlements | null;
 }
 
@@ -78,6 +80,7 @@ export function ModuleSettingsProvider({ children }: { children: ReactNode }) {
     isModuleEnabled: (key) => modules[key],
     isPathEnabled: (path) => isModulePathEnabled(path, modules),
     hasFeature,
+    moduleFeature: (key) => MODULE_FEATURE[key],
     entitlements: ent ?? null,
   };
 

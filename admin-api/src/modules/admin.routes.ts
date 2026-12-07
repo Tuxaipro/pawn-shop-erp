@@ -1,5 +1,3 @@
-import bcrypt from 'bcryptjs';
-import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
@@ -25,7 +23,7 @@ import { AppError } from '../lib/errors.js';
 import { prisma } from '../lib/prisma.js';
 import { sendSuccess } from '../lib/response.js';
 import { sendOwnerWhatsApp, OWNER_TEMPLATES } from '../lib/whatsapp.js';
-import { emails, sendEmail } from '../lib/email.js';
+import { generateMpin, hashMpin, mpinProblem, normalizeMobile } from '../lib/mpin.js';
 
 export const adminRouter = Router();
 adminRouter.use(requireAdmin);
@@ -80,7 +78,6 @@ const leadBody = z.object({
   name: z.string().trim().min(2).max(120),
   shopName: z.string().trim().min(2).max(200),
   mobile: z.string().trim().min(10).max(15),
-  email: z.string().trim().email().max(200).optional().or(z.literal('')),
   state: z.string().max(40).optional(),
   branches: z.coerce.number().int().positive().max(500).default(1),
   source: z.enum(['website', 'whatsapp', 'phone', 'referral', 'other']).default('phone'),
@@ -96,7 +93,6 @@ const leadBody = z.object({
 function leadData(b: Partial<z.infer<typeof leadBody>>) {
   return {
     ...b,
-    email: b.email || null,
     nextActionOn: b.nextActionOn === undefined ? undefined : b.nextActionOn ? new Date(`${b.nextActionOn}T00:00:00Z`) : null,
     demoAt: b.demoAt === undefined ? undefined : b.demoAt ? new Date(b.demoAt) : null,
   };
@@ -285,7 +281,7 @@ adminRouter.get('/clients/:id', can('clients.read'), async (req, res, next) => {
       },
     });
     if (!c) throw new AppError(404, 'NOT_FOUND', 'Client not found');
-    const { passwordHash: _p, signupToken: _s, ...rest } = c;
+    const { passwordHash: _p, mpinHash: _m, email: _e, signupToken: _s, ...rest } = c;
     const charge = c.plan ? periodPrice(planPrice(c.plan), c.branches, c.cycle as Cycle) : null;
     sendSuccess(res, {
       ...rest,
@@ -309,7 +305,6 @@ adminRouter.put('/clients/:id', can('clients.write'), async (req, res, next) => 
       .object({
         shopName: z.string().trim().min(2).max(200).optional(),
         ownerName: z.string().trim().min(2).max(200).optional(),
-        email: z.string().trim().email().optional(),
         gstin: z.string().trim().max(15).nullable().optional(),
         notes: z.string().max(5000).optional(),
         addons: z.object({ features: z.array(z.string().max(30)).max(20) }).nullable().optional(),
@@ -410,7 +405,6 @@ adminRouter.post('/clients/:id/pay-link', can('billing'), async (req, res, next)
     if (!r) throw new AppError(409, 'NOTHING_DUE', 'Nothing is due');
     const link = await ensurePayLink(r.id);
     await sendOwnerWhatsApp(c.mobile, OWNER_TEMPLATES.paymentFailed, [`₹${r.amount.toLocaleString('en-IN')}`, link.url]);
-    await sendEmail({ to: c.email, subject: `Pay ₹${r.amount.toLocaleString('en-IN')} for Pawn ERP`, text: `Pay here: ${link.url}` });
     await audit(me(req), 'PAY_LINK_SENT', 'receipt', r.id);
     sendSuccess(res, link);
   } catch (e) {
@@ -422,7 +416,6 @@ adminRouter.post('/clients/:id/mandate-link', can('billing'), async (req, res, n
   try {
     const c = await prisma.client.findUniqueOrThrow({ where: { id: id(req.params.id) } });
     const out = await renewMandate(c.id);
-    await sendEmail({ to: c.email, ...emails.mandateRevoked(out.url) });
     await sendOwnerWhatsApp(c.mobile, OWNER_TEMPLATES.mandateRevoked, [out.url]);
     await audit(me(req), 'MANDATE_LINK_SENT', 'client', c.id);
     sendSuccess(res, out);
@@ -703,7 +696,7 @@ adminRouter.get('/team', can('clients.read'), async (req, res, next) => {
       ? await prisma.adminAudit.findMany({ include: { admin: { select: { name: true } } }, orderBy: { id: 'desc' }, take: 50 })
       : [];
     sendSuccess(res, {
-      users: users.map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, totpEnabled: u.totpEnabled, isActive: u.isActive, lastActiveAt: u.lastActiveAt })),
+      users: users.map((u) => ({ id: u.id, name: u.name, mobile: u.mobile, role: u.role, totpEnabled: u.totpEnabled, isActive: u.isActive, lastActiveAt: u.lastActiveAt, canSignIn: !!u.mobile && !!u.mpinHash })),
       audit: actions.map((a) => ({ id: a.id, at: a.createdAt, who: a.admin?.name ?? 'System', action: a.action, entity: a.entity, entityId: a.entityId, details: a.details })),
     });
   } catch (e) {
@@ -711,21 +704,55 @@ adminRouter.get('/team', can('clients.read'), async (req, res, next) => {
   }
 });
 
+/** MPIN for a new member or a reset: the owner's choice or a random one; returned once, stored as a hash. */
+async function chosenMpin(raw: string | undefined) {
+  const mpin = raw?.trim() || generateMpin();
+  const problem = mpinProblem(mpin);
+  if (problem) throw new AppError(422, 'VALIDATION_ERROR', problem);
+  return { mpin, mpinHash: await hashMpin(mpin) };
+}
+
 adminRouter.post('/team', can('team'), async (req, res, next) => {
   try {
     const b = z
-      .object({ name: z.string().trim().min(2).max(120), email: z.string().trim().toLowerCase().email(), role: z.enum(['owner', 'sales', 'support', 'finance']) })
+      .object({
+        name: z.string().trim().min(2).max(120),
+        mobile: z.string().max(20),
+        role: z.enum(['owner', 'sales', 'support', 'finance']),
+        mpin: z.string().max(10).optional(),
+      })
       .parse(req.body);
-    if (await prisma.adminUser.findUnique({ where: { email: b.email } })) throw new AppError(409, 'DUPLICATE_EMAIL', 'Already in the team');
-    const temp = randomBytes(9).toString('base64url');
-    const u = await prisma.adminUser.create({ data: { ...b, passwordHash: await bcrypt.hash(temp, 10) } });
-    await sendEmail({
-      to: u.email,
-      subject: 'You were added to the Pawn ERP admin panel',
-      text: `Sign in at ${env.adminAppUrl} with ${u.email} and the temporary password: ${temp}\nChange it and turn on 2-step sign-in after signing in.`,
-    });
-    await audit(me(req), 'ADMIN_INVITED', 'admin_user', u.id, { role: b.role });
-    sendSuccess(res, { id: u.id }, 201);
+    const mobile = normalizeMobile(b.mobile);
+    if (!mobile) throw new AppError(422, 'VALIDATION_ERROR', 'Enter a 10-digit mobile number');
+    if (await prisma.adminUser.findUnique({ where: { mobile } })) throw new AppError(409, 'DUPLICATE_MOBILE', 'This mobile number is already in the team');
+    const { mpin, mpinHash } = await chosenMpin(b.mpin);
+    const u = await prisma.adminUser.create({ data: { name: b.name, mobile, role: b.role, mpinHash } });
+    await audit(me(req), 'ADMIN_ADDED', 'admin_user', u.id, { role: b.role });
+    // Shown once on the owner's screen; they hand it over in person or by phone.
+    sendSuccess(res, { id: u.id, mobile, mpin }, 201);
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** The owner sets a new MPIN for a member (forgotten MPIN, or a member from before MPIN sign-in). */
+adminRouter.post('/team/:id/mpin', can('team'), async (req, res, next) => {
+  try {
+    const b = z.object({ mpin: z.string().max(10).optional(), mobile: z.string().max(20).optional() }).parse(req.body);
+    const targetId = id(req.params.id);
+    const u = await prisma.adminUser.findUniqueOrThrow({ where: { id: targetId } });
+    let mobile = u.mobile;
+    if (b.mobile) {
+      mobile = normalizeMobile(b.mobile);
+      if (!mobile) throw new AppError(422, 'VALIDATION_ERROR', 'Enter a 10-digit mobile number');
+      const other = await prisma.adminUser.findUnique({ where: { mobile } });
+      if (other && other.id !== u.id) throw new AppError(409, 'DUPLICATE_MOBILE', 'This mobile number is already in the team');
+    }
+    if (!mobile) throw new AppError(422, 'VALIDATION_ERROR', 'Enter the member\'s mobile number');
+    const { mpin, mpinHash } = await chosenMpin(b.mpin);
+    await prisma.adminUser.update({ where: { id: u.id }, data: { mobile, mpinHash, mpinFailed: 0, mpinLockedUntil: null } });
+    await audit(me(req), 'ADMIN_MPIN_RESET', 'admin_user', u.id);
+    sendSuccess(res, { id: u.id, mobile, mpin });
   } catch (e) {
     next(e);
   }

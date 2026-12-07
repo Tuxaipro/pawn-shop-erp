@@ -5,6 +5,8 @@ import { dec } from '../../lib/loan-helper.js';
 import type { Prisma } from '@prisma/client';
 import { encryptField, decryptField } from '../../lib/crypto.js';
 import { normalizeTiers, type LtvTier } from '../../lib/valuation.js';
+import { isOnPrem } from '../../lib/deployment.js';
+import { getEntitlements, type Feature } from '../../lib/entitlements.js';
 
 export interface LendingSettings {
   ltvTiers: LtvTier[];
@@ -51,7 +53,7 @@ export async function getWhatsappConfig() {
   return {
     mode: row.whatsappMode === 'own' ? ('own' as const) : ('shared' as const),
     shopName: row.companyName,
-    notificationsEnabled: row.moduleNotificationsEnabled,
+    notificationsEnabled: (await effectiveModules(row)).notifications,
     phoneNumberId: row.waPhoneNumberId ?? '',
     businessAccountId: row.waBusinessAccountId ?? '',
     accessToken: row.waAccessTokenEnc ? decryptField(row.waAccessTokenEnc) : '',
@@ -85,49 +87,6 @@ export async function updateWhatsappSettings(input: {
   return serializeRow(row).whatsapp;
 }
 
-/** Email settings with the SMTP password decrypted (server use only). */
-export async function getEmailConfig() {
-  const row = await settingsRow();
-  return {
-    enabled: row.emailEnabled,
-    mode: row.emailMode === 'own' ? ('own' as const) : ('shared' as const),
-    shopName: row.companyName,
-    from: row.emailFrom ?? '',
-    smtpHost: row.smtpHost ?? '',
-    smtpPort: row.smtpPort ?? 587,
-    smtpUser: row.smtpUser ?? '',
-    smtpPassword: row.smtpPassEnc ? decryptField(row.smtpPassEnc) : '',
-  };
-}
-
-export async function updateEmailSettings(input: {
-  enabled?: boolean;
-  mode?: 'shared' | 'own';
-  from?: string;
-  smtpHost?: string;
-  smtpPort?: number;
-  smtpUser?: string;
-  /** New password; omit to keep the stored one, '' to remove it. */
-  smtpPassword?: string;
-}) {
-  await settingsRow();
-  const row = await prisma.organizationSettings.update({
-    where: { tenantId: requireTenantId() },
-    data: {
-      ...(input.enabled !== undefined ? { emailEnabled: input.enabled } : {}),
-      ...(input.mode ? { emailMode: input.mode } : {}),
-      ...(input.from !== undefined ? { emailFrom: input.from.trim() || null } : {}),
-      ...(input.smtpHost !== undefined ? { smtpHost: input.smtpHost.trim() || null } : {}),
-      ...(input.smtpPort !== undefined ? { smtpPort: input.smtpPort } : {}),
-      ...(input.smtpUser !== undefined ? { smtpUser: input.smtpUser.trim() || null } : {}),
-      ...(input.smtpPassword !== undefined
-        ? { smtpPassEnc: input.smtpPassword ? encryptField(input.smtpPassword) : null }
-        : {}),
-    },
-  });
-  return serializeRow(row).email;
-}
-
 export const MIN_DASHBOARD_REFRESH_SECONDS = 30;
 export const DEFAULT_DASHBOARD_REFRESH_SECONDS = 60;
 export const DEFAULT_SESSION_TIMEOUT_MINUTES = 30;
@@ -156,6 +115,32 @@ function serializeModules(row: {
     gl: row.moduleGlEnabled,
     notifications: row.moduleNotificationsEnabled,
   };
+}
+
+/** Plan / licence feature that each optional module needs. */
+const MODULE_FEATURE: Record<keyof ModuleFlags, Feature> = {
+  bankLoans: 'repledge',
+  auctions: 'auctions',
+  investments: 'investments',
+  gl: 'gl',
+  notifications: 'whatsapp',
+};
+
+/**
+ * Which optional modules are actually on.
+ * - saas (subscription): the plan decides; the shop has no switches of its own.
+ * - onprem (standalone): the shop switches modules on or off, within what the licence includes.
+ */
+async function effectiveModules(row: Parameters<typeof serializeModules>[0]): Promise<ModuleFlags> {
+  const stored = serializeModules(row);
+  const { features } = await getEntitlements(requireTenantId());
+  const onPrem = isOnPrem();
+  return Object.fromEntries(
+    (Object.keys(stored) as (keyof ModuleFlags)[]).map((k) => {
+      const inPlan = features.includes(MODULE_FEATURE[k]);
+      return [k, onPrem ? stored[k] && inPlan : inPlan];
+    })
+  ) as ModuleFlags;
 }
 
 const ALL_LANGUAGES = ['en', 'ta', 'ml', 'kn', 'te', 'hi'];
@@ -189,15 +174,6 @@ function serializeRow(row: Prisma.OrganizationSettingsGetPayload<object>) {
       hasAccessToken: !!row.waAccessTokenEnc,
       hasAppSecret: !!row.waAppSecretEnc,
     },
-    email: {
-      enabled: row.emailEnabled,
-      mode: row.emailMode as 'shared' | 'own',
-      from: row.emailFrom ?? '',
-      smtpHost: row.smtpHost ?? '',
-      smtpPort: row.smtpPort ?? 587,
-      smtpUser: row.smtpUser ?? '',
-      hasSmtpPassword: !!row.smtpPassEnc,
-    },
     updatedOn: row.updatedOn.toISOString(),
   };
 }
@@ -213,7 +189,7 @@ export async function getOrganizationSettings() {
       sessionTimeoutMinutes: DEFAULT_SESSION_TIMEOUT_MINUTES,
     },
   });
-  return serializeRow(row);
+  return { ...serializeRow(row), modules: await effectiveModules(row) };
 }
 
 export async function getSessionTimeoutMinutes(): Promise<number> {
@@ -238,6 +214,8 @@ export async function updateOrganizationSettings(input: {
   supportedLanguages?: string[];
   modules?: Partial<ModuleFlags>;
 }) {
+  // On a subscription the plan decides the optional modules; the shop's switches apply only on-prem.
+  const modules = isOnPrem() ? input.modules : undefined;
   const row = await prisma.organizationSettings.upsert({
     where: { tenantId: requireTenantId() },
     update: {
@@ -254,18 +232,18 @@ export async function updateOrganizationSettings(input: {
       ...(input.qrCodesEnabled !== undefined ? { qrCodesEnabled: input.qrCodesEnabled } : {}),
       ...(input.cashLimit !== undefined ? { cashLimit: input.cashLimit } : {}),
       ...(input.supportedLanguages !== undefined ? { supportedLanguages: supportedLanguages(input.supportedLanguages) } : {}),
-      ...(input.modules?.bankLoans !== undefined
-        ? { moduleBankLoansEnabled: input.modules.bankLoans }
+      ...(modules?.bankLoans !== undefined
+        ? { moduleBankLoansEnabled: modules.bankLoans }
         : {}),
-      ...(input.modules?.auctions !== undefined
-        ? { moduleAuctionsEnabled: input.modules.auctions }
+      ...(modules?.auctions !== undefined
+        ? { moduleAuctionsEnabled: modules.auctions }
         : {}),
-      ...(input.modules?.investments !== undefined
-        ? { moduleInvestmentsEnabled: input.modules.investments }
+      ...(modules?.investments !== undefined
+        ? { moduleInvestmentsEnabled: modules.investments }
         : {}),
-      ...(input.modules?.gl !== undefined ? { moduleGlEnabled: input.modules.gl } : {}),
-      ...(input.modules?.notifications !== undefined
-        ? { moduleNotificationsEnabled: input.modules.notifications }
+      ...(modules?.gl !== undefined ? { moduleGlEnabled: modules.gl } : {}),
+      ...(modules?.notifications !== undefined
+        ? { moduleNotificationsEnabled: modules.notifications }
         : {}),
     },
     create: {
@@ -279,15 +257,15 @@ export async function updateOrganizationSettings(input: {
         input.sessionTimeoutMinutes ?? DEFAULT_SESSION_TIMEOUT_MINUTES,
       qrCodesEnabled: input.qrCodesEnabled ?? false,
       cashLimit: input.cashLimit ?? 500000,
-      moduleBankLoansEnabled: input.modules?.bankLoans ?? false,
-      moduleAuctionsEnabled: input.modules?.auctions ?? false,
-      moduleInvestmentsEnabled: input.modules?.investments ?? false,
-      moduleGlEnabled: input.modules?.gl ?? false,
-      moduleNotificationsEnabled: input.modules?.notifications ?? false,
+      moduleBankLoansEnabled: modules?.bankLoans ?? false,
+      moduleAuctionsEnabled: modules?.auctions ?? false,
+      moduleInvestmentsEnabled: modules?.investments ?? false,
+      moduleGlEnabled: modules?.gl ?? false,
+      moduleNotificationsEnabled: modules?.notifications ?? false,
     },
   });
   if (input.qrCodesEnabled === true) {
     void backfillQrCodesForOpenLoans();
   }
-  return serializeRow(row);
+  return { ...serializeRow(row), modules: await effectiveModules(row) };
 }

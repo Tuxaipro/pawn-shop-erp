@@ -8,7 +8,7 @@ const GUIDES: { title: string; steps: string[]; link?: { to: string; label: stri
     steps: [
       'Press "+ Add client" at the top and fill in the owner, mobile, state, plan and branches.',
       'Send the payment link from the client page, or record a bank transfer as a manual payment.',
-      'The shop is created when the first payment is confirmed; the owner gets a sign-in link on WhatsApp and email.',
+      'The shop is created when the first payment is confirmed; the owner signs in at the shop address with their mobile number and MPIN.',
     ],
     link: { to: '/clients', label: 'Open clients' },
   },

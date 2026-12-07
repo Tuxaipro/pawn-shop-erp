@@ -5,6 +5,7 @@ import { audit } from '../lib/audit.js';
 import { permissionsFor, requireAdmin, signAdminToken, verifyAdminToken, type AdminRole } from '../lib/auth.js';
 import { decryptField, encryptField } from '../lib/crypto.js';
 import { AppError } from '../lib/errors.js';
+import { hashMpin, lockedMessage, mpinProblem, MPIN_LOCK_MINUTES, MPIN_MAX_TRIES, normalizeMobile } from '../lib/mpin.js';
 import { prisma } from '../lib/prisma.js';
 import { sendSuccess } from '../lib/response.js';
 import { newTotpSecret, otpauthUri, verifyTotp } from '../lib/totp.js';
@@ -12,9 +13,9 @@ import { newTotpSecret, otpauthUri, verifyTotp } from '../lib/totp.js';
 export const adminAuthRouter = Router();
 
 const failures = new Map<string, { n: number; at: number }>();
-function tooMany(key: string) {
+function tooMany(key: string, max = 8) {
   const f = failures.get(key);
-  return !!f && Date.now() - f.at < 15 * 60_000 && f.n >= 8;
+  return !!f && Date.now() - f.at < 15 * 60_000 && f.n >= max;
 }
 function fail(key: string) {
   const f = failures.get(key);
@@ -22,22 +23,38 @@ function fail(key: string) {
   else f.n++;
 }
 
-function session(u: { id: number; role: string; name: string; email: string; totpEnabled: boolean }) {
+function session(u: { id: number; role: string; name: string; mobile: string | null; totpEnabled: boolean }) {
   return {
     token: signAdminToken({ sub: u.id, role: u.role as AdminRole, name: u.name }),
-    user: { id: u.id, name: u.name, email: u.email, role: u.role, totpEnabled: u.totpEnabled, permissions: permissionsFor(u.role) },
+    user: { id: u.id, name: u.name, mobile: u.mobile, role: u.role, totpEnabled: u.totpEnabled, permissions: permissionsFor(u.role) },
   };
 }
 
+const WRONG = 'Wrong mobile number or MPIN';
+
+/** Mobile + 6-digit MPIN. 5 wrong MPINs lock the member's sign-in for 15 minutes. */
 adminAuthRouter.post('/login', async (req, res, next) => {
   try {
-    const b = z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().min(1).max(200) }).parse(req.body);
-    if (tooMany(b.email)) throw new AppError(429, 'LOCKED', 'Too many tries. Wait 15 minutes.');
-    const u = await prisma.adminUser.findUnique({ where: { email: b.email } });
-    if (!u || !u.isActive || !(await bcrypt.compare(b.password, u.passwordHash))) {
-      fail(b.email);
-      throw new AppError(401, 'INVALID_CREDENTIALS', 'Wrong email or password');
+    const b = z.object({ mobile: z.string().max(20), mpin: z.string().max(10) }).parse(req.body);
+    const mobile = normalizeMobile(b.mobile);
+    const key = `ip:${req.ip}`;
+    if (tooMany(key, 30)) throw new AppError(429, 'RATE_LIMITED', 'Too many tries. Wait 15 minutes.');
+    const u = mobile ? await prisma.adminUser.findUnique({ where: { mobile } }) : null;
+    if (u?.mpinLockedUntil && u.mpinLockedUntil > new Date()) throw new AppError(429, 'LOCKED', lockedMessage(u.mpinLockedUntil));
+    if (!u || !u.isActive || !u.mpinHash || !/^\d{6}$/.test(b.mpin) || !(await bcrypt.compare(b.mpin, u.mpinHash))) {
+      fail(key);
+      if (u && u.isActive && u.mpinHash) {
+        const n = u.mpinFailed + 1;
+        const lockedUntil = n >= MPIN_MAX_TRIES ? new Date(Date.now() + MPIN_LOCK_MINUTES * 60_000) : null;
+        await prisma.adminUser.update({ where: { id: u.id }, data: { mpinFailed: lockedUntil ? 0 : n, mpinLockedUntil: lockedUntil } });
+        if (lockedUntil) {
+          await audit(u.id, 'LOGIN_LOCKED', 'admin_user', u.id);
+          throw new AppError(429, 'LOCKED', lockedMessage(lockedUntil));
+        }
+      }
+      throw new AppError(401, 'INVALID_CREDENTIALS', WRONG);
     }
+    if (u.mpinFailed || u.mpinLockedUntil) await prisma.adminUser.update({ where: { id: u.id }, data: { mpinFailed: 0, mpinLockedUntil: null } });
     if (u.totpEnabled) {
       return sendSuccess(res, { totpRequired: true, pendingToken: signAdminToken({ sub: u.id, role: u.role as AdminRole, name: u.name, stage: 'pending_totp' }, '5m') });
     }
@@ -87,7 +104,7 @@ adminAuthRouter.post('/totp/setup', requireAdmin, async (req, res, next) => {
     const u = await prisma.adminUser.findUniqueOrThrow({ where: { id: req.admin!.sub } });
     const secret = newTotpSecret();
     await prisma.adminUser.update({ where: { id: u.id }, data: { totpSecret: encryptField(secret), totpEnabled: false } });
-    sendSuccess(res, { secret, uri: otpauthUri(secret, u.email) });
+    sendSuccess(res, { secret, uri: otpauthUri(secret, u.mobile ?? u.name) });
   } catch (e) {
     next(e);
   }
@@ -106,13 +123,17 @@ adminAuthRouter.post('/totp/enable', requireAdmin, async (req, res, next) => {
   }
 });
 
-adminAuthRouter.post('/password', requireAdmin, async (req, res, next) => {
+/** A signed-in member changes their own MPIN (current + new). */
+adminAuthRouter.post('/mpin', requireAdmin, async (req, res, next) => {
   try {
-    const b = z.object({ current: z.string(), next: z.string().min(10).max(200) }).parse(req.body);
+    const b = z.object({ current: z.string().max(10), next: z.string().max(10) }).parse(req.body);
     const u = await prisma.adminUser.findUniqueOrThrow({ where: { id: req.admin!.sub } });
-    if (!(await bcrypt.compare(b.current, u.passwordHash))) throw new AppError(401, 'INVALID_CREDENTIALS', 'Current password is wrong');
-    await prisma.adminUser.update({ where: { id: u.id }, data: { passwordHash: await bcrypt.hash(b.next, 10) } });
-    await audit(u.id, 'PASSWORD_CHANGED', 'admin_user', u.id);
+    if (!u.mpinHash || !(await bcrypt.compare(b.current, u.mpinHash))) throw new AppError(401, 'INVALID_CREDENTIALS', 'Current MPIN is wrong');
+    const problem = mpinProblem(b.next);
+    if (problem) throw new AppError(422, 'VALIDATION_ERROR', problem);
+    if (b.next === b.current) throw new AppError(422, 'VALIDATION_ERROR', 'Choose a different MPIN');
+    await prisma.adminUser.update({ where: { id: u.id }, data: { mpinHash: await hashMpin(b.next), mpinFailed: 0, mpinLockedUntil: null } });
+    await audit(u.id, 'MPIN_CHANGED', 'admin_user', u.id);
     sendSuccess(res, { ok: true });
   } catch (e) {
     next(e);

@@ -1,4 +1,3 @@
-import bcrypt from 'bcryptjs';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
@@ -6,10 +5,10 @@ import { activateClient, handleGatewayEvent, ownerLoginUrl, quote, startFirstPay
 import { mockGateway, type WebhookEvent } from '../billing/gateway.js';
 import { migrationFee, periodPrice } from '../billing/pricing.js';
 import { audit } from '../lib/audit.js';
-import { emails, sendEmail } from '../lib/email.js';
 import { env } from '../lib/env.js';
 import { erp } from '../lib/erp-client.js';
 import { AppError } from '../lib/errors.js';
+import { hashMpin, mpinProblem, normalizeMobile } from '../lib/mpin.js';
 import { prisma } from '../lib/prisma.js';
 import { sendSuccess } from '../lib/response.js';
 import { OWNER_TEMPLATES, sendOwnerWhatsApp } from '../lib/whatsapp.js';
@@ -40,11 +39,7 @@ const STATE_LANGUAGE: Record<string, string> = {
   Telangana: 'te',
 };
 
-export function normalizeMobile(raw: string): string | null {
-  const d = raw.replace(/\D/g, '');
-  const ten = d.length === 12 && d.startsWith('91') ? d.slice(2) : d.length === 11 && d.startsWith('0') ? d.slice(1) : d;
-  return /^[6-9]\d{9}$/.test(ten) ? ten : null;
-}
+export { normalizeMobile };
 
 export function slugify(name: string): string {
   const s = name
@@ -86,7 +81,7 @@ publicRouter.get('/plans', async (_req, res, next) => {
 });
 
 publicRouter.get('/contact', (_req, res) => {
-  sendSuccess(res, { phone: env.company.supportPhone, email: env.company.supportEmail, company: env.company.name });
+  sendSuccess(res, { phone: env.company.supportPhone, company: env.company.name });
 });
 
 // ─── demo request → CRM ────────────────────────────────────────────────────
@@ -109,7 +104,7 @@ publicRouter.post('/demo', limit(5, 3_600_000), async (req, res, next) => {
     const lead = await prisma.lead.create({
       data: { name: b.name, shopName: b.shopName, mobile, state: b.state, branches: b.branches, bestTime: b.bestTime, message: b.message, source: 'website' },
     });
-    if (env.teamEmail) await sendEmail({ to: env.teamEmail, ...emails.teamDemo(b.name, b.shopName, mobile, b.state ?? '') });
+    // The team sees new requests in CRM & demos (stage "new").
     sendSuccess(res, { id: lead.id }, 201);
   } catch (e) {
     next(e);
@@ -151,7 +146,7 @@ async function freeSlug(base: string) {
     const slug = i === 0 ? base : `${base.slice(0, 36)}-${i + 1}`;
     const taken = await prisma.client.findUnique({ where: { slug } });
     if (taken) continue;
-    const a = await erp.availability(slug, 'probe@invalid.local').catch(() => ({ slugFree: true, emailFree: true }));
+    const a = await erp.availability(slug).catch(() => ({ slugFree: true }));
     if (a.slugFree) return slug;
   }
   return `${base.slice(0, 30)}-${randomBytes(3).toString('hex')}`;
@@ -165,34 +160,33 @@ publicRouter.post('/signup', limit(10, 3_600_000), async (req, res, next) => {
         shopName: z.string().trim().min(2).max(200),
         mobile: z.string().max(20),
         otp: z.string().regex(/^\d{6}$/),
-        email: z.string().trim().toLowerCase().email().max(200),
-        password: z.string().min(8).max(100),
+        mpin: z.string().max(10),
+        mpinConfirm: z.string().max(10).optional(),
         state: z.enum(STATES),
         branches: z.coerce.number().int().positive().max(200).default(1),
       })
       .parse(req.body);
     const mobile = normalizeMobile(b.mobile);
     if (!mobile) throw new AppError(422, 'VALIDATION_ERROR', 'Enter a 10-digit mobile number');
+    const problem = mpinProblem(b.mpin);
+    if (problem) throw new AppError(422, 'VALIDATION_ERROR', problem);
+    if (b.mpinConfirm !== undefined && b.mpinConfirm !== b.mpin) throw new AppError(422, 'VALIDATION_ERROR', 'The two MPINs do not match');
     await checkOtp(mobile, b.otp);
 
     const existing = await prisma.client.findUnique({ where: { mobile } });
     if (existing && existing.status !== 'pending_payment') {
       throw new AppError(409, 'ALREADY_REGISTERED', 'This mobile number already has a shop. Please sign in.', { signIn: true });
     }
-    const emailTaken = await prisma.client.findFirst({ where: { email: b.email, NOT: { mobile } } });
-    const erpCheck = await erp.availability('availability-probe', b.email).catch(() => ({ emailFree: true, slugFree: true }));
-    if (emailTaken || !erpCheck.emailFree) throw new AppError(409, 'EMAIL_TAKEN', 'This email is already used. Sign in, or use another email.');
-
-    const passwordHash = await bcrypt.hash(b.password, 10);
+    // bcrypt (cost 10) of the MPIN; only the hash goes to the shop ERP when the shop is created.
+    const mpinHash = await hashMpin(b.mpin);
     const signupToken = randomBytes(24).toString('base64url');
     const data = {
       ownerName: b.ownerName,
       shopName: b.shopName,
-      email: b.email,
       state: b.state,
       language: STATE_LANGUAGE[b.state] ?? 'en',
       branches: b.branches,
-      passwordHash,
+      mpinHash,
       signupToken,
     };
     const client = existing
@@ -260,8 +254,13 @@ publicRouter.post('/signup/:token/pay', limit(20, 3_600_000), async (req, res, n
     const c = await bySignupToken(String(req.params.token));
     if (c.status !== 'pending_payment') throw new AppError(409, 'ALREADY_PAID', 'Already paid');
     if (!c.planId) throw new AppError(422, 'VALIDATION_ERROR', 'Choose a plan first');
-    const a = await erp.availability(c.slug, c.email);
-    if (!a.emailFree) throw new AppError(409, 'EMAIL_TAKEN', 'This email is already used. Go back and use another email.');
+    const a = await erp.availability(c.slug);
+    if (!a.slugFree) {
+      // Taken in the shop system since signup: pick another shop address.
+      const slug = await freeSlug(slugify(c.shopName));
+      await prisma.client.update({ where: { id: c.id }, data: { slug } });
+      c.slug = slug;
+    }
     const returnUrl = `${env.publicSiteUrl}/signup.html?done=${encodeURIComponent(String(req.params.token))}`;
     const out = await startFirstPayment(c, returnUrl);
     await audit(null, 'SIGNUP_PAY', 'client', c.id, { receipt: out.receipt.number, amount: out.receipt.amount, autopay: out.autopay });
@@ -285,7 +284,7 @@ publicRouter.get('/signup/:token/status', async (req, res, next) => {
       cycle: c.cycle,
       branches: c.branches,
       ownerName: c.ownerName,
-      email: c.email,
+      mobile: c.mobile,
       state: c.state,
     };
     if (c.status === 'active' && c.erpTenantId) {
@@ -298,15 +297,14 @@ publicRouter.get('/signup/:token/status', async (req, res, next) => {
   }
 });
 
-// ─── sign in: find the shop's address ──────────────────────────────────────
+// ─── sign in: find the shop's address by the owner's mobile ───────────────
 
 publicRouter.post('/signin', limit(20, 3_600_000), async (req, res, next) => {
   try {
-    const { identifier } = z.object({ identifier: z.string().trim().min(3).max(200) }).parse(req.body);
-    const mobile = normalizeMobile(identifier);
-    const c = await prisma.client.findFirst({
-      where: mobile ? { mobile } : { email: identifier.toLowerCase() },
-    });
+    const b = z.object({ mobile: z.string().max(20).optional(), identifier: z.string().max(20).optional() }).parse(req.body);
+    const mobile = normalizeMobile(b.mobile ?? b.identifier ?? '');
+    if (!mobile) throw new AppError(422, 'VALIDATION_ERROR', 'Enter a 10-digit mobile number');
+    const c = await prisma.client.findUnique({ where: { mobile } });
     if (!c || !['active', 'past_due', 'read_only'].includes(c.status)) {
       if (c?.status === 'pending_payment') {
         return sendSuccess(res, { found: false, resumeUrl: `${env.publicSiteUrl}/signup.html?resume=${c.signupToken}` });

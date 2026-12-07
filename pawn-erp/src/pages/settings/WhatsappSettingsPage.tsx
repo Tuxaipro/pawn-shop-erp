@@ -14,7 +14,6 @@ import { useModuleSettings } from '../../context/ModuleSettingsContext';
 import { formatDateTimeIN } from '../../lib/formatDate';
 import { cn } from '../../lib/cn';
 import { Field, Input } from '../../components/ui/Input';
-import { EmailSettingsCard } from '../../components/settings/EmailSettingsCard';
 
 /** Which WhatsApp number sends the shop's messages: the shared platform number or its own. */
 export function WhatsappSettingsPage() {
@@ -199,7 +198,6 @@ export function WhatsappSettingsPage() {
             </div>
           </Card>
 
-          <EmailSettingsCard email={org.email} />
         </div>
 
         <div className="space-y-5">

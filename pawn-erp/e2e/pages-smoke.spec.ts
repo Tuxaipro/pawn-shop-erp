@@ -29,8 +29,8 @@ test.describe('Page smoke tests', () => {
     { path: '/loans/new', heading: 'New Pawn Loan' },
     { path: '/part-payments', heading: 'Part Payment' },
     { path: '/part-payments/record', heading: 'Record part payment' },
-    { path: '/renewals', heading: /Renewal & Defaults/i },
-    { path: '/renewals/record', heading: 'Easy renewal' },
+    { path: '/renewals', heading: /Renew & close/i },
+    { path: '/renewals/record', heading: 'Renew loan' },
     { path: '/bank-loans', heading: 'Bank Loan' },
     { path: '/bank-loans/record', heading: /Record bank deposit/i },
     { path: '/bank-loans/batch', heading: /Batch bank deposit/i },
@@ -94,7 +94,7 @@ test.describe('Page smoke tests', () => {
     await expectPageHeading(page, 'Edit Loan');
 
     await gotoAuthenticated(page, `/loans/${activeLoan.id}/close`);
-    await expect(page.getByText(/Close loan/i).first()).toBeVisible();
+    await expect(page.getByText(/Close & release/i).first()).toBeVisible();
 
     await gotoAuthenticated(page, `/loans/${detailLoan.id}/print`);
     await expect(page.getByText(/Receipt|Pawn/i).first()).toBeVisible();
@@ -105,8 +105,8 @@ test.describe('Page smoke tests', () => {
 test.describe('Login page', () => {
   test('shows sign-in form', async ({ page }) => {
     await page.goto('/login');
-    await expect(page.getByTestId('login-email')).toBeVisible();
-    await expect(page.getByTestId('login-password')).toBeVisible();
+    await expect(page.getByTestId('login-mobile')).toBeVisible();
+    await expect(page.getByTestId('login-mpin')).toBeVisible();
     await expect(page.getByRole('heading', { name: /Sign in/i })).toBeVisible();
   });
 });

@@ -1,13 +1,15 @@
 import { expect, test } from '@playwright/test';
 import { ADMIN, SITE } from './helpers';
 
-const ADMIN_USER = process.env.ADMIN_EMAIL ?? 'owner@cyberzio.test';
-const ADMIN_PASS = process.env.ADMIN_PASSWORD ?? 'Admin-pass-123';
+// The team member made with `ADMIN_MPIN=... npm run admin:create -- --mobile ...` (local use only).
+const ADMIN_MOBILE = process.env.ADMIN_MOBILE ?? '';
+const ADMIN_MPIN = process.env.ADMIN_MPIN ?? '';
 
 test('Admin: overview and CRM show the demo clients and leads', async ({ page }) => {
+  test.skip(!ADMIN_MOBILE || !ADMIN_MPIN, 'Set ADMIN_MOBILE and ADMIN_MPIN for the admin app login');
   await page.goto(`${ADMIN}/login`);
-  await page.fill('input[type=email]', ADMIN_USER);
-  await page.fill('input[type=password]', ADMIN_PASS);
+  await page.fill('input[type=tel]', ADMIN_MOBILE);
+  await page.fill('input[type=password]', ADMIN_MPIN);
   await page.click('button[type=submit]');
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
   await expect(page.getByText('Demo requests')).toBeVisible();

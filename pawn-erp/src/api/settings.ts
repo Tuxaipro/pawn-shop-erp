@@ -17,28 +17,7 @@ export interface OrganizationSettings {
   modules: ModuleFlags;
   lending?: LendingSettings;
   whatsapp?: WhatsappSettings;
-  email?: EmailSettings;
   updatedOn?: string;
-}
-
-export interface EmailSettings {
-  enabled: boolean;
-  mode: 'shared' | 'own';
-  from: string;
-  smtpHost: string;
-  smtpPort: number;
-  smtpUser: string;
-  hasSmtpPassword: boolean;
-}
-
-export interface EmailSettingsInput {
-  enabled?: boolean;
-  mode?: 'shared' | 'own';
-  from?: string;
-  smtpHost?: string;
-  smtpPort?: number;
-  smtpUser?: string;
-  smtpPassword?: string;
 }
 
 export interface LtvTier {
@@ -93,6 +72,4 @@ export const settingsApi = {
   getLending: () => api.get<LendingSettings>('/settings/lending'),
   updateLending: (data: Partial<LendingSettings>) => api.put<LendingSettings>('/settings/lending', data),
   updateWhatsapp: (data: WhatsappSettingsInput) => api.put<WhatsappSettings>('/settings/whatsapp', data),
-  updateEmail: (data: EmailSettingsInput) => api.put<EmailSettings>('/settings/email', data),
-  testEmail: (to: string) => api.post<{ ok: boolean }>('/settings/email/test', { to }),
 };

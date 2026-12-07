@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { controlPlaneConfigured, callControlPlane } from '../../lib/control-plane.js';
-import { isOnPrem } from '../../lib/deployment.js';
+import { getDeploymentMode, isOnPrem } from '../../lib/deployment.js';
 import { getEntitlements } from '../../lib/entitlements.js';
 import { getLicenceStatus } from '../../lib/licence.js';
 import { basePrisma } from '../../lib/prisma.js';
@@ -15,7 +15,7 @@ export const entitlementRouter = Router();
 entitlementRouter.get('/', async (req, res, next) => {
   try {
     const e = await getEntitlements(req.tenant!.id);
-    sendSuccess(res, { ...e, readOnly: !!req.tenant!.readOnly || e.status === 'read_only', support: req.user!.support ?? null });
+    sendSuccess(res, { ...e, mode: getDeploymentMode(), readOnly: !!req.tenant!.readOnly || e.status === 'read_only', support: req.user!.support ?? null });
   } catch (err) {
     next(err);
   }

@@ -21,15 +21,15 @@ async function tenantBySlug(slug: string) {
   return t;
 }
 
-/** Before taking a signup payment: is the shop id and the owner's email still free? */
+/**
+ * Before taking a signup payment: is the shop id still free? (The owner's mobile only has to be
+ * unique within the shop, and a new shop has no staff yet.)
+ */
 internalRouter.post('/availability', async (req, res, next) => {
   try {
-    const body = z.object({ slug: z.string().max(60), email: z.string().max(200) }).parse(req.body);
-    const [tenant, user] = await Promise.all([
-      basePrisma.tenant.findUnique({ where: { slug: body.slug.toLowerCase() }, select: { id: true } }),
-      basePrisma.user.findUnique({ where: { email: body.email.trim().toLowerCase() }, select: { id: true } }),
-    ]);
-    sendSuccess(res, { slugFree: !tenant, emailFree: !user });
+    const body = z.object({ slug: z.string().max(60) }).parse(req.body);
+    const tenant = await basePrisma.tenant.findUnique({ where: { slug: body.slug.toLowerCase() }, select: { id: true } });
+    sendSuccess(res, { slugFree: !tenant });
   } catch (e) {
     next(e);
   }
@@ -42,8 +42,8 @@ internalRouter.post('/tenants', async (req, res, next) => {
         shopName: z.string().trim().min(2).max(200),
         slug: z.string().trim().min(3).max(60),
         ownerName: z.string().trim().min(2).max(200),
-        ownerEmail: z.string().trim().email(),
-        ownerPasswordHash: z.string().min(50).max(100),
+        ownerMobile: z.string().trim().min(10).max(20),
+        ownerMpinHash: z.string().min(50).max(100),
         branchName: z.string().trim().max(100).optional(),
         language: z.enum(['en', 'ta', 'ml', 'kn', 'te', 'hi']).optional(),
         entitlements: z.object({ payload: z.any(), signature: z.string() }).optional(),

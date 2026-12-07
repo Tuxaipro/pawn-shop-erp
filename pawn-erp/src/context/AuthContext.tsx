@@ -6,7 +6,7 @@ import { useSessionTimeout } from '../hooks/useSessionTimeout';
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (mobile: string, mpin: string, shop?: string) => Promise<void>;
   loginWithHandoff: (code: string) => Promise<void>;
   logout: () => void;
 }
@@ -54,8 +54,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoading(false));
   }, []);
 
-  const login = async (email: string, password: string) => {
-    const { user: u, sessionTimeoutMinutes } = await authApi.login(email, password);
+  const login = async (mobile: string, mpin: string, shop?: string) => {
+    const { user: u, sessionTimeoutMinutes } = await authApi.login(mobile, mpin, shop);
     setUser({ ...u, sessionTimeoutMinutes });
   };
 

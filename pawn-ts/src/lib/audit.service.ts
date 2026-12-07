@@ -45,7 +45,7 @@ export async function listAuditLogs(params: {
   const [rows, total] = await Promise.all([
     prisma.auditLog.findMany({
       where,
-      include: { user: { select: { id: true, name: true, email: true, role: true } } },
+      include: { user: { select: { id: true, name: true, mobileNo: true, role: true } } },
       orderBy: { createdOn: 'desc' },
       skip,
       take: limit,
@@ -58,7 +58,7 @@ export async function listAuditLogs(params: {
       id: r.id.toString(),
       userId: r.userId,
       userName: r.user.name,
-      userEmail: r.user.email,
+      userMobile: r.user.mobileNo,
       userRole: r.user.role,
       action: r.action,
       entity: r.entity,

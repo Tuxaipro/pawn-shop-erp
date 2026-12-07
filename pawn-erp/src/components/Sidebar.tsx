@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { approvalsApi } from '../api/approvals';
@@ -223,9 +223,14 @@ export function Sidebar({ collapsed, onToggle, onNavigate, className }: SidebarP
             <span className="min-w-0 flex-1 text-[13px] leading-tight">
               <span className="block truncate font-semibold text-white">{user?.name}</span>
               <span className="block truncate text-[#9AA6BA]">{user?.role ? t(ROLE_KEY[user.role] ?? user.role, { defaultValue: user.role }) : ''}</span>
-              <button type="button" onClick={logout} className="mt-0.5 text-xs text-[#C8D0DE] hover:text-white">
-                {t('actions.logout')}
-              </button>
+              <span className="mt-0.5 flex gap-3">
+                <Link to="/my-mpin" className="text-xs text-[#C8D0DE] hover:text-white">
+                  {t('mpin.title')}
+                </Link>
+                <button type="button" onClick={logout} className="text-xs text-[#C8D0DE] hover:text-white">
+                  {t('actions.logout')}
+                </button>
+              </span>
             </span>
           )}
         </div>

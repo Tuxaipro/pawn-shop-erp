@@ -27,7 +27,6 @@ interface Lead {
   name: string;
   shopName: string;
   mobile: string;
-  email: string | null;
   state: string | null;
   branches: number;
   source: string;

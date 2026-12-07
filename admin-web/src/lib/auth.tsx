@@ -4,7 +4,7 @@ import { api, getToken, setToken, setUnauthorizedHandler } from './api';
 export interface AdminUser {
   id: number;
   name: string;
-  email: string;
+  mobile: string | null;
   role: 'owner' | 'sales' | 'support' | 'finance';
   totpEnabled: boolean;
   permissions: string[];

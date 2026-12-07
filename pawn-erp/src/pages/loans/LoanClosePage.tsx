@@ -1,187 +1,233 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { isApprovalPending } from '../../api/client';
 import { loansApi } from '../../api/loans';
 import { renewalsApi } from '../../api/modules';
 import { useBranch } from '../../context/BranchContext';
-import { LoanRecordSummary } from '../../components/loans/LoanRecordSummary';
 import { PageHeader } from '../../components/PageHeader';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
-import { Card, CardTitle } from '../../components/ui/Card';
+import { Card } from '../../components/ui/Card';
 import { Field, Input } from '../../components/ui/Input';
 import { todayISOLocal } from '../../lib/formatDate';
+import { CounterGrid, StepCard } from '../../components/counter/StepCard';
+import { CounterSummary, inr } from '../../components/counter/CounterSummary';
+import { PledgeCard } from '../../components/counter/PledgeCard';
+import { PledgeFinder } from '../../components/counter/PledgeFinder';
+import { useCounterLoan } from '../../components/counter/useCounterLoan';
 
-function formatMoney(value: number) {
-  return `₹${value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
+/**
+ * Close & release (F5): settle a pledge in full and hand back the gold.
+ * Opened from a loan (/loans/:id/close) or from the counter (/renewals/close, with a finder).
+ */
 export function LoanClosePage() {
-  const { t } = useTranslation(['loan', 'renewal', 'common']);
+  const { t } = useTranslation(['renewal', 'loan', 'common']);
   const { branchId } = useBranch();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { id } = useParams<{ id: string }>();
-  const loanId = Number(id);
+  const counter = useCounterLoan();
+  const loanId = Number(id) || counter.loanId;
+
   const [settledAmount, setSettledAmount] = useState('');
   const [loanSettledDate, setLoanSettledDate] = useState(todayISOLocal());
-  const [interestDisAmt, setInterestDisAmt] = useState('0');
+  const [interestDisAmt, setInterestDisAmt] = useState('');
   const [securityPin, setSecurityPin] = useState('');
   const [error, setError] = useState('');
+  const [closed, setClosed] = useState<{ id: number; invoiceNo: number } | null>(null);
 
-  const { data: loan, isLoading: loanLoading } = useQuery({
+  const { data: loan, isLoading: loanLoading, error: loanError } = useQuery({
     queryKey: ['loans', branchId, loanId],
     queryFn: () => loansApi.get(loanId, branchId),
-    enabled: !Number.isNaN(loanId),
+    enabled: loanId > 0 && !closed,
   });
 
   const { data: preview, isLoading: previewLoading } = useQuery({
-    queryKey: ['renewals', 'preview', branchId, loanId],
-    queryFn: () => renewalsApi.preview(loanId, branchId),
-    enabled: !Number.isNaN(loanId) && loan?.settlementStatus === 0,
+    queryKey: ['renewals', 'preview', branchId, loanId, loanSettledDate],
+    queryFn: () => renewalsApi.preview(loanId, branchId, loanSettledDate),
+    enabled: loanId > 0 && loan?.settlementStatus === 0 && !closed,
   });
 
   const calc = preview?.calculation;
-  const partPaymentTotal =
-    preview?.partPaymentTotal ?? loan?.partPayments.reduce((s, p) => s + p.amount, 0) ?? 0;
+  const partPaymentTotal = preview?.partPaymentTotal ?? loan?.partPayments.reduce((s, p) => s + p.amount, 0) ?? 0;
   const amountDue = calc?.netPayable ?? 0;
   const discount = Number(interestDisAmt) || 0;
   const dueAfterDiscount = Math.max(0, amountDue - discount);
+  const [amountTouched, setAmountTouched] = useState(false);
 
+  // Keep "amount received" on the amount due until the cashier types something else.
   useEffect(() => {
-    if (calc && !settledAmount) {
-      setSettledAmount(String(calc.netPayable));
-    }
-  }, [calc, settledAmount]);
+    if (calc && !amountTouched) setSettledAmount(String(Math.round(dueAfterDiscount)));
+  }, [calc, dueAfterDiscount, amountTouched]);
 
   const mutation = useMutation({
     mutationFn: () =>
       renewalsApi.close(loanId, branchId, {
         settledAmount: Number(settledAmount),
         loanSettledDate,
-        interestDisAmt: Number(interestDisAmt) || 0,
+        interestDisAmt: discount,
         securityPin,
       }),
-    onSuccess: () => navigate('/loans'),
+    onSuccess: () => {
+      setClosed({ id: loanId, invoiceNo: loan!.invoiceNo });
+      queryClient.invalidateQueries({ queryKey: ['loans', branchId] });
+      queryClient.invalidateQueries({ queryKey: ['renewals'] });
+    },
     onError: (e: Error) => !isApprovalPending(e) && setError(e.message),
   });
 
-  if (loanLoading || previewLoading) {
-    return <p className="text-sm text-zinc-500">{t('common:loading')}</p>;
-  }
-  if (!loan) return <p>{t('not_found')}</p>;
-  if (loan.settlementStatus !== 0) return <Alert>{t('only_open_editable')}</Alert>;
+  const reset = () => {
+    setClosed(null);
+    setSettledAmount('');
+    setAmountTouched(false);
+    setInterestDisAmt('');
+    setSecurityPin('');
+    setError('');
+    mutation.reset();
+    if (id) navigate('/renewals/close');
+    else counter.clear();
+  };
 
-  const hasBankDeposit = loan.bankDeposits?.some((b) => !b.isBankSettled) ?? false;
+  const header = <PageHeader title={t('close.title')} subtitle={t('close.subtitle')} />;
+
+  if (closed) {
+    return (
+      <div>
+        {header}
+        <Card className="max-w-xl" data-testid="close-success">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E3F2E9] text-[#1E5E38]" aria-hidden="true">
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="m5 12 5 5L20 7" /></svg>
+            </span>
+            <h2 className="m-0 text-lg font-bold text-ink">{t('close.success_title')}</h2>
+          </div>
+          <p className="mt-3 text-sm text-ink-2">{t('close.success_body', { no: closed.invoiceNo })}</p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Link to={`/loans/${closed.id}`} className="no-underline">
+              <Button type="button">{t('counter.view_pledge')}</Button>
+            </Link>
+            <Button type="button" variant="secondary" onClick={reset}>
+              {t('close.close_another')}
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  const isOpen = loan?.settlementStatus === 0;
+  const hasBankDeposit = loan?.bankDeposits?.some((b) => !b.isBankSettled) ?? false;
+  const canClose = !!loan && isOpen && !hasBankDeposit;
+
+  const finder = (
+    <StepCard step={1} title={t('counter.find_title')}>
+      {loan ? (
+        <PledgeCard loan={loan} onChange={reset} />
+      ) : (
+        <PledgeFinder onSelect={counter.select} initialQuery={counter.initialQuery} />
+      )}
+      {loanError && (
+        <div className="mt-3">
+          <Alert>{(loanError as Error).message}</Alert>
+        </div>
+      )}
+      {(loanLoading || previewLoading) && loanId > 0 && <p className="mt-3 text-sm text-ink-2">{t('common:loading')}</p>}
+      {loan && !isOpen && (
+        <div className="mt-3">
+          <Alert>{t('record.closed_loan')}</Alert>
+        </div>
+      )}
+      {loan && hasBankDeposit && (
+        <div className="mt-3">
+          <Alert>{t('close.bank_deposit')}</Alert>
+        </div>
+      )}
+    </StepCard>
+  );
+
+  if (!canClose) {
+    return (
+      <div>
+        {header}
+        <div className="max-w-4xl">{finder}</div>
+      </div>
+    );
+  }
+
+  const received = Number(settledAmount) || 0;
+  const shortBy = Math.max(0, Math.round(dueAfterDiscount - received));
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     setError('');
     if (!settledAmount || !securityPin) {
-      setError(t('close_loan.errors.required'));
+      setError(t('loan:close_loan.errors.required'));
       return;
     }
     mutation.mutate();
   };
 
-  const settlementRows = calc
-    ? [
-        { label: t('renewal:record.outstanding'), value: loan.loanAmount },
-        { label: t('renewal:record.interest'), value: calc.interestAmount },
-        { label: t('renewal:record.total_payable'), value: calc.totalPayable, emphasize: 'semibold' as const },
-        { label: t('renewal:record.part_paid'), value: partPaymentTotal },
-        { label: t('renewal:record.amount_due'), value: amountDue, emphasize: 'due' as const, borderTop: true },
-      ]
-    : [];
-
   return (
     <div>
-      <PageHeader
-        title={t('close_loan.title')}
-        subtitle={t('subtitle_edit_receipt', { invoiceNo: loan.invoiceNo })}
-      />
-
-      {hasBankDeposit && (
-        <div className="mb-6">
-          <Alert>{t('renewal:record.bank_deposit')}</Alert>
-        </div>
-      )}
-
-      {error && (
-        <div className="mb-4">
-          <Alert>{error}</Alert>
-        </div>
-      )}
-
-      <LoanRecordSummary
-        loan={loan}
-        settlementTitle={t('renewal:record.settlement')}
-        settlementRows={settlementRows}
-        showLoanHistory
-        showPartPayments
-      />
-
-      <Card className="max-w-2xl">
-        <CardTitle>{t('close_loan.title')}</CardTitle>
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          <Field label={t('close_loan.settled_amount')} required>
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
-              value={settledAmount}
-              onChange={(e) => setSettledAmount(e.target.value)}
-              placeholder={calc ? String(calc.netPayable) : ''}
-              required
-            />
-          </Field>
-          <Field label={t('close_loan.settled_date')} required>
-            <Input
-              type="date"
-              value={loanSettledDate}
-              onChange={(e) => setLoanSettledDate(e.target.value)}
-              required
-            />
-          </Field>
-          <Field label={t('detail.discount')}>
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
-              value={interestDisAmt}
-              onChange={(e) => setInterestDisAmt(e.target.value)}
-            />
-          </Field>
-          {calc && (
-            <dl className="grid gap-2 rounded-lg bg-zinc-50 p-4 text-sm sm:grid-cols-2">
-              <div className="flex justify-between gap-4 sm:flex-col sm:justify-start">
-                <dt className="text-zinc-500">{t('renewal:record.due_after_discount')}</dt>
-                <dd className="font-semibold">{formatMoney(dueAfterDiscount)}</dd>
-              </div>
-            </dl>
-          )}
-          <Field label={t('fields.security_pin')} required>
-            <Input
-              type="password"
-              value={securityPin}
-              onChange={(e) => setSecurityPin(e.target.value)}
-              required
-            />
-          </Field>
-          <p className="text-xs text-zinc-500">{t('fields.security_pin_hint')}</p>
-          <div className="flex gap-2">
-            <Button type="submit" disabled={mutation.isPending || hasBankDeposit}>
-              {t('close_loan.submit')}
-            </Button>
-            <Link to={`/loans/${loan.id}`} className="no-underline">
-              <Button type="button" variant="secondary">
-                {t('common:actions.cancel')}
+      {header}
+      <form onSubmit={handleSubmit} noValidate>
+        <CounterGrid
+          aside={
+            <CounterSummary
+              data-testid="close-summary"
+              title={t('close.summary')}
+              lines={[
+                { label: t('record.outstanding'), value: inr(loan.loanAmount) },
+                { label: t('renew.interest_months', { months: calc?.totalMonths ?? '—' }), value: inr(calc?.interestAmount ?? 0) },
+                ...(partPaymentTotal > 0 ? [{ label: t('record.part_paid'), value: inr(partPaymentTotal), tone: 'minus' as const }] : []),
+                ...(discount > 0 ? [{ label: t('record.discount'), value: inr(discount), tone: 'minus' as const }] : []),
+              ]}
+              totalLabel={t('close.collect')}
+              totalValue={inr(dueAfterDiscount)}
+              totalTestId="close-due"
+              note={t('loan:fields.security_pin_hint')}
+            >
+              {error && <Alert>{error}</Alert>}
+              <Field label={t('record.security_pin')} required>
+                <Input type="password" autoComplete="off" value={securityPin} onChange={(e) => setSecurityPin(e.target.value)} data-testid="close-pin" />
+              </Field>
+              <Button type="submit" className="min-h-11 w-full" disabled={mutation.isPending} data-testid="close-submit">
+                {mutation.isPending ? t('close.submitting') : t('close.submit', { amount: inr(received) })}
               </Button>
-            </Link>
-          </div>
-        </form>
-      </Card>
+            </CounterSummary>
+          }
+        >
+          {finder}
+
+          <StepCard step={2} title={t('close.settlement')}>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label={t('loan:close_loan.settled_date')} required>
+                <Input type="date" value={loanSettledDate} max={todayISOLocal()} onChange={(e) => setLoanSettledDate(e.target.value)} />
+              </Field>
+              <Field label={t('record.discount')}>
+                <Input type="number" min="0" step="1" placeholder="0" value={interestDisAmt} onChange={(e) => setInterestDisAmt(e.target.value)} />
+              </Field>
+              <Field label={t('close.received')} required>
+                <Input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={settledAmount}
+                  onChange={(e) => {
+                    setAmountTouched(true);
+                    setSettledAmount(e.target.value);
+                  }}
+                  data-testid="close-amount"
+                />
+              </Field>
+            </div>
+            {shortBy > 0 && <p className="mt-3 mb-0 rounded-xl bg-[#FBF3DF] px-4 py-2.5 text-sm text-gold-ink-2">{t('close.short', { amount: inr(shortBy) })}</p>}
+            <p className="mt-3 mb-0 text-sm text-ink-2">{t('close.release_note')}</p>
+          </StepCard>
+        </CounterGrid>
+      </form>
     </div>
   );
 }

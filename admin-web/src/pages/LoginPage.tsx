@@ -5,13 +5,14 @@ import { useAuth, type AdminUser } from '../lib/auth';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Field, Input } from '../components/ui/Input';
+import { digits } from '../lib/mpin';
 
 type LoginResult = { token: string; user: AdminUser } | { totpRequired: true; pendingToken: string };
 
 export function LoginPage() {
   const { user, signIn } = useAuth();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [mobile, setMobile] = useState('');
+  const [mpin, setMpin] = useState('');
   const [pending, setPending] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -27,12 +28,13 @@ export function LoginPage() {
         const r = await api.post<{ token: string; user: AdminUser }>('/admin/auth/login/totp', { pendingToken: pending, code });
         signIn(r.token, r.user);
       } else {
-        const r = await api.post<LoginResult>('/admin/auth/login', { email, password });
+        const r = await api.post<LoginResult>('/admin/auth/login', { mobile, mpin });
         if ('totpRequired' in r) setPending(r.pendingToken);
         else signIn(r.token, r.user);
       }
     } catch (err) {
       setError((err as Error).message);
+      setMpin('');
     } finally {
       setBusy(false);
     }
@@ -51,11 +53,19 @@ export function LoginPage() {
         <form onSubmit={submit} className="mt-6 space-y-4">
           {!pending ? (
             <>
-              <Field label="Email" required>
-                <Input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <Field label="Mobile number" required>
+                <Input type="tel" inputMode="numeric" autoComplete="username" placeholder="10-digit mobile number" value={mobile} onChange={(e) => setMobile(e.target.value)} required />
               </Field>
-              <Field label="Password" required>
-                <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <Field label="6-digit MPIN" required>
+                <Input
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="current-password"
+                  maxLength={6}
+                  value={mpin}
+                  onChange={(e) => setMpin(digits(e.target.value, 6))}
+                  required
+                />
               </Field>
             </>
           ) : (
@@ -64,7 +74,7 @@ export function LoginPage() {
             </Field>
           )}
           {error && <p role="alert" className="text-sm font-semibold text-alert">{error}</p>}
-          <Button type="submit" className="w-full" disabled={busy}>
+          <Button type="submit" className="w-full" disabled={busy || (!pending && mpin.length !== 6)}>
             {pending ? 'Verify' : 'Sign in'}
           </Button>
         </form>
