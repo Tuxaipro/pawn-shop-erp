@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { settingsApi } from '../api/settings';
+import { entitlementsApi, type Entitlements, type Feature } from '../api/entitlements';
 import {
   DEFAULT_MODULE_FLAGS,
   type ModuleFlags,
@@ -23,7 +24,19 @@ interface ModuleSettingsContextValue {
   isLoading: boolean;
   isModuleEnabled: (key: OptionalModuleKey) => boolean;
   isPathEnabled: (path: string) => boolean;
+  /** What the shop's plan includes (everything when no plan is stored) */
+  hasFeature: (f: Feature) => boolean;
+  entitlements: Entitlements | null;
 }
+
+/** Optional modules the shop can switch on only if the plan includes them. */
+const MODULE_FEATURE: Record<OptionalModuleKey, Feature> = {
+  bankLoans: 'repledge',
+  auctions: 'auctions',
+  investments: 'investments',
+  gl: 'gl',
+  notifications: 'whatsapp',
+};
 
 const ModuleSettingsContext = createContext<ModuleSettingsContextValue | null>(null);
 
@@ -34,7 +47,16 @@ export function ModuleSettingsProvider({ children }: { children: ReactNode }) {
     staleTime: 60_000,
   });
 
-  const modules: ModuleFlags = data?.modules ?? DEFAULT_MODULE_FLAGS;
+  const { data: ent } = useQuery({
+    queryKey: ['entitlements'],
+    queryFn: () => entitlementsApi.get(),
+    staleTime: 5 * 60_000,
+  });
+  const hasFeature = (f: Feature) => !ent || ent.features.includes(f);
+  const shopModules: ModuleFlags = data?.modules ?? DEFAULT_MODULE_FLAGS;
+  const modules = Object.fromEntries(
+    Object.entries(shopModules).map(([k, on]) => [k, on && hasFeature(MODULE_FEATURE[k as OptionalModuleKey])])
+  ) as ModuleFlags;
   const dashboardRefreshSeconds = normalizeDashboardRefreshSeconds(
     data?.dashboardRefreshSeconds
   );
@@ -55,6 +77,8 @@ export function ModuleSettingsProvider({ children }: { children: ReactNode }) {
     isLoading,
     isModuleEnabled: (key) => modules[key],
     isPathEnabled: (path) => isModulePathEnabled(path, modules),
+    hasFeature,
+    entitlements: ent ?? null,
   };
 
   return (

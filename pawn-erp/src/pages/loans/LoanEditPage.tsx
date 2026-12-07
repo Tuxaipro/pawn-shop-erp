@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { loansApi } from '../../api/loans';
 import { useBranch } from '../../context/BranchContext';
 import { PageHeader } from '../../components/PageHeader';
-import { LoanForm } from './LoanForm';
+import { LoanForm, toItemInput } from './LoanForm';
 
 export function LoanEditPage() {
   const { t } = useTranslation(['loan', 'common']);
@@ -42,13 +42,18 @@ export function LoanEditPage() {
           loanAmount: loan.loanAmount,
           loanAmountWords: loan.loanAmountWords,
           interest: loan.interest,
-          items: loan.items.map((i) => ({
-            subCategoryId: i.subCategoryId,
-            itemId: i.itemId,
-            purityId: i.purityId,
-            noOfItems: i.noOfItems,
-            netWeight: i.netWeight,
-          })),
+          items: loan.items.map((i) =>
+            toItemInput({
+              subCategoryId: i.subCategoryId,
+              itemId: i.itemId,
+              purityId: i.purityId,
+              noOfItems: i.noOfItems,
+              netWeight: i.netWeight,
+              grossWeight: i.grossWeight,
+              stoneWeight: i.stoneWeight,
+              wastageWeight: i.wastageWeight,
+            })
+          ),
         }}
         requirePin
         submitLabel={t('save_changes')}

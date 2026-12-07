@@ -6,12 +6,66 @@ export interface OrganizationSettings {
   proprietor: string;
   logoUrl: string;
   receiptLanguage: string;
+  /** Languages in the switcher (always includes en) */
+  supportedLanguages: string[];
+  vault?: { mode: 'simple' | 'full'; scanToRelease: boolean };
+  gstEnabled?: boolean;
   dashboardRefreshSeconds: number;
   sessionTimeoutMinutes: number;
   qrCodesEnabled: boolean;
   cashLimit: number;
   modules: ModuleFlags;
+  lending?: LendingSettings;
+  whatsapp?: WhatsappSettings;
+  email?: EmailSettings;
   updatedOn?: string;
+}
+
+export interface EmailSettings {
+  enabled: boolean;
+  mode: 'shared' | 'own';
+  from: string;
+  smtpHost: string;
+  smtpPort: number;
+  smtpUser: string;
+  hasSmtpPassword: boolean;
+}
+
+export interface EmailSettingsInput {
+  enabled?: boolean;
+  mode?: 'shared' | 'own';
+  from?: string;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpUser?: string;
+  smtpPassword?: string;
+}
+
+export interface LtvTier {
+  upTo: number | null;
+  percent: number;
+}
+
+export interface LendingSettings {
+  ltvTiers: LtvTier[];
+  blockLoansWithoutRate: boolean;
+  atRiskLtvPercent: number;
+}
+
+export interface WhatsappSettings {
+  mode: 'shared' | 'own';
+  phoneNumberId: string;
+  businessAccountId: string;
+  hasAccessToken: boolean;
+  hasAppSecret: boolean;
+}
+
+export interface WhatsappSettingsInput {
+  mode?: 'shared' | 'own';
+  phoneNumberId?: string;
+  businessAccountId?: string;
+  accessToken?: string;
+  appSecret?: string;
 }
 
 export type AppPreferencesInput = {
@@ -20,6 +74,7 @@ export type AppPreferencesInput = {
   qrCodesEnabled?: boolean;
   cashLimit?: number;
   receiptLanguage?: string;
+  supportedLanguages?: string[];
   modules?: Partial<ModuleFlags>;
 };
 
@@ -35,4 +90,9 @@ export const settingsApi = {
     api.put<OrganizationSettings>('/settings/organization', data),
   updatePreferences: (data: AppPreferencesInput) =>
     api.put<OrganizationSettings>('/settings/preferences', data),
+  getLending: () => api.get<LendingSettings>('/settings/lending'),
+  updateLending: (data: Partial<LendingSettings>) => api.put<LendingSettings>('/settings/lending', data),
+  updateWhatsapp: (data: WhatsappSettingsInput) => api.put<WhatsappSettings>('/settings/whatsapp', data),
+  updateEmail: (data: EmailSettingsInput) => api.put<EmailSettings>('/settings/email', data),
+  testEmail: (to: string) => api.post<{ ok: boolean }>('/settings/email/test', { to }),
 };

@@ -10,6 +10,7 @@ import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Field, Input, Select } from '../../components/ui/Input';
 import { Section } from '../../components/ui/Section';
+import { ApprovalRulesSummary, RoleCapabilities } from '../../components/settings/RoleSummaryCards';
 import { DataTable, TableCard, TBody, TD, TH, THead } from '../../components/ui/Table';
 
 const ROLES = [
@@ -37,6 +38,7 @@ export function UsersSettingsPage() {
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [error, setError] = useState('');
+  const [showForm, setShowForm] = useState(false);
 
   const { data: users = [], isLoading } = useQuery({
     queryKey: ['auth', 'users'],
@@ -61,6 +63,7 @@ export function UsersSettingsPage() {
     onSuccess: () => {
       setForm(emptyForm());
       setEditingId(null);
+      setShowForm(false);
       setError('');
       invalidate();
     },
@@ -105,13 +108,28 @@ export function UsersSettingsPage() {
 
   return (
     <div>
-      <p className="mb-4 text-sm text-zinc-500">{t('security.users.hint')}</p>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="m-0 text-sm text-ink-2">{t('security.users.hint')}</p>
+        <Button
+          type="button"
+          data-testid="invite-user"
+          onClick={() => {
+            setEditingId(null);
+            setForm(emptyForm());
+            setShowForm(true);
+          }}
+          className="bg-gold text-navy hover:bg-[#d9a93c]"
+        >
+          + {t('security.users.invite')}
+        </Button>
+      </div>
       {error && (
         <div className="mb-4">
           <Alert>{error}</Alert>
         </div>
       )}
 
+      {(showForm || editingId) && (
       <Card className="mb-6 p-4">
         <h2 className="text-sm font-semibold text-zinc-950">
           {editingId ? t('security.users.edit_title') : t('security.users.add_title')}
@@ -174,21 +192,21 @@ export function UsersSettingsPage() {
             <Button type="submit" disabled={saveMutation.isPending}>
               {saveMutation.isPending ? t('common:loading') : t('common:actions.save')}
             </Button>
-            {editingId && (
               <Button
                 type="button"
                 variant="secondary"
                 onClick={() => {
                   setEditingId(null);
+                  setShowForm(false);
                   setForm(emptyForm());
                 }}
               >
                 {t('common:actions.cancel')}
               </Button>
-            )}
           </div>
         </form>
       </Card>
+      )}
 
       <Section title={t('security.users.list_title')}>
         {isLoading ? (
@@ -245,6 +263,8 @@ export function UsersSettingsPage() {
           </TableCard>
         )}
       </Section>
+      <RoleCapabilities />
+      <ApprovalRulesSummary />
     </div>
   );
 }

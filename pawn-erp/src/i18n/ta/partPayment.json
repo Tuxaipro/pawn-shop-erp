@@ -51,5 +51,31 @@
   "actions": {
     "save": "கட்டணம் சேமி",
     "view_loan": "கடனைப் பார்"
+  },
+  "collect": {
+    "title": "பணம் வசூல்",
+    "what": "வாடிக்கையாளர் எதைச் செலுத்துகிறார்?",
+    "interest_only": "வட்டி மட்டும்",
+    "interest_hint": "{{amount}} · loan continues",
+    "part": "பகுதி கட்டணம்",
+    "part_hint": "Any amount · reduces balance",
+    "close": "மூடி & விடுவி",
+    "close_hint": "{{amount}} · release gold",
+    "close_note": "Closing settles the loan and releases the gold after the packet is checked.",
+    "open_close": "Go to close & release",
+    "how": "எப்படி செலுத்துகிறார்?",
+    "method_cash": "ரொக்கம்",
+    "method_upi": "UPI QR",
+    "cash_note": "Count the cash before saving.",
+    "show_qr": "Show UPI QR for {{amount}}",
+    "summary": "சுருக்கம்",
+    "interest_due": "Interest due ({{months}} months)",
+    "to_close": "To close today",
+    "method": "Method",
+    "receiving": "இப்போது பெறுவது",
+    "whatsapp_note": "The customer gets the receipt on WhatsApp when messages are switched on.",
+    "confirm": "Confirm {{amount}} received",
+    "saved": "பணம் சேமிக்கப்பட்டது.",
+    "back_to_loan": "Back to loan"
   }
 }

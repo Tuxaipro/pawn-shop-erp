@@ -1,0 +1,49 @@
+import cors from 'cors';
+import express from 'express';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { errorHandler } from './lib/error-handler.js';
+import { signLinkToken } from './lib/auth.js';
+import { adminAuthRouter } from './modules/admin-auth.routes.js';
+import { adminRouter } from './modules/admin.routes.js';
+import { erpRouter } from './modules/erp.routes.js';
+import { publicRouter } from './modules/public.routes.js';
+import { receiptRouter } from './modules/receipts.routes.js';
+import { webhookRouter } from './modules/webhooks.routes.js';
+import { requireAdmin } from './lib/auth.js';
+import { sendSuccess } from './lib/response.js';
+
+export function createApp() {
+  const app = express();
+  app.set('trust proxy', 1);
+  const origins = (process.env.CORS_ORIGINS ?? 'http://localhost:5175,http://localhost:3010').split(',').map((s) => s.trim());
+  app.use('/v1/admin', cors({ origin: origins }));
+  app.use('/v1/public', cors({ origin: origins }));
+  // Raw body kept for webhook and internal signatures.
+  app.use(
+    express.json({
+      limit: '1mb',
+      verify: (req, _res, buf) => {
+        (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
+      },
+    })
+  );
+
+  app.get('/v1/health', (_req, res) => sendSuccess(res, { status: 'ok' }));
+  app.use('/v1/public', publicRouter);
+  app.use('/v1/webhooks', webhookRouter);
+  app.use('/v1/erp', erpRouter);
+  app.use('/v1/receipts', receiptRouter);
+  app.use('/v1/admin/auth', adminAuthRouter);
+  app.get('/v1/admin/receipts/:id/pdf-link', requireAdmin, (req, res) => {
+    sendSuccess(res, { url: `/v1/receipts/${req.params.id}/pdf?t=${signLinkToken({ receiptId: Number(req.params.id) })}` });
+  });
+  app.use('/v1/admin', adminRouter);
+
+  // The landing page and signup (static files). In production a web server can serve them instead.
+  const landing = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../landing');
+  app.use(express.static(landing, { extensions: ['html'] }));
+
+  app.use(errorHandler);
+  return app;
+}

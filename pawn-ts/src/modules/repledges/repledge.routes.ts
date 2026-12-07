@@ -6,6 +6,7 @@ import {
   batchBankDepositSchema,
   createBankDepositSchema,
   listBankDepositsQuerySchema,
+  releaseFromBatchSchema,
   settleBankDepositSchema,
 } from './repledge.schema.js';
 import * as repledgeService from './repledge.service.js';
@@ -38,6 +39,33 @@ repledgeRouter.get('/', async (req, res, next) => {
     const query = listBankDepositsQuerySchema.parse(req.query);
     const branchId = branchFromQuery(req);
     const data = await repledgeService.listBankDeposits({ ...query, branchId });
+    sendSuccess(res, data);
+  } catch (e) {
+    next(e);
+  }
+});
+
+repledgeRouter.get('/batches', async (req, res, next) => {
+  try {
+    const status = req.query.status === 'open' || req.query.status === 'closed' ? req.query.status : undefined;
+    sendSuccess(res, await repledgeService.listBatches(branchFromQuery(req), status));
+  } catch (e) {
+    next(e);
+  }
+});
+
+repledgeRouter.get('/batches/:batchId', async (req, res, next) => {
+  try {
+    sendSuccess(res, await repledgeService.getBatch(Number(req.params.batchId), branchFromQuery(req)));
+  } catch (e) {
+    next(e);
+  }
+});
+
+repledgeRouter.post('/batches/:batchId/release', async (req, res, next) => {
+  try {
+    const body = releaseFromBatchSchema.parse(req.body);
+    const data = await repledgeService.releaseFromBatch(Number(req.params.batchId), branchFromQuery(req), body);
     sendSuccess(res, data);
   } catch (e) {
     next(e);

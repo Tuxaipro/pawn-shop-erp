@@ -1,0 +1,48 @@
+{
+  "title": "WhatsApp संदेश",
+  "subtitle": "सहमति देने वाले ग्राहकों को ऋण, भुगतान और याद दिलाने वाले संदेश",
+  "send_now": "देय संदेश अभी भेजें",
+  "processed": "भेजे {{sent}}, विफल {{failed}}, शांत समय के लिए रोके {{deferred}}",
+  "tabs": {
+    "log": "संदेश लॉग",
+    "templates": "टेम्पलेट"
+  },
+  "month_count": "{{month}} में भेजे गए संदेश",
+  "no_branch": "कोई शाखा नहीं",
+  "all_statuses": "सभी स्थितियाँ",
+  "empty": "अभी कोई संदेश नहीं।",
+  "when": "कब",
+  "to": "किसे",
+  "message": "संदेश",
+  "status_col": "स्थिति",
+  "loan_link": "ऋण खोलें",
+  "retry": "फिर से भेजें",
+  "status": {
+    "pending": "प्रतीक्षा",
+    "sent": "भेजा गया",
+    "delivered": "पहुँचा",
+    "read": "पढ़ा गया",
+    "failed": "विफल",
+    "skipped": "नहीं भेजा"
+  },
+  "templates_help": "हर टेम्पलेट WhatsApp Manager में उसी नाम और वेरिएबल से बनाकर Meta से मंज़ूर करवाना होता है। Meta मंज़ूर करे तब यहाँ मंज़ूर चुनें; तब तक वे संदेश \"नहीं भेजा\" दर्ज होंगे।",
+  "meta_status": "Meta मंज़ूरी",
+  "wa_status": {
+    "draft": "ड्राफ़्ट",
+    "submitted": "जमा किया",
+    "approved": "मंज़ूर",
+    "rejected": "अस्वीकृत"
+  },
+  "test_number": "मोबाइल नंबर",
+  "test_send": "टेस्ट भेजें",
+  "test_sent": "टेस्ट संदेश भेजा",
+  "templates": {
+    "loan_created": "नया ऋण",
+    "interest_due": "ब्याज देय याद",
+    "payment_received": "भुगतान प्राप्त",
+    "loan_closed": "ऋण बंद",
+    "margin_alert": "सोने के मूल्य की चेतावनी",
+    "auction_notice": "नीलामी सूचना",
+    "auction_refund": "नीलामी वापसी"
+  }
+}

@@ -70,6 +70,9 @@ export async function copyInterestSlabs(fromBranchId: number, toBranchId: number
         maxAmount: slab.maxAmount,
         taxPercentageGenCus: slab.taxPercentageGenCus,
         taxPercentageOtherShop: slab.taxPercentageOtherShop,
+        interestMethod: slab.interestMethod,
+        advanceInterestMonths: slab.advanceInterestMonths,
+        penalRatePerMonth: slab.penalRatePerMonth,
       },
     });
   }

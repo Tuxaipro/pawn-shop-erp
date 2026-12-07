@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Approve UPI AutoPay — Pawn ERP</title>
+  <meta name="robots" content="noindex" />
+  <link rel="stylesheet" href="/assets/site.css" />
+  <!-- Cashfree's checkout script: approves the on-demand UPI AutoPay mandate. -->
+  <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+</head>
+<body>
+  <main class="wrap narrow" style="padding:64px 20px;text-align:center">
+    <h1 style="font-size:26px">Opening Cashfree…</h1>
+    <div class="spinner" aria-hidden="true"></div>
+    <p class="error" id="err" role="alert"></p>
+  </main>
+  <script>
+    const p = new URLSearchParams(location.search);
+    try {
+      const cf = Cashfree({ mode: p.get('mode') === 'production' ? 'production' : 'sandbox' });
+      cf.subscriptionsCheckout({ subsSessionId: p.get('session'), redirectTarget: '_self' });
+    } catch (e) {
+      document.getElementById('err').textContent = 'Could not open the payment page. Please go back and try again.';
+    }
+  </script>
+</body>
+</html>

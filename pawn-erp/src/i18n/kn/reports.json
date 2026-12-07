@@ -1,0 +1,23 @@
+{
+  "title": "ವರದಿಗಳು",
+  "subtitle": "ದೈನಂದಿನ, ಮಾಸಿಕ ಮತ್ತು ಕಾರ್ಯಾಚರಣೆ ವರದಿಗಳು",
+  "categories": {
+    "daily": "ದೈನಂದಿನ",
+    "monthly": "ಮಾಸಿಕ"
+  },
+  "types": {
+    "daily_book": "ದಿನ ಪುಸ್ತಕ",
+    "collections": "ವಸೂಲಿ",
+    "loan_register": "ಸಾಲ ರಿಜಿಸ್ಟರ್",
+    "renewals": "ನವೀಕರಣಗಳು",
+    "interest": "ಬಡ್ಡಿ ವಸೂಲಿ",
+    "auctions": "ಹರಾಜುಗಳು",
+    "overdue": "ಬಾಕಿ ಮೀರಿದ ಸಾಲಗಳು",
+    "monthly_profit": "ಮಾಸಿಕ ಲಾಭ",
+    "investment_ledger": "ಹೂಡಿಕೆ ಲೆಡ್ಜರ್",
+    "customer_growth": "ಗ್ರಾಹಕ ಬೆಳವಣಿಗೆ",
+    "bank_deposits": "ಬ್ಯಾಂಕ್ ಜಮಾಗಳು",
+    "pay_advance": "ವೇತನ ಮುಂಗಡ"
+  },
+  "report_types": "ವರದಿ ಪ್ರಕಾರಗಳು"
+}

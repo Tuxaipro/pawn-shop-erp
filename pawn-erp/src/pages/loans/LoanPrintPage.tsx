@@ -8,10 +8,19 @@ import { LoanItemQr } from '../../components/LoanItemQr';
 import { useBranch } from '../../context/BranchContext';
 import { useModuleSettings } from '../../context/ModuleSettingsContext';
 import { formatAmountInWords } from '../../lib/amountInWords';
+import { amountInWordsIn, INDIC_WORD_LANGUAGES } from '../../lib/amountInWordsIndic';
 import { formatLoanConditionText } from '../../lib/loanConditionText';
 import { localizedCommodity, localizedItemNames } from '../../lib/localizedItem';
 
 type LoanPrintData = NonNullable<Awaited<ReturnType<typeof loansApi.get>>>;
+
+/** Pawn ticket heading by branch state (exact form wording to be confirmed per state). */
+const STATE_ACT: Record<string, string> = {
+  TN: 'Tamil Nadu Pawnbrokers Act, 1943',
+  KL: 'Kerala Money Lenders Act, 1958',
+  KA: 'Karnataka Pawn Brokers Act, 1961',
+  AP: 'Andhra Pradesh Pawnbrokers Act, 1943',
+};
 
 function formatPrintDate(isoDate: string) {
   const [year, month, day] = isoDate.split('-');
@@ -94,6 +103,12 @@ function PrintCopy({
                   {line}
                 </p>
               ))}
+              {(branch.licenceNo || branch.state) && (
+                <p className="text-[11px] leading-4">
+                  {branch.state ? STATE_ACT[branch.state] : ''}
+                  {branch.licenceNo ? ` · ${t('print.licence_no')}: ${branch.licenceNo}` : ''}
+                </p>
+              )}
             </td>
             <td className="w-[24%] align-top text-right">
               <LabelBox
@@ -123,7 +138,14 @@ function PrintCopy({
             <td className="w-6 border border-zinc-300 px-1 py-0.5">1</td>
             <td className="w-40 border border-zinc-300 px-1 py-0.5">{t('print.name_mobile')}</td>
             <th className="border border-zinc-300 px-1 py-0.5 text-left font-bold">
-              {loan.customer.name} / {loan.customer.mobileNo || '—'}
+              <span className="flex items-center justify-between gap-2">
+                <span>
+                  {loan.customer.name} / {loan.customer.mobileNo || '—'}
+                </span>
+                {loan.customerPhotoUrl && (
+                  <img src={loan.customerPhotoUrl} alt="" className="h-12 w-12 object-cover" />
+                )}
+              </span>
             </th>
           </tr>
         </thead>
@@ -153,9 +175,26 @@ function PrintCopy({
             <td className="border border-zinc-300 px-1 py-0.5">{t('print.capital_amount')}</td>
             <td className="border border-zinc-300 px-1 py-0.5 font-bold">
               {t('print.rupees_prefix')} {formatMoney(loan.loanAmount)}
-              {loan.loanAmountWords ? ` (${formatAmountInWords(loan.loanAmountWords)})` : ''}
+              {language && INDIC_WORD_LANGUAGES.includes(language.slice(0, 2))
+                ? ` (${amountInWordsIn(loan.loanAmount, language)})`
+                : loan.loanAmountWords
+                  ? ` (${formatAmountInWords(loan.loanAmountWords)})`
+                  : ''}
             </td>
           </tr>
+          {loan.valuation?.marketValue != null && (
+            <tr>
+              <td className="border border-zinc-300 px-1 py-0.5">6</td>
+              <td className="border border-zinc-300 px-1 py-0.5">{t('print.valuation')}</td>
+              <td className="border border-zinc-300 px-1 py-0.5 font-bold">
+                {t('print.valuation_line', {
+                  value: formatMoney(loan.valuation.marketValue),
+                  ltv: loan.valuation.ltvPercent ?? '—',
+                  rate: loan.items[0]?.rateApplied != null ? formatMoney(loan.items[0].rateApplied) : '—',
+                })}
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
 
@@ -169,6 +208,9 @@ function PrintCopy({
             <th className="border border-zinc-300 px-0.5 py-0.5">{t('print.item_division')}</th>
             <th className="border border-zinc-300 px-0.5 py-0.5">{t('print.purity')}</th>
             <th className="border border-zinc-300 px-0.5 py-0.5">{t('print.qty')}</th>
+            <th className="border border-zinc-300 px-0.5 py-0.5">{t('print.gross_weight')}</th>
+            <th className="border border-zinc-300 px-0.5 py-0.5">{t('print.stone_weight')}</th>
+            <th className="border border-zinc-300 px-0.5 py-0.5">{t('print.wastage_weight')}</th>
             <th className="border border-zinc-300 px-0.5 py-0.5">{t('print.net_weight')}</th>
           </tr>
         </thead>
@@ -187,15 +229,31 @@ function PrintCopy({
                 {loan.commodityTypeCode === 'silver' ? t('collateral.purity_na') : names.purity}
               </td>
               <td className="border border-zinc-300 px-0.5 py-0.5 text-center">{item.noOfItems}</td>
-              <td className="border border-zinc-300 px-0.5 py-0.5 text-center">{item.netWeight}</td>
+              <td className="border border-zinc-300 px-0.5 py-0.5 text-center">{item.grossWeight?.toFixed(3)}</td>
+              <td className="border border-zinc-300 px-0.5 py-0.5 text-center">{item.stoneWeight?.toFixed(3)}</td>
+              <td className="border border-zinc-300 px-0.5 py-0.5 text-center">{item.wastageWeight?.toFixed(3)}</td>
+              <td className="border border-zinc-300 px-0.5 py-0.5 text-center font-bold">{item.netWeight.toFixed(3)}</td>
             </tr>
             );
           })}
         </tbody>
       </table>
 
+      {loan.items.some((i) => i.photoUrl) && (
+        <div className="mt-1 flex flex-wrap gap-1">
+          {loan.items.map((i, idx) =>
+            i.photoUrl ? <img key={i.id} src={i.photoUrl} alt={`${idx + 1}`} className="h-14 w-14 object-cover" /> : null
+          )}
+        </div>
+      )}
+
       <p className="mt-2 text-[11px] leading-3.5 font-bold text-fuchsia-900">{conditionText}</p>
-      <p className="mt-4 text-right text-[12px] font-bold">{t('print.signature')}</p>
+      <div className="mt-2 flex flex-col items-end">
+        {loan.customerSignatureUrl && (
+          <img src={loan.customerSignatureUrl} alt="" className="h-10 max-w-[160px] object-contain" />
+        )}
+        <p className="text-right text-[12px] font-bold">{t('print.signature')}</p>
+      </div>
     </section>
   );
 }

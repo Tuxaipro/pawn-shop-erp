@@ -16,10 +16,22 @@ const customerFieldsBase = z.object({
   state: z.string().trim().min(1, 'State is required').max(60),
   country: optionalStr(100).default('India'),
   pinCode: z.string().trim().min(1, 'Postal code is required').max(10),
+  // Full number only when entering or replacing it; the API never returns it (see aadhaarMasked).
+  // Leave out (or send '') to keep the stored number; clearAadhaar removes it.
   aadhaarNo: z
-    .union([z.literal(''), z.string().trim().regex(aadhaarRegex, 'Aadhaar must be 12 digits')])
-    .optional()
-    .default(''),
+    .union([
+      z.literal(''),
+      z
+        .string()
+        .trim()
+        .transform((v) => v.replace(/\s/g, ''))
+        .pipe(z.string().regex(aadhaarRegex, 'Aadhaar must be 12 digits')),
+    ])
+    .optional(),
+  clearAadhaar: z.boolean().optional(),
+  whatsappOptIn: z.boolean().optional(),
+  /// Language of the customer's WhatsApp messages and portal
+  preferredLanguage: z.enum(['en', 'ta', 'ml', 'kn', 'te', 'hi']).optional(),
   panNo: z
     .union([
       z.literal(''),
@@ -70,6 +82,8 @@ export const listCustomersQuerySchema = z.object({
     .enum(['true', 'false'])
     .optional()
     .transform((v) => (v === undefined ? undefined : v === 'true')),
+  /** Quick filters on the customers page */
+  filter: z.enum(['open_loans', 'kyc_incomplete', 'watchlist', 'no_whatsapp']).optional(),
 });
 
 export const searchCustomersQuerySchema = z.object({
@@ -78,6 +92,7 @@ export const searchCustomersQuerySchema = z.object({
 });
 
 export const kycDocumentTypeSchema = z.enum([
+  'signature',
   'aadhaar',
   'pan',
   'address_proof',

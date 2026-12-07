@@ -23,6 +23,12 @@ export function InterestDeclarationPage() {
   const [editId, setEditId] = useState<number | null>(null);
   const [editGen, setEditGen] = useState('');
   const [editOther, setEditOther] = useState('');
+  const [method, setMethod] = useState<'flat' | 'reducing'>('flat');
+  const [advance, setAdvance] = useState('0');
+  const [penal, setPenal] = useState('0');
+  const [editMethod, setEditMethod] = useState<'flat' | 'reducing'>('flat');
+  const [editAdvance, setEditAdvance] = useState('0');
+  const [editPenal, setEditPenal] = useState('0');
   const [error, setError] = useState('');
 
   const { data: categories = [] } = useQuery({
@@ -69,6 +75,9 @@ export function InterestDeclarationPage() {
       mastersApi.interestDeclarations.update(id, branchId, {
         taxPercentageGenCus: gen,
         taxPercentageOtherShop: other,
+        interestMethod: editMethod,
+        advanceInterestMonths: Number(editAdvance) || 0,
+        penalRatePerMonth: Number(editPenal) || 0,
       }),
     onSuccess: () => {
       setEditId(null);
@@ -87,8 +96,20 @@ export function InterestDeclarationPage() {
       maxAmount: Number(maxAmount),
       taxPercentageGenCus: Number(genRate),
       taxPercentageOtherShop: Number(otherRate),
+      interestMethod: method,
+      advanceInterestMonths: Number(advance) || 0,
+      penalRatePerMonth: Number(penal) || 0,
     });
   };
+
+  const schemeLabel = (row: { interestMethod: string; advanceInterestMonths: number; penalRatePerMonth: number }) =>
+    [
+      t(`interest.method_${row.interestMethod === 'reducing' ? 'reducing' : 'flat'}`),
+      row.advanceInterestMonths > 0 ? t('interest.advance_short', { n: row.advanceInterestMonths }) : null,
+      row.penalRatePerMonth > 0 ? t('interest.penal_short', { rate: row.penalRatePerMonth }) : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
 
   return (
     <div data-testid="master-interest-page">
@@ -159,6 +180,18 @@ export function InterestDeclarationPage() {
               required
             />
           </Field>
+          <Field label={t('interest.method')}>
+            <Select value={method} onChange={(e) => setMethod(e.target.value as 'flat' | 'reducing')}>
+              <option value="flat">{t('interest.method_flat')}</option>
+              <option value="reducing">{t('interest.method_reducing')}</option>
+            </Select>
+          </Field>
+          <Field label={t('interest.advance_months')}>
+            <Input type="number" min={0} max={12} value={advance} onChange={(e) => setAdvance(e.target.value)} />
+          </Field>
+          <Field label={t('interest.penal_rate')}>
+            <Input type="number" step="0.01" min={0} max={10} value={penal} onChange={(e) => setPenal(e.target.value)} />
+          </Field>
           <div className="flex items-end sm:col-span-2 lg:col-span-5">
             <Button type="submit" disabled={!commodityTypeId || createMutation.isPending} data-testid="interest-add-btn">
               {t('actions.add_slab')}
@@ -167,6 +200,7 @@ export function InterestDeclarationPage() {
         </form>
         {error && <div className="mt-3"><Alert>{error}</Alert></div>}
         <p className="mt-2 text-xs text-zinc-500">{t('interest.hint')}</p>
+        <p className="mt-1 text-xs text-zinc-500">{t('interest.scheme_hint')}</p>
       </Section>
 
       <div className="mt-8">
@@ -184,6 +218,7 @@ export function InterestDeclarationPage() {
                     <TH>{t('fields.max_amount')}</TH>
                     <TH>{t('fields.general_rate')} %</TH>
                     <TH>{t('fields.other_shop_rate')} %</TH>
+                    <TH>{t('interest.scheme')}</TH>
                     <TH></TH>
                   </tr>
                 </THead>
@@ -220,6 +255,40 @@ export function InterestDeclarationPage() {
                       </TD>
                       <TD>
                         {editId === row.id ? (
+                          <div className="flex flex-wrap gap-2">
+                            <div className="w-36"><Select
+                              value={editMethod}
+                              aria-label={t('interest.method')}
+                              onChange={(e) => setEditMethod(e.target.value as 'flat' | 'reducing')}
+                            >
+                              <option value="flat">{t('interest.method_flat')}</option>
+                              <option value="reducing">{t('interest.method_reducing')}</option>
+                            </Select></div>
+                            <div className="w-20"><Input
+                              type="number"
+                              min={0}
+                              max={12}
+                              aria-label={t('interest.advance_months')}
+                              title={t('interest.advance_months')}
+                              value={editAdvance}
+                              onChange={(e) => setEditAdvance(e.target.value)}
+                            /></div>
+                            <div className="w-20"><Input
+                              type="number"
+                              step="0.01"
+                              min={0}
+                              aria-label={t('interest.penal_rate')}
+                              title={t('interest.penal_rate')}
+                              value={editPenal}
+                              onChange={(e) => setEditPenal(e.target.value)}
+                            /></div>
+                          </div>
+                        ) : (
+                          <span className="text-sm text-zinc-600">{schemeLabel(row)}</span>
+                        )}
+                      </TD>
+                      <TD>
+                        {editId === row.id ? (
                           <div className="flex gap-2">
                             <Button
                               type="button"
@@ -244,6 +313,9 @@ export function InterestDeclarationPage() {
                               setEditId(row.id);
                               setEditGen(String(row.taxPercentageGenCus));
                               setEditOther(String(row.taxPercentageOtherShop));
+                              setEditMethod(row.interestMethod === 'reducing' ? 'reducing' : 'flat');
+                              setEditAdvance(String(row.advanceInterestMonths ?? 0));
+                              setEditPenal(String(row.penalRatePerMonth ?? 0));
                             }}
                           />
                         )}

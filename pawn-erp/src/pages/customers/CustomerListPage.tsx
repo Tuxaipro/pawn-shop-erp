@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { customersApi } from '../../api/customers';
+import { customersApi, type CustomerFilter } from '../../api/customers';
+import { cn } from '../../lib/cn';
+import { formatDateIN } from '../../lib/formatDate';
 import { PageHeader } from '../../components/PageHeader';
 import { Section } from '../../components/ui/Section';
 import { Alert } from '../../components/ui/Alert';
@@ -17,11 +19,12 @@ export function CustomerListPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [mobile, setMobile] = useState('');
+  const [filter, setFilter] = useState<CustomerFilter | undefined>();
   const queryClient = useQueryClient();
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ['customers', page, search, mobile],
-    queryFn: () => customersApi.list({ page, limit: 20, search: search || undefined, mobile: mobile || undefined }),
+    queryKey: ['customers', page, search, mobile, filter],
+    queryFn: () => customersApi.list({ page, limit: 20, search: search || undefined, mobile: mobile || undefined, filter }),
   });
 
   const deleteMutation = useMutation({
@@ -36,6 +39,29 @@ export function CustomerListPage() {
         subtitle={t('customer:subtitle')}
         action={{ label: `+ ${t('customer:title_new')}`, to: '/customers/new' }}
       />
+
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist" data-testid="customer-chips">
+        {([undefined, 'open_loans', 'kyc_incomplete', 'watchlist', 'no_whatsapp'] as const).map((f) => (
+          <button
+            key={f ?? 'all'}
+            type="button"
+            role="tab"
+            aria-selected={filter === f}
+            data-testid={`cchip-${f ?? 'all'}`}
+            onClick={() => {
+              setFilter(f);
+              setPage(1);
+            }}
+            className={cn(
+              'min-h-10 rounded-full border px-3.5 text-sm font-semibold',
+              filter === f ? 'border-navy bg-navy text-white' : 'border-line-2 bg-white text-ink hover:border-navy'
+            )}
+          >
+            {t(`list.chip_${f ?? 'all'}`)}
+            {filter === f && data ? ` · ${data.pagination.total}` : ''}
+          </button>
+        ))}
+      </div>
 
       {isLoading && <p className="text-sm/6 text-zinc-500">{t('list.loading')}</p>}
       {error && <Alert>{(error as Error).message}</Alert>}
@@ -73,9 +99,11 @@ export function CustomerListPage() {
                 <tr>
                   <TH>{t('list.columns.id')}</TH>
                   <TH>{t('list.columns.name')}</TH>
-                  <TH>{t('list.columns.father_husband')}</TH>
                   <TH>{t('fields.mobile')}</TH>
-                  <TH>{t('fields.city')}</TH>
+                  <TH>{t('list.columns.town')}</TH>
+                  <TH className="text-right">{t('list.columns.open_loans')}</TH>
+                  <TH>{t('list.columns.kyc')}</TH>
+                  <TH>{t('list.columns.last_visit')}</TH>
                   <TH>{t('list.columns.status')}</TH>
                   <TH></TH>
                 </tr>
@@ -88,10 +116,17 @@ export function CustomerListPage() {
                       <Link to={`/customers/${c.id}`} className="font-medium text-zinc-950 no-underline hover:underline">
                         {c.name}
                       </Link>
+                      <span className="block text-xs text-ink-2">{c.fatherHusbandName}</span>
                     </TD>
-                    <TD>{c.fatherHusbandName}</TD>
                     <TD>{c.mobileNo || '—'}</TD>
                     <TD>{c.city || '—'}</TD>
+                    <TD className="text-right tabular-nums">
+                      {c.openLoans ? `${c.openLoans} · ₹${Math.round(c.openAmount ?? 0).toLocaleString('en-IN')}` : '—'}
+                    </TD>
+                    <TD>
+                      <Badge variant={c.kycComplete ? 'green' : 'amber'}>{c.kycComplete ? t('list.kyc_done') : t('list.kyc_missing')}</Badge>
+                    </TD>
+                    <TD className="whitespace-nowrap">{c.lastVisit ? formatDateIN(c.lastVisit) : '—'}</TD>
                     <TD>
                       {c.isBlacklisted ? (
                         <Badge variant="danger">{t('fields.blacklisted_status')}</Badge>

@@ -1,0 +1,58 @@
+{
+  "title": "ದಾಸ್ತಾನು / ದಾಸ್ತಾನು ಪರಿಶೀಲನೆ",
+  "subtitle": "ರಸೀದಿ, ಗ್ರಾಹಕ, ತೂಕ ಮತ್ತು ಸ್ಥಿತಿಯಿಂದ ಆಭರಣಗಳನ್ನು ಹುಡುಕಿ",
+  "search": {
+    "receipt": "ರಸೀದಿ ಸಂಖ್ಯೆ",
+    "customer": "ಗ್ರಾಹಕ / ಫೋನ್ / ID",
+    "customer_hint": "ಹೆಸರು, ಫೋನ್ ಅಥವಾ ಗ್ರಾಹಕ ID",
+    "status": "ಸ್ಥಿತಿ",
+    "commodity": "ವಸ್ತು",
+    "min_weight": "ಕನಿಷ್ಠ ತೂಕ (ಗ್ರಾಂ)",
+    "max_weight": "ಗರಿಷ್ಠ ತೂಕ (ಗ್ರಾಂ)",
+    "all_statuses": "ಎಲ್ಲ ಸ್ಥಿತಿಗಳು",
+    "all_commodities": "ಎಲ್ಲ",
+    "submit": "ಹುಡುಕಿ",
+    "searching": "ಹುಡುಕಲಾಗುತ್ತಿದೆ…"
+  },
+  "status": {
+    "available": "ಲಭ್ಯ",
+    "released": "ಬಿಡಿಸಲಾಗಿದೆ",
+    "auctioned": "ಹರಾಜಾಗಿದೆ",
+    "bank_pledged": "ಬ್ಯಾಂಕಿನಲ್ಲಿ ಅಡವು",
+    "renewed": "ನವೀಕರಿಸಲಾಗಿದೆ",
+    "lost": "ಕಳೆದುಹೋಗಿದೆ",
+    "damaged": "ಹಾನಿಯಾಗಿದೆ",
+    "transferred": "ವರ್ಗಾಯಿಸಲಾಗಿದೆ"
+  },
+  "columns": {
+    "receipt": "ರಸೀದಿ",
+    "customer": "ಗ್ರಾಹಕ",
+    "status": "ಸ್ಥಿತಿ",
+    "commodity": "ವಸ್ತು",
+    "weight": "ತೂಕ (ಗ್ರಾಂ)",
+    "amount": "ಸಾಲದ ಮೊತ್ತ",
+    "renewal": "ನವೀಕರಣ ದಿನಾಂಕ"
+  },
+  "summary": {
+    "available": "ಲಭ್ಯ",
+    "bank_pledged": "ಬ್ಯಾಂಕಿನಲ್ಲಿ ಅಡವು",
+    "released": "ಬಿಡಿಸಲಾಗಿದೆ",
+    "renewed": "ನವೀಕರಿಸಲಾಗಿದೆ",
+    "auctioned": "ಹರಾಜಾಗಿದೆ",
+    "lost": "ಕಳೆದುಹೋಗಿದೆ",
+    "damaged": "ಹಾನಿಯಾಗಿದೆ",
+    "transferred": "ವರ್ಗಾಯಿಸಲಾಗಿದೆ"
+  },
+  "manage": "ನಿರ್ವಹಿಸಿ",
+  "empty": "ಹೊಂದುವ ದಾಸ್ತಾನು ಸಿಗಲಿಲ್ಲ.",
+  "detail": {
+    "items": "ವಸ್ತುಗಳು",
+    "editing": "ವಸ್ತು ಬದಲಿಸಲಾಗುತ್ತಿದೆ",
+    "weight": "ತೂಕ",
+    "locker": "ಲಾಕರ್",
+    "location": "ಸ್ಥಳ",
+    "status": "ಸ್ಥಿತಿ",
+    "notes": "ಟಿಪ್ಪಣಿಗಳು",
+    "save_meta": "ಉಳಿಸಿ"
+  }
+}

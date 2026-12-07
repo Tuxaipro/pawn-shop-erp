@@ -1,0 +1,29 @@
+{
+  "name": "pawn-shop-erp",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "install:all": "npm --prefix pawn-ts install && npm --prefix pawn-erp install && npm --prefix admin-api install && npm --prefix admin-web install",
+    "dev": "node scripts/dev.mjs",
+    "dev:api": "npm --prefix pawn-ts run dev",
+    "dev:web": "npm --prefix pawn-erp run dev",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "db:migrate": "npm --prefix pawn-ts run db:migrate",
+    "db:reset": "npm --prefix pawn-ts run db:migrate && npm --prefix pawn-ts run db:seed",
+    "test": "npm --prefix pawn-ts test",
+    "admin:install": "npm --prefix admin-api install && npm --prefix admin-web install",
+    "admin:migrate": "npm --prefix admin-api run db:migrate",
+    "admin:create": "npm --prefix admin-api run admin:create --",
+    "keys:generate": "npm --prefix admin-api run keys:generate",
+    "test:admin": "npm --prefix admin-api test",
+    "seed:demo": "npm --prefix admin-api run seed:demo && npm --prefix pawn-ts run db:seed-demo",
+    "seed:demo:erp-only": "npm --prefix pawn-ts run db:seed-demo",
+    "test:e2e": "npm --prefix e2e test",
+    "e2e:install": "npm --prefix e2e install && npx --prefix e2e playwright install chromium"
+  }
+}

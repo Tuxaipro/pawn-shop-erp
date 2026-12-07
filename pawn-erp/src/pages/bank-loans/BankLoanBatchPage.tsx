@@ -1,3 +1,4 @@
+import { todayInIndia } from '../../lib/todayIndia';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,7 +26,7 @@ export function BankLoanBatchPage() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Record<number, number>>({});
   const [bankName, setBankName] = useState('');
-  const [depositDate, setDepositDate] = useState(new Date().toISOString().slice(0, 10));
+  const [depositDate, setDepositDate] = useState(todayInIndia());
   const [receiptNo, setReceiptNo] = useState('');
   const [error, setError] = useState('');
   const [successCount, setSuccessCount] = useState<number | null>(null);

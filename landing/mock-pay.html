@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Test payment — Pawn ERP</title>
+  <meta name="robots" content="noindex" />
+  <link rel="stylesheet" href="/assets/site.css" />
+</head>
+<body>
+  <!-- Local testing only (GATEWAY_MOCK=1). The server refuses these calls in production. -->
+  <main class="wrap narrow" style="padding:48px 20px">
+    <div class="card">
+      <p style="background:#fef3c7;padding:8px 12px;border-radius:8px;font-size:14px">Test gateway — no real money moves.</p>
+      <h1 style="font-size:26px" id="title">Approve UPI AutoPay</h1>
+      <p class="lead" id="what"></p>
+      <p class="error" id="err" role="alert"></p>
+      <div class="actions">
+        <button class="btn primary" id="ok" type="button">Approve and pay</button>
+        <button class="btn ghost" id="no" type="button">Decline</button>
+      </div>
+    </div>
+  </main>
+  <script src="/assets/site.js"></script>
+  <script>
+    const p = new URLSearchParams(location.search);
+    const mandate = p.get('mandate');
+    if (!mandate) document.getElementById('title').textContent = 'Pay now';
+    document.getElementById('what').textContent =
+      `${inr(p.get('amount'))} now` + (mandate ? `, and future debits up to ${inr(p.get('max'))} each.` : '.');
+    async function go(action) {
+      try {
+        await call('/mock-gateway', { action, mandate: mandate || undefined, receipt: p.get('receipt'), amount: Number(p.get('amount')) });
+        location.href = p.get('return') || '/';
+      } catch (e) { document.getElementById('err').textContent = e.message; }
+    }
+    document.getElementById('ok').onclick = () => go('approve');
+    document.getElementById('no').onclick = () => go('decline');
+  </script>
+</body>
+</html>

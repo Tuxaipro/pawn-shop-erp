@@ -114,5 +114,27 @@
     "to": "பெறும் கிளை",
     "amount": "பரிமாற்ற தொகை",
     "dir": "திசை"
+  },
+  "close": {
+    "count_title": "பெட்டியை எண்ணுங்கள்",
+    "note": "நோட்டு",
+    "count": "எண்ணிக்கை",
+    "amount": "தொகை",
+    "expenses_title": "இன்றைய செலவுகள்",
+    "item": "Item",
+    "no_expenses": "No expenses entered today.",
+    "add_expense": "Add expense",
+    "today": "இன்று",
+    "received": "பெற்றது",
+    "paid_out": "Paid out (loans + expenses)",
+    "expected": "பெட்டியில் இருக்க வேண்டியது",
+    "counted": "எண்ணியது",
+    "difference": "வித்தியாசம்",
+    "balanced": "சரியாக உள்ளது",
+    "extra": "Extra cash in the drawer — add a note",
+    "short": "Cash short — add a note",
+    "close_button": "நாளை முடித்து உரிமையாளருக்கு அனுப்பு",
+    "close_hint": "The owner gets the day summary on WhatsApp. A difference needs a note before closing.",
+    "limit": "Cash limit {{limit}}"
   }
 }

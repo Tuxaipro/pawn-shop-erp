@@ -1,11 +1,13 @@
+import { todayInIndia } from '../../lib/todayIndia';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { reportsApi } from '../../api/modules';
+import { dashboardApi, reportsApi } from '../../api/modules';
+import { MiniBars } from '../../components/charts/MiniBars';
+import { cn } from '../../lib/cn';
 import { useBranch } from '../../context/BranchContext';
 import { useModuleSettings } from '../../context/ModuleSettingsContext';
 import { PageHeader } from '../../components/PageHeader';
-import { Button } from '../../components/ui/Button';
 import { Card, CardTitle } from '../../components/ui/Card';
 import { Field, Input } from '../../components/ui/Input';
 import { formatDateIN, formatDateTimeIN } from '../../lib/formatDate';
@@ -70,7 +72,7 @@ export function ReportsPage() {
   const { t } = useTranslation('reports');
   const { branchId } = useBranch();
   const { isModuleEnabled } = useModuleSettings();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInIndia();
   const monthStart = `${today.slice(0, 8)}01`;
 
   const visibleReports = useMemo(
@@ -126,38 +128,63 @@ export function ReportsPage() {
   const report = data as Record<string, unknown> | undefined;
   const items = (report?.items as Array<Record<string, unknown>>) ?? (report?.ledger as Array<Record<string, unknown>>) ?? [];
 
-  const categories = [...new Set(visibleReports.map((r) => r.categoryKey))];
+  const { data: charts } = useQuery({
+    queryKey: ['dashboard', 'charts', branchId],
+    queryFn: () => dashboardApi.charts(branchId),
+    staleTime: 60_000,
+  });
+  const lakh = (v: number) => (v / 1e5).toFixed(v >= 1e6 ? 0 : 1);
+  const thousand = (v: number) => String(Math.round(v / 1000));
+  const pick = (k: ReportKey) => {
+    setActive(k);
+    document.getElementById('report-output')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
     <div>
       <PageHeader title={t('title')} subtitle={t('subtitle')} />
 
-      <div className="mb-6 grid gap-6 lg:grid-cols-4">
-        <Card className="lg:col-span-1">
-          <CardTitle>{t('report_types')}</CardTitle>
-          <div className="mt-4 space-y-4">
-            {categories.map((cat) => (
-              <div key={cat}>
-                <p className="mb-2 text-xs font-medium uppercase text-zinc-500">{t(`categories.${cat}`)}</p>
-                <div className="flex flex-col gap-2">
-                  {visibleReports.filter((r) => r.categoryKey === cat).map((r) => (
-                    <Button
-                      key={r.key}
-                      type="button"
-                      variant={active === r.key ? 'primary' : 'secondary'}
-                      className="w-full justify-start"
-                      onClick={() => setActive(r.key)}
-                    >
-                      {t(r.labelKey)}
-                    </Button>
-                  ))}
-                </div>
-              </div>
+      <div className="mb-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start" data-testid="report-charts">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Card>
+            <h2 className="m-0 text-[17px] font-bold text-ink">{t('charts.new_loans')}</h2>
+            {charts && <MiniBars label={t('charts.new_loans')} data={charts.newLoans.map((m) => ({ label: m.label, value: m.amount, tooltip: `${m.label}: ₹${Math.round(m.amount).toLocaleString('en-IN')} · ${m.count}` }))} format={lakh} />}
+          </Card>
+          <Card>
+            <h2 className="m-0 text-[17px] font-bold text-ink">{t('charts.loan_status')}</h2>
+            {charts && <MiniBars label={t('charts.loan_status')} highlight="none" data={charts.status.map((x) => ({ label: t(`charts.status_${x.key}`), value: x.count }))} />}
+          </Card>
+          <Card>
+            <h2 className="m-0 text-[17px] font-bold text-ink">{t('charts.interest')}</h2>
+            {charts && <MiniBars label={t('charts.interest')} data={charts.interest.map((m) => ({ label: m.label, value: m.amount, tooltip: `${m.label}: ₹${Math.round(m.amount).toLocaleString('en-IN')}` }))} format={thousand} />}
+          </Card>
+          <Card>
+            <h2 className="m-0 text-[17px] font-bold text-ink">{t('charts.by_item')}</h2>
+            {charts && <MiniBars label={t('charts.by_item')} highlight="none" data={charts.byItem.map((x) => ({ label: x.label, value: x.count }))} />}
+          </Card>
+        </div>
+        <Card>
+          <h2 className="m-0 mb-2 text-lg font-bold text-ink">{t('charts.reports')}</h2>
+          <ul className="m-0 list-none p-0 text-sm">
+            {visibleReports.map((r) => (
+              <li key={r.key}>
+                <button
+                  type="button"
+                  onClick={() => pick(r.key)}
+                  className={cn('flex w-full justify-between gap-3 rounded-lg px-2 py-2 text-left hover:bg-page', active === r.key && 'bg-page')}
+                >
+                  <span className="font-semibold text-ink">{t(r.labelKey)}</span>
+                  <span className="text-right text-ink-2">{t(`categories.${r.categoryKey}`)}</span>
+                </button>
+              </li>
             ))}
-          </div>
+          </ul>
         </Card>
+      </div>
 
-        <div className="lg:col-span-3">
+      <div id="report-output" className="mb-6 scroll-mt-20">
+        <h2 className="mb-3 text-lg font-bold text-ink">{t(visibleReports.find((r) => r.key === active)?.labelKey ?? 'types.daily_book')}</h2>
+        <div>
           <Card className="mb-4">
             <div className="flex flex-wrap gap-3">
               {active === 'daily-book' && (
@@ -215,7 +242,7 @@ export function ReportsPage() {
                           .filter((k) => !['id', 'metadata'].includes(k))
                           .slice(0, 8)
                           .map((k) => (
-                            <TH key={k}>{k}</TH>
+                            <TH key={k}>{t(`cols.${k}`, { defaultValue: k.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()) })}</TH>
                           ))}
                       </tr>
                     </THead>

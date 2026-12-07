@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { isApprovalPending } from '../../api/client';
 import { loansApi } from '../../api/loans';
 import { renewalsApi } from '../../api/modules';
 import { useBranch } from '../../context/BranchContext';
@@ -63,7 +64,7 @@ export function LoanClosePage() {
         securityPin,
       }),
     onSuccess: () => navigate('/loans'),
-    onError: (e: Error) => setError(e.message),
+    onError: (e: Error) => !isApprovalPending(e) && setError(e.message),
   });
 
   if (loanLoading || previewLoading) {

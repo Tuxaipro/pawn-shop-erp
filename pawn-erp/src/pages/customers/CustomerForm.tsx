@@ -1,12 +1,14 @@
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CustomerFormData, KycDocument, KycDocumentType } from '../../api/customers';
+import { SignaturePad } from '../../components/customers/SignaturePad';
 import { KycDocumentsSection } from '../../components/customers/KycDocumentsSection';
 import { PhotoCapture } from '../../components/customers/PhotoCapture';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { Card, CardTitle } from '../../components/ui/Card';
-import { Field, Input, Textarea } from '../../components/ui/Input';
+import { Field, Input, Select, Textarea } from '../../components/ui/Input';
+import { LANGUAGES } from '../../lib/languages';
 import { formatDateTimeIN } from '../../lib/formatDate';
 
 export interface CustomerFormSubmitResult {
@@ -16,7 +18,7 @@ export interface CustomerFormSubmitResult {
 }
 
 interface CustomerFormProps {
-  initial?: Partial<CustomerFormData>;
+  initial?: Partial<CustomerFormData> & { aadhaarMasked?: string; hasAadhaar?: boolean };
   photoUrl?: string | null;
   kycDocuments?: KycDocument[];
   blacklistedAt?: string | null;
@@ -40,7 +42,9 @@ const emptyForm = (initial?: Partial<CustomerFormData>): CustomerFormData => ({
   state: initial?.state ?? '',
   country: initial?.country ?? 'India',
   pinCode: initial?.pinCode ?? '',
-  aadhaarNo: initial?.aadhaarNo ?? '',
+  aadhaarNo: '',
+  whatsappOptIn: initial?.whatsappOptIn ?? false,
+  preferredLanguage: initial?.preferredLanguage ?? 'ta',
   panNo: initial?.panNo ?? '',
   occupation: initial?.occupation ?? '',
   nomineeName: initial?.nomineeName ?? '',
@@ -72,6 +76,10 @@ export function CustomerForm({
   const [pendingKyc, setPendingKyc] = useState<Array<{ type: KycDocumentType; file: File }>>([]);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const hasStoredAadhaar = !!initial?.hasAadhaar;
+  // 'keep' the stored number, 'replace' it, or 'clear' it
+  const [aadhaarMode, setAadhaarMode] = useState<'keep' | 'replace' | 'clear'>(hasStoredAadhaar ? 'keep' : 'replace');
+  const [showSignature, setShowSignature] = useState(false);
 
   const update = (field: keyof CustomerFormData, value: string | number | boolean) => {
     setForm((prev) => {
@@ -89,10 +97,20 @@ export function CustomerForm({
       setError(t('blacklist_reason_required'));
       return;
     }
+    if (aadhaarMode === 'replace' && form.aadhaarNo && form.aadhaarNo.length !== 12) {
+      setError(t('aadhaar.twelve_digits'));
+      return;
+    }
     setError('');
     setSaving(true);
     try {
-      await onSubmit({ data: form, photoFile, kycFiles: pendingKyc });
+      const { aadhaarNo, ...rest } = form;
+      const data: CustomerFormData = {
+        ...rest,
+        ...(aadhaarMode === 'replace' && aadhaarNo ? { aadhaarNo } : {}),
+        ...(aadhaarMode === 'clear' ? { clearAadhaar: true } : {}),
+      };
+      await onSubmit({ data, photoFile, kycFiles: pendingKyc });
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common:errors.save_failed'));
     } finally {
@@ -156,6 +174,27 @@ export function CustomerForm({
               <Field label={t('fields.email')} className="sm:col-span-2">
                 <Input type="email" value={form.email ?? ''} onChange={(e) => update('email', e.target.value)} />
               </Field>
+              <Field label={t('fields.preferred_language')}>
+                <Select value={form.preferredLanguage ?? 'ta'} onChange={(e) => update('preferredLanguage', e.target.value)}>
+                  {LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <label className="flex items-start gap-2 text-sm text-zinc-700 sm:col-span-2">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 rounded border-zinc-300"
+                  checked={!!form.whatsappOptIn}
+                  onChange={(e) => update('whatsappOptIn', e.target.checked)}
+                />
+                <span>
+                  {t('whatsapp.opt_in')}
+                  <span className="block text-xs text-zinc-500">{t('whatsapp.opt_in_hint')}</span>
+                </span>
+              </label>
             </div>
           </Card>
 
@@ -205,12 +244,34 @@ export function CustomerForm({
             <CardTitle>{t('sections.kyc')}</CardTitle>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <Field label={t('fields.aadhaar')}>
-                <Input
-                  value={form.aadhaarNo ?? ''}
-                  onChange={(e) => update('aadhaarNo', e.target.value.replace(/\D/g, '').slice(0, 12))}
-                  maxLength={12}
-                  inputMode="numeric"
-                />
+                {aadhaarMode === 'keep' ? (
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-sm text-zinc-950">{initial?.aadhaarMasked}</span>
+                    <button type="button" className="text-xs font-medium text-zinc-600 underline" onClick={() => setAadhaarMode('replace')}>
+                      {t('aadhaar.replace')}
+                    </button>
+                    <button type="button" className="text-xs font-medium text-red-600 underline" onClick={() => setAadhaarMode('clear')}>
+                      {t('aadhaar.remove')}
+                    </button>
+                  </div>
+                ) : aadhaarMode === 'clear' ? (
+                  <div className="flex items-center gap-3 text-sm text-red-700">
+                    {t('aadhaar.will_remove')}
+                    <button type="button" className="text-xs font-medium text-zinc-600 underline" onClick={() => setAadhaarMode('keep')}>
+                      {t('aadhaar.undo')}
+                    </button>
+                  </div>
+                ) : (
+                  <Input
+                    value={form.aadhaarNo ?? ''}
+                    onChange={(e) => update('aadhaarNo', e.target.value.replace(/\D/g, '').slice(0, 12))}
+                    maxLength={12}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder={hasStoredAadhaar ? t('aadhaar.new_number') : ''}
+                  />
+                )}
+                <p className="mt-1 text-xs text-zinc-500">{t('aadhaar.stored_encrypted')}</p>
               </Field>
               <Field label={t('fields.pan')}>
                 <Input
@@ -228,6 +289,21 @@ export function CustomerForm({
                 onAddPending={(type, file) => setPendingKyc((p) => [...p, { type, file }])}
                 onRemovePending={(i) => setPendingKyc((p) => p.filter((_, idx) => idx !== i))}
                 onDeleteExisting={onDeleteKyc ? (id) => void onDeleteKyc(id) : undefined}
+                signatureSlot={
+                  showSignature ? (
+                    <SignaturePad
+                      onSave={(file) => {
+                        setPendingKyc((p) => [...p, { type: 'signature', file }]);
+                        setShowSignature(false);
+                      }}
+                      onCancel={() => setShowSignature(false)}
+                    />
+                  ) : (
+                    <Button type="button" variant="secondary" onClick={() => setShowSignature(true)}>
+                      {t('signature.capture')}
+                    </Button>
+                  )
+                }
               />
             </div>
           </Card>

@@ -1,3 +1,4 @@
+import { todayInIndia } from '../../lib/todayIndia';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,7 +30,7 @@ export function BankLoanListPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'settled'>('all');
 
   const [releaseId, setReleaseId] = useState<number | null>(null);
-  const [closingDate, setClosingDate] = useState(new Date().toISOString().slice(0, 10));
+  const [closingDate, setClosingDate] = useState(todayInIndia());
   const [securityPin, setSecurityPin] = useState('');
   const [releaseError, setReleaseError] = useState('');
 

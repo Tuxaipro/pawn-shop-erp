@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { runWithApproval } from '../approvals/with-approval.js';
 import { z } from 'zod';
 import { resolveBranchId } from '../../middleware/auth.js';
 import { sendSuccess } from '../../shared/response.js';
@@ -68,8 +69,20 @@ auctionRouter.post('/:id/sale', async (req, res, next) => {
     const id = Number(req.params.id);
     const branchId = branchFromQuery(req);
     const body = recordSaleSchema.parse(req.body);
-    const data = await auctionService.recordAuctionSale(id, branchId, body);
-    sendSuccess(res, data);
+    await runWithApproval(
+      req,
+      res,
+      {
+        action: 'auction.sale',
+        entity: 'auction',
+        entityId: id,
+        branchId,
+        summary: `Auction sale ₹${body.saleAmount.toLocaleString('en-IN')} to ${body.buyerName}`,
+        amount: body.saleAmount,
+        payload: { auctionId: id, branchId, input: body },
+      },
+      (ctx) => auctionService.recordAuctionSale(id, branchId, body, ctx)
+    );
   } catch (e) {
     next(e);
   }

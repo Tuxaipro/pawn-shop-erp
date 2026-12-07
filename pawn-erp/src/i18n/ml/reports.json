@@ -1,0 +1,23 @@
+{
+  "title": "റിപ്പോർട്ടുകൾ",
+  "subtitle": "ദൈനംദിന, മാസ, പ്രവർത്തന റിപ്പോർട്ടുകൾ",
+  "categories": {
+    "daily": "ദൈനംദിനം",
+    "monthly": "മാസം"
+  },
+  "types": {
+    "daily_book": "ദിന പുസ്തകം",
+    "collections": "പിരിവ്",
+    "loan_register": "വായ്പ രജിസ്റ്റർ",
+    "renewals": "പുതുക്കലുകൾ",
+    "interest": "പലിശ പിരിവ്",
+    "auctions": "ലേലങ്ങൾ",
+    "overdue": "കുടിശ്ശിക വായ്പകൾ",
+    "monthly_profit": "മാസ ലാഭം",
+    "investment_ledger": "നിക്ഷേപ ലെഡ്ജർ",
+    "customer_growth": "ഉപഭോക്തൃ വളർച്ച",
+    "bank_deposits": "ബാങ്ക് നിക്ഷേപങ്ങൾ",
+    "pay_advance": "ശമ്പള മുൻകൂർ"
+  },
+  "report_types": "റിപ്പോർട്ട് തരങ്ങൾ"
+}

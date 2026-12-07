@@ -1,3 +1,4 @@
+import { todayInIndia } from '../../lib/todayIndia';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +19,7 @@ import { DataTable, TableCard, TBody, TD, TH, THead } from '../../components/ui/
 export function AuditLogPage() {
   const { t } = useTranslation(['settings', 'common']);
   const { user } = useAuth();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInIndia();
   const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
 
   const [page, setPage] = useState(1);

@@ -4,6 +4,11 @@ const bilingualNameBody = (maxEn: number, maxTa: number) =>
   z.object({
     nameEn: z.string().trim().min(1).max(maxEn),
     nameTa: z.string().trim().max(maxTa).optional().default(''),
+    /** Malayalam, Kannada, Telugu, Hindi */
+    names: z
+      .object({ ml: z.string().trim().max(maxTa), kn: z.string().trim().max(maxTa), te: z.string().trim().max(maxTa), hi: z.string().trim().max(maxTa) })
+      .partial()
+      .optional(),
   });
 
 export const categoryBodySchema = bilingualNameBody(50, 50);
@@ -28,6 +33,9 @@ export const slabBodySchema = z.object({
   maxAmount: z.coerce.number().int().positive(),
   taxPercentageGenCus: z.coerce.number().positive().max(100),
   taxPercentageOtherShop: z.coerce.number().positive().max(100),
+  interestMethod: z.enum(['flat', 'reducing']).optional(),
+  advanceInterestMonths: z.coerce.number().int().min(0).max(12).optional(),
+  penalRatePerMonth: z.coerce.number().min(0).max(10).optional(),
 }).refine((d) => d.minAmount <= d.maxAmount, {
   message: 'Min amount must be less than or equal to max amount',
   path: ['maxAmount'],
@@ -36,6 +44,9 @@ export const slabBodySchema = z.object({
 export const interestRateUpdateSchema = z.object({
   taxPercentageGenCus: z.coerce.number().positive().max(100),
   taxPercentageOtherShop: z.coerce.number().positive().max(100).optional(),
+  interestMethod: z.enum(['flat', 'reducing']).optional(),
+  advanceInterestMonths: z.coerce.number().int().min(0).max(12).optional(),
+  penalRatePerMonth: z.coerce.number().min(0).max(10).optional(),
 });
 
 export const listSubCategoriesQuery = z.object({
@@ -63,4 +74,4 @@ export const nextMinQuery = z.object({
   commodityTypeId: z.coerce.number().int().positive(),
 });
 
-export type BilingualNameInput = { nameEn: string; nameTa?: string };
+export type BilingualNameInput = { nameEn: string; nameTa?: string; names?: Partial<Record<'ml' | 'kn' | 'te' | 'hi', string>> };

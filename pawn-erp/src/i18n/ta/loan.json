@@ -18,7 +18,10 @@
     "customer": "வாடிக்கையாளர்",
     "loan_details": "கடன் விவரங்கள்",
     "collateral": "அடமான பொருட்கள்",
-    "security": "பாதுகாப்பு"
+    "security": "பாதுகாப்பு",
+    "items_pledged": "அடகுப் பொருட்கள்",
+    "pledge_details": "ரசீது & நிபந்தனைகள்",
+    "loan": "கடன்"
   },
   "fields": {
     "receipt_no": "ரசீது எண்",
@@ -45,7 +48,13 @@
     "qty": "எண்ணிக்கை",
     "net_wt": "நிகர எடை (கி)",
     "add_row": "வரிசை சேர்",
-    "remove": "நீக்கு"
+    "remove": "நீக்கு",
+    "gross_wt": "மொத்த எடை (கி)",
+    "stone_wt": "கல் (கி)",
+    "wastage_wt": "சேதாரம் (கி)",
+    "value": "மதிப்பு",
+    "add_item": "பொருள் சேர்",
+    "net_hint": "Net weight fills in automatically: Net = Gross − Stone − Wastage. Values use today's rate for each purity."
   },
   "commodity": {
     "gold": "தங்கம்",
@@ -120,8 +129,8 @@
     "pay_date": "தேதி",
     "sl_no": "வ.எண்",
     "qr_code": "QR குறியீடு",
-    "qr_code_hint": "வாடிக்கையாளர் பெயர், ID, தொலைபேசி மற்றும் ரசீது எண்",
-    "print": "அச்சிடு",
+    "qr_code_hint": "பாக்கெட் குறியீடு மட்டும் — வாடிக்கையாளர் விவரங்கள் இல்லை",
+    "print": "டிக்கெட் அச்சிடு",
     "loan_history": "கடன் வரலாறு / புதுப்பிப்பு தொடர்",
     "history_paid": "செலுத்திய தொகை",
     "history_topup": "டாப்-அப் தொகை",
@@ -131,7 +140,32 @@
     "bill_settled": "ரசீது தீர்வு",
     "bill_with_receipt": "ரசீதுடன் மூடப்பட்டது",
     "bill_without_receipt": "ரசீது இல்லாமல் மூடப்பட்டது",
-    "renewal_topup": "புதுப்பிப்பு டாப்-அப் தொகை"
+    "renewal_topup": "புதுப்பிப்பு டாப்-அப் தொகை",
+    "at_bank": "வங்கியில்: {{bank}}",
+    "above_limit": "LTV வரம்புக்கு மேல்",
+    "method_flat": "நிலையான வட்டி",
+    "method_reducing": "குறையும் இருப்பு",
+    "advance_interest": "முன்கூட்டிய வட்டி ({{n}} மா)",
+    "paid_out": "வழங்கியது {{amount}}",
+    "penal_rate": "தவணைக்குப் பின் அபராத வட்டி",
+    "month": "மாதம்",
+    "override_reason": "வரம்புக்கு மேல் கடன்: {{reason}}",
+    "penal_interest": "அபராத வட்டி",
+    "advance_credit": "ஏற்கனவே செலுத்திய முன்வட்டி",
+    "principal_outstanding": "நிலுவை அசல்",
+    "value": "மதிப்பு",
+    "photo": "படம்",
+    "photo_add": "படம் சேர்",
+    "photo_replace": "மாற்று",
+    "photo_saved": "படம் சேமிக்கப்பட்டது",
+    "photo_failed": "படத்தைச் சேமிக்க முடியவில்லை",
+    "amount_due_today": "இன்று செலுத்த வேண்டியது",
+    "open_profile": "சுயவிவரம் திற",
+    "bank": "வங்கி",
+    "act_collect": "வசூல்",
+    "act_renew": "புதுப்பி",
+    "act_close": "மூடி & விடுவி",
+    "act_repledge": "வங்கியில் மறு அடகு"
   },
   "print": {
     "title": "ரசீது",
@@ -163,7 +197,13 @@
     "landline": "போன்",
     "cell": "செல்",
     "whatsapp": "வாட்ஸ்அப்",
-    "close": "மூடு"
+    "close": "மூடு",
+    "gross_weight": "மொத்த எடை",
+    "stone_weight": "கல்",
+    "wastage_weight": "சேதாரம்",
+    "valuation": "மதிப்பு / LTV",
+    "valuation_line": "₹{{value}} (₹{{rate}}/கி) · LTV {{ltv}}%",
+    "licence_no": "உரிமம்"
   },
   "list_actions": {
     "view": "கடனைக் காண்",
@@ -179,18 +219,90 @@
     "deposit_date": "வைப்பு தேதி",
     "receipt_no": "வங்கி ரசீது எண்",
     "submit": "வங்கி வைப்பை பதிவு செய்",
-    "errors": { "required": "வங்கி பெயர் மற்றும் தொகை அவசியம்" }
+    "errors": {
+      "required": "வங்கி பெயர் மற்றும் தொகை அவசியம்"
+    }
   },
   "close_loan": {
     "title": "கடனை மூடு",
     "settled_amount": "தீர்வு தொகை",
     "settled_date": "தீர்வு தேதி",
     "submit": "கடனை மூடு",
-    "errors": { "required": "தீர்வு தொகை மற்றும் பாதுகாப்பு PIN அவசியம்" }
+    "errors": {
+      "required": "தீர்வு தொகை மற்றும் பாதுகாப்பு PIN அவசியம்"
+    }
   },
   "errors": {
     "select_customer": "வாடிக்கையாளரைத் தேர்ந்தெடுக்கவும்",
     "complete_collateral_row": "மற்றொரு வரிசையைச் சேர்ப்பதற்கு முன் தற்போதைய அடமான வரிசையை நிரப்பவும்.",
-    "pin_interest_required": "PIN மற்றும் வட்டி அவசியம்"
+    "pin_interest_required": "PIN மற்றும் வட்டி அவசியம்",
+    "weight_invalid": "எடைகளைச் சரிபார்க்கவும்: கல் + சேதாரம் மொத்த எடையை விடக் குறைவாக இருக்க வேண்டும்.",
+    "weight_too_much": "கல் + சேதாரம் ≥ மொத்தம்",
+    "weight_negative": "எதிர்மறை கூடாது"
+  },
+  "valuation": {
+    "title": "மதிப்பீடு",
+    "enter_weights": "இன்றைய விலையில் மதிப்பைப் பார்க்க எடைகளை உள்ளிடவும்.",
+    "rate_missing": "{{date}} க்கான தங்கம்/வெள்ளி விலை உள்ளிடப்படவில்லை.",
+    "rate_missing_submit": "கடன் உருவாக்கும் முன் இன்றைய தங்கம்/வெள்ளி விலையை உள்ளிடவும்.",
+    "enter_rate": "இன்றைய விலையை உள்ளிடவும்",
+    "rate_of": "{{date}} விலை",
+    "market_value": "சந்தை மதிப்பு",
+    "eligible": "தகுதியான தொகை ({{cap}}%)",
+    "ltv": "கடன் / மதிப்பு",
+    "over_cap": "{{cap}}% வரம்பை மீறியுள்ளது",
+    "cap_marker": "வரம்பு {{cap}}% (கோடு)",
+    "item_line": "பொருள் {{n}}: {{net}} கி × ₹{{rate}} = {{value}}",
+    "exceeded": "தொகை {{cap}}% வரம்பை மீறுகிறது (தகுதி ₹{{eligible}}). தொகையைக் குறைக்கவும் அல்லது உரிமையாளர்/கிளை மேலாளரிடம் கேட்கவும்.",
+    "exceeded_can_override": "தொகை {{cap}}% வரம்பை மீறுகிறது (தகுதி ₹{{eligible}}). தொகையைக் குறைக்கவும் அல்லது காரணத்தைக் கீழே எழுதவும்.",
+    "override_title": "வரம்புக்கு மேல் கடன்",
+    "override_help": "தகுதியான தொகை ₹{{eligible}} ({{cap}}%). உங்கள் பெயரும் காரணமும் பதிவு செய்யப்படும்.",
+    "override_reason": "காரணம்",
+    "override_placeholder": "எ.கா. நீண்டகால வாடிக்கையாளர்",
+    "override_reason_required": "வரம்புக்கு மேல் கடன் தர காரணம் எழுதவும் (குறைந்தது 5 எழுத்துகள்).",
+    "exceeded_request": "தொகை {{cap}}% வரம்பை மீறுகிறது (தகுதி ₹{{eligible}}). தொகையைக் குறைக்கவும் அல்லது காரணத்தை எழுதி ஒப்புதலுக்கு அனுப்பவும்."
+  },
+  "at_risk": {
+    "title": "அபாயத்தில் உள்ள கடன்கள்",
+    "subtitle": "அசல் + இதுவரை வட்டி, இன்றைய விலையில் தங்க மதிப்பின் {{pct}}% ஐ மீறிய திறந்த கடன்கள்.",
+    "no_rate": "அபாயக் கடன்களைச் சரிபார்க்க இன்றைய விலையை உள்ளிடவும்.",
+    "none": "இன்று அபாயத்தில் கடன்கள் இல்லை.",
+    "owed": "இன்று செலுத்த வேண்டியது",
+    "value_today": "இன்றைய தங்க மதிப்பு"
+  },
+  "list": {
+    "subtitle": "{{count}} open · {{amount}} outstanding",
+    "export": "Excel பதிவிறக்கு",
+    "chip_open": "திறந்தவை",
+    "chip_due": "இன்று செலுத்த வேண்டியவை",
+    "chip_overdue": "தாமதம்",
+    "chip_auction": "ஏலத்திற்குத் தயார்",
+    "chip_bank": "வங்கியில்",
+    "chip_closed": "மூடியவை",
+    "col_date": "தேதி",
+    "col_items": "பொருட்கள்",
+    "col_loan": "கடன்",
+    "col_interest_due": "வட்டி நிலுவை",
+    "col_renew_by": "புதுப்பிக்க வேண்டியது",
+    "at_bank": "At {{bank}}",
+    "notice_sent": "Notice sent",
+    "due_today": "இன்று",
+    "days_overdue_one": "{{count}} day overdue",
+    "days_overdue_other": "{{count}} days overdue",
+    "due_in_one": "Due in {{count}} day",
+    "due_in_other": "Due in {{count}} days",
+    "empty": "No pledges here.",
+    "showing": "Showing {{from}}–{{to}} of {{total}}",
+    "previous": "முந்தைய",
+    "next": "அடுத்து"
+  },
+  "summary": {
+    "gold_value": "தங்க மதிப்பு ({{weight}} கி நிகர)",
+    "silver_value": "Silver value ({{weight}} g net)",
+    "eligible": "{{cap}}% இல் தகுதி",
+    "ltv_of_limit": "{{cap}}% வரம்பில் {{pct}}%",
+    "scheme": "வட்டித் திட்டம்",
+    "month": "மாதம்",
+    "interest_per_month": "மாத வட்டி"
   }
 }

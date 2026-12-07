@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { logAudit } from '../../lib/audit.service.js';
+import { requirePermission } from '../../middleware/auth.js';
 import { sendSuccess } from '../../shared/response.js';
 import {
   createCustomerSchema,
@@ -56,6 +58,21 @@ customerRouter.get('/:id/activities', async (req, res, next) => {
     const id = Number(req.params.id);
     await customerService.getCustomerById(id);
     const data = await listCustomerActivities(id);
+    sendSuccess(res, data);
+  } catch (e) {
+    next(e);
+  }
+});
+
+// Full Aadhaar number: owner/manager only, and every view is audit-logged.
+customerRouter.get('/:id/aadhaar', requirePermission('customers.aadhaar_view'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const data = await customerService.revealAadhaar(id);
+    await logAudit(req.user!.sub, 'AADHAAR_VIEW', 'customer', String(id), {
+      reason: typeof req.query.reason === 'string' ? req.query.reason.slice(0, 200) : undefined,
+    });
+    res.setHeader('Cache-Control', 'no-store');
     sendSuccess(res, data);
   } catch (e) {
     next(e);

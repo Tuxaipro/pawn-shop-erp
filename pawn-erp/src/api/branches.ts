@@ -9,6 +9,12 @@ export interface BranchRecord {
   phone?: string;
   whatsapp?: string;
   isActive?: boolean;
+  state?: 'TN' | 'KL' | 'KA' | 'AP' | null;
+  licenceNo?: string | null;
+  licenceExpiry?: string | null;
+  interestCapMonthly?: number | null;
+  receiptLanguage?: string | null;
+  gstin?: string | null;
 }
 
 export interface BranchProfileInput {
@@ -17,6 +23,11 @@ export interface BranchProfileInput {
   landline?: string;
   phone?: string;
   whatsapp?: string;
+  state?: 'TN' | 'KL' | 'KA' | 'AP' | null;
+  licenceNo?: string | null;
+  licenceExpiry?: string | null;
+  interestCapMonthly?: number | null;
+  receiptLanguage?: string | null;
 }
 
 export interface CreateBranchInput extends BranchProfileInput {

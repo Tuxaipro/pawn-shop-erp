@@ -1,29 +1,29 @@
 import { ButtonHTMLAttributes } from 'react';
 import { cn } from '../../lib/cn';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'plain';
+type Variant = 'primary' | 'secondary' | 'dark' | 'ghost' | 'danger' | 'plain';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
+  size?: 'md' | 'sm';
 }
 
 const variants: Record<Variant, string> = {
-  primary:
-    'bg-zinc-900 text-white shadow-sm hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950',
-  secondary:
-    'bg-white text-zinc-950 shadow-sm ring-1 ring-zinc-950/10 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-400',
-  ghost: 'text-zinc-600 hover:bg-zinc-950/5 hover:text-zinc-950',
-  plain: 'text-zinc-500 hover:text-zinc-950 disabled:text-zinc-300',
-  danger: 'text-red-600 hover:bg-red-50',
+  primary: 'bg-gold text-navy hover:bg-[#d9a838]',
+  secondary: 'bg-white text-navy border-[1.5px] border-navy hover:bg-page',
+  dark: 'bg-navy text-white hover:bg-navy-2',
+  ghost: 'text-ink-2 hover:bg-row hover:text-navy',
+  plain: 'text-ink-2 hover:text-navy disabled:text-zinc-300 !min-h-0 !px-0 font-semibold',
+  danger: 'bg-white text-[#8F2D1F] border-[1.5px] border-[#8F2D1F] hover:bg-[#FBE4DF]',
 };
 
-export function Button({ variant = 'primary', className, children, ...props }: ButtonProps) {
+export function Button({ variant = 'primary', size = 'md', className, children, ...props }: ButtonProps) {
   return (
     <button
       className={cn(
-        'inline-flex items-center justify-center rounded-lg px-3.5 py-2 text-sm/6 font-semibold transition disabled:cursor-not-allowed disabled:opacity-50',
-        variant !== 'plain' && variants[variant],
-        variant === 'plain' && variants.plain,
+        'inline-flex items-center justify-center gap-2 rounded-[10px] text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50',
+        size === 'md' ? 'min-h-11 px-4' : 'min-h-9 px-3 text-[13px]',
+        variants[variant],
         className
       )}
       {...props}

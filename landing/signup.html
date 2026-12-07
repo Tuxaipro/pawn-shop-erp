@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sign up — Pawn ERP</title>
+  <meta name="robots" content="noindex" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/site.css" />
+</head>
+<body>
+  <div class="flow">
+  <aside class="flow-side" aria-label="Steps">
+    <a class="brand" href="/"><span class="mark" aria-hidden="true">P</span><span>Pawn ERP</span></a>
+    <h2>Set up your shop in a few minutes</h2>
+    <p>Create your account, choose a plan, pay, and your dashboard is ready.</p>
+    <ol class="flow-steps">
+      <li data-step="1"><span class="n">1</span>Your account</li>
+      <li data-step="2"><span class="n">2</span>Choose a plan</li>
+      <li data-step="3"><span class="n">3</span>Review and pay</li>
+      <li data-step="4"><span class="n">4</span>Shop ready</li>
+    </ol>
+    <p class="flow-help">Questions? <a data-phone="wa" href="#">WhatsApp us</a></p>
+  </aside>
+  <main class="flow-main">
+    <!-- Step 1: account -->
+    <form id="s1" class="flow-form" hidden novalidate>
+      <div class="eyebrow-sm">Step 1 of 3</div>
+      <h1 class="flow-title">Create your account</h1>
+      <p class="muted" style="margin:-6px 0 18px">Already have an account? <a href="/signin.html">Sign in</a></p>
+      <div class="fields2">
+        <div class="field"><label for="ownerName">Your name</label><input id="ownerName" required autocomplete="name" placeholder="e.g. R. Kumar" /></div>
+        <div class="field"><label for="shopName">Shop name</label><input id="shopName" required placeholder="As on your pawnbroker licence" /></div>
+      </div>
+      <div class="field">
+        <label for="mobile">Mobile number (WhatsApp)</label>
+        <div class="mobile-row"><span class="cc">+91</span><input id="mobile" type="tel" inputmode="numeric" autocomplete="tel" placeholder="10-digit mobile number" required /><button class="btn ghost" type="button" id="sendCode">Send code</button></div>
+        <div class="hint" id="codeHint">We send a 6-digit code on WhatsApp.</div>
+      </div>
+      <div class="field"><label for="otp">Code</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required /></div>
+      <div class="fields2">
+        <div class="field"><label for="email">Email (for receipts)</label><input id="email" type="email" autocomplete="email" required /></div>
+        <div class="field"><label for="password">Password (8+ characters)</label><input id="password" type="password" autocomplete="new-password" minlength="8" required /></div>
+        <div class="field"><label for="state">State</label>
+          <select id="state"><option>Tamil Nadu</option><option>Kerala</option><option>Karnataka</option><option>Andhra Pradesh</option><option>Telangana</option><option>Puducherry</option><option>Other</option></select>
+          <div class="hint">Sets the receipt language and state register; you can change it later.</div></div>
+        <div class="field"><label for="branches">Number of branches</label><input id="branches" type="number" min="1" value="1" required /></div>
+      </div>
+      <p class="error" id="e1" role="alert"></p>
+      <button class="btn primary wide" type="submit">Continue to plans</button>
+    </form>
+
+    <!-- Step 2: plan -->
+    <form id="s2" hidden>
+      <div class="eyebrow-sm">Step 2 of 3</div>
+      <h1 class="flow-title">Choose your plan</h1>
+      <p class="muted" style="margin:-6px 0 18px">Pick by how many branches you run. You can change plan any time.</p>
+      <div class="plan-step">
+      <fieldset class="plan-cards" style="border:0;padding:0;margin:0"><legend class="sr-only">Plan</legend><div class="plans-choose" id="planChoices"></div></fieldset>
+      <div class="card summary">
+      <h3>Summary</h3>
+      <div>
+        <div class="field"><label for="cycle">Billing</label><select id="cycle"><option value="monthly">Monthly</option><option value="yearly">Yearly (pay 10 months)</option></select></div>
+        <div class="field"><label for="branches2">Branches</label><input id="branches2" type="number" min="1" value="1" /></div>
+      </div>
+      <div class="field"><label for="migration">Bring your old records?</label>
+        <select id="migration">
+          <option value="none">No, starting fresh</option>
+          <option value="excel">Yes, from Excel</option>
+          <option value="other_software">Yes, from other software (CSV export)</option>
+          <option value="legacy_dump">Yes, from a database backup</option>
+          <option value="cyberzio_legacy">Yes, from Cyberzio's earlier software (free)</option>
+        </select></div>
+      <p class="error" id="e2" role="alert"></p>
+      <button class="btn primary wide" type="submit">Continue to payment</button>
+      <p class="hint">Renews automatically. Change plan or branches any time from your dashboard.</p>
+      </div>
+      </div>
+    </form>
+
+    <!-- Step 3: review and pay -->
+    <section id="s3" hidden>
+      <div class="eyebrow-sm">Step 3 of 3</div>
+      <h1 class="flow-title">Review and pay</h1>
+      <div class="review">
+        <div class="card">
+          <h3>How UPI AutoPay works</h3>
+          <ol class="howto">
+            <li><strong>Approve AutoPay in your UPI app.</strong> Click Pay, enter your UPI ID or scan the QR, and approve with your UPI PIN. This pays today's amount and allows the monthly debits.</li>
+            <li><strong>We tell you before every debit.</strong> A day before each charge you get the exact amount and date on WhatsApp. We only debit what your plan costs.</li>
+            <li><strong>Your shop is set up, and you stay in control.</strong> Your dashboard opens as soon as the payment is confirmed. You can pause or cancel AutoPay any time from your UPI app.</li>
+          </ol>
+          <p class="hint">The AutoPay approval is handled by the payment gateway and your UPI app. Pawn ERP never sees your UPI PIN or bank details.</p>
+        </div>
+        <div class="card">
+          <h3 style="display:flex;justify-content:space-between">Order summary <button class="linkbtn" type="button" id="back3">Change</button></h3>
+          <table class="lines" id="lines" aria-label="First payment"></table>
+          <p class="muted" id="autopayNote" style="margin-top:12px;font-size:13px"></p>
+          <p class="muted" style="font-size:13px">No GST is charged. A payment receipt is emailed to you.</p>
+          <p class="error" id="e3" role="alert"></p>
+          <button class="btn primary gold wide" type="button" id="pay">Pay</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 4: waiting for the gateway, then ready -->
+    <section id="s4" class="card done-card" hidden aria-live="polite">
+      <div id="waiting">
+        <h1 style="font-size:28px">Setting up your shop…</h1>
+        <div class="spinner" aria-hidden="true"></div>
+        <p class="muted" id="waitText">Waiting for the payment confirmation from your bank. This usually takes a few seconds.</p>
+      </div>
+      <div id="ready" hidden>
+        <div class="tick" aria-hidden="true"></div>
+        <h1 style="font-size:28px">Payment received. Your shop is ready.</h1>
+        <p class="lead" id="readyText"></p>
+        <a class="btn primary wide" id="open" href="#">Open my dashboard</a>
+        <p class="hint" id="bookmark"></p>
+        <p class="muted" style="margin-top:16px">A setup guide walks you through your branches, today's gold rate, interest slabs and each branch's UPI ID. Moving from another system? You can import your data there too.</p>
+      </div>
+      <div id="failed" hidden>
+        <h1 style="font-size:28px">Payment not completed</h1>
+        <p class="error" id="failText"></p>
+        <button class="btn primary" type="button" id="retry">Try again</button>
+      </div>
+    </section>
+  </main>
+  </div>
+
+  <script src="/assets/site.js"></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    let token = params.get('done') || params.get('resume') || sessionStorage.getItem('pe_signup') || '';
+    let plans = [];
+    let quote = null;
+
+    function show(step) {
+      [1, 2, 3, 4].forEach((n) => { $('#s' + n).hidden = n !== step; });
+      $$('[data-step]').forEach((s) => { if (Number(s.dataset.step) === step) s.setAttribute('aria-current', 'step'); else s.removeAttribute('aria-current'); });
+      window.scrollTo(0, 0);
+    }
+
+    // Step 1
+    $('#sendCode').addEventListener('click', async () => {
+      $('#e1').textContent = '';
+      try {
+        await call('/signup/otp', { mobile: $('#mobile').value });
+        $('#codeHint').textContent = 'Code sent on WhatsApp. It is valid for 10 minutes.';
+        $('#otp').focus();
+      } catch (e) { $('#e1').textContent = e.message; }
+    });
+    $('#s1').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('#e1').textContent = '';
+      try {
+        const r = await call('/signup', {
+          ownerName: $('#ownerName').value, shopName: $('#shopName').value, mobile: $('#mobile').value, otp: $('#otp').value,
+          email: $('#email').value, password: $('#password').value, state: $('#state').value, branches: Number($('#branches').value || 1),
+        });
+        token = r.token;
+        sessionStorage.setItem('pe_signup', token);
+        $('#branches2').value = $('#branches').value;
+        await loadPlans();
+        show(2);
+      } catch (ex) {
+        $('#e1').textContent = ex.message;
+        if (ex.code === 'ALREADY_REGISTERED') $('#e1').insertAdjacentHTML('beforeend', ' <a href="/signin.html">Sign in</a>');
+      }
+    });
+
+    // Step 2
+    async function loadPlans() {
+      plans = await call('/plans');
+      const want = params.get('plan') || (Number($('#branches2').value) > 1 ? 'business' : 'starter');
+      const labels = { whatsapp: 'WhatsApp reminders', upi: 'UPI QR collection', portal: 'Customer portal', repledge: 'Bank re-pledge', auctions: 'Auctions', gl: 'Accounts & ledger', approvals: 'Manager approvals', vault: 'Vault & stock', registers: 'State registers', gst: 'GST invoice & Tally export', api: 'API access', investments: 'Investments' };
+      $('#planChoices').innerHTML = plans.map((p, i) => {
+        const branches = p.maxBranches === 1 ? '1 branch' : p.maxBranches == null ? 'Unlimited branches' : `${p.includedBranches} branches, then ${inr(p.extraBranchPrice)} per extra branch (up to ${p.maxBranches})`;
+        const staff = p.maxStaff ? `${p.maxStaff} staff logins` : 'Staff logins as you need';
+        return `<label class="plan-card"><input type="radio" name="plan" value="${p.code}" ${p.code === want ? 'checked' : ''} />
+          <span class="pc-head"><strong>${p.name}</strong>${i === 1 ? '<span class="tag">Most shops</span>' : ''}</span>
+          <span class="pc-price">${inr(p.monthly)} <small>per month</small></span>
+          <span class="pc-sub">${branches} · ${staff}</span>
+          <span class="pc-list">${p.features.map((f) => `<span>${labels[f] ?? f}</span>`).join('')}</span>
+          <span class="pc-btn"></span></label>`;
+      }).join('');
+      if (params.get('cycle')) $('#cycle').value = params.get('cycle');
+    }
+    $('#s2').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('#e2').textContent = '';
+      const planCode = ($('input[name=plan]:checked') || {}).value;
+      if (!planCode) { $('#e2').textContent = 'Choose a plan.'; return; }
+      try {
+        quote = await call(`/signup/${token}/plan`, { planCode, cycle: $('#cycle').value, branches: Number($('#branches2').value || 1), migration: $('#migration').value });
+        const rows = quote.firstPayment.lines.map((l) => `<tr><td>${l.label}</td><td>${inr(l.amount)}</td></tr>`).join('');
+        $('#lines').innerHTML = rows + `<tr class="total"><td>Pay now</td><td>${inr(quote.firstPayment.amount)}</td></tr>`;
+        $('#autopayNote').textContent = quote.autopay
+          ? `Then ${inr(quote.recurring)} every ${quote.cycle === 'yearly' ? 'year' : 'month'} by UPI AutoPay (up to ${inr(quote.mandateMax)} per debit). You approve it once in your UPI app; we message you a day before each debit.`
+          : `Then ${inr(quote.recurring)} every ${quote.cycle === 'yearly' ? 'year' : 'month'}, paid with a payment link we send before each renewal.`;
+        $('#pay').textContent = `Pay ${inr(quote.firstPayment.amount)}`;
+        show(3);
+      } catch (ex) { $('#e2').textContent = ex.message; }
+    });
+
+    // Step 3
+    $('#back3').addEventListener('click', () => show(2));
+    $('#pay').addEventListener('click', async () => {
+      $('#e3').textContent = '';
+      $('#pay').disabled = true;
+      try {
+        const r = await call(`/signup/${token}/pay`, {});
+        location.href = r.redirectUrl;
+      } catch (ex) {
+        $('#e3').textContent = ex.message;
+        $('#pay').disabled = false;
+      }
+    });
+
+    // Step 4: never trust the redirect; wait for the gateway's confirmation.
+    let polls = 0;
+    async function poll() {
+      try {
+        const s = await call(`/signup/${token}/status`);
+        if (s.status === 'active' && s.loginUrl) {
+          sessionStorage.removeItem('pe_signup');
+          $('#waiting').hidden = true;
+          $('#ready').hidden = false;
+          $('#readyText').textContent = `${s.shopName} is set up on the ${s.plan ? s.plan.name : ''} plan.`;
+          $('#open').href = s.loginUrl;
+          $('#bookmark').textContent = `Bookmark your shop's address: ${s.shopUrl}`;
+          return;
+        }
+        if (s.payment && s.payment.status === 'failed') {
+          $('#waiting').hidden = true;
+          $('#failed').hidden = false;
+          $('#failText').textContent = s.payment.reason || 'The payment did not go through.';
+          return;
+        }
+        if (s.status === 'provisioning') $('#waitText').textContent = 'Payment received. Creating your shop…';
+      } catch (ex) { /* keep trying */ }
+      if (++polls < 120) setTimeout(poll, 3000);
+      else $('#waitText').textContent = 'This is taking longer than usual. We will email you as soon as the payment is confirmed.';
+    }
+    $('#retry').addEventListener('click', async () => { await loadPlans(); show(2); });
+
+    fillContact();
+    (async () => {
+      if (params.get('done')) { show(4); poll(); return; }
+      if (token) {
+        try {
+          const s = await call(`/signup/${token}/status`);
+          if (s.status === 'pending_payment') {
+            await loadPlans();
+            if (s.plan) document.querySelector(`input[name=plan][value=${s.plan.code}]`)?.click();
+            $('#branches2').value = s.branches;
+            $('#cycle').value = s.cycle;
+            show(2);
+            return;
+          }
+          if (s.status === 'active' || s.status === 'provisioning') { show(4); poll(); return; }
+        } catch (e) { sessionStorage.removeItem('pe_signup'); token = ''; }
+      }
+      if (params.get('plan')) $('#branches').value = params.get('plan') === 'starter' ? 1 : 2;
+      show(1);
+    })();
+  </script>
+</body>
+</html>

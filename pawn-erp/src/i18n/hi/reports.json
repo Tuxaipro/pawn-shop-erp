@@ -1,0 +1,23 @@
+{
+  "title": "रिपोर्ट",
+  "subtitle": "दैनिक, मासिक और संचालन रिपोर्ट",
+  "categories": {
+    "daily": "दैनिक",
+    "monthly": "मासिक"
+  },
+  "types": {
+    "daily_book": "दैनिक बही",
+    "collections": "वसूली",
+    "loan_register": "ऋण रजिस्टर",
+    "renewals": "नवीनीकरण",
+    "interest": "ब्याज वसूली",
+    "auctions": "नीलामी",
+    "overdue": "अतिदेय ऋण",
+    "monthly_profit": "मासिक लाभ",
+    "investment_ledger": "निवेश खाता",
+    "customer_growth": "ग्राहक वृद्धि",
+    "bank_deposits": "बैंक जमा",
+    "pay_advance": "वेतन अग्रिम"
+  },
+  "report_types": "रिपोर्ट प्रकार"
+}

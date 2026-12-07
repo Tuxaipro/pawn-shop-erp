@@ -16,12 +16,172 @@ enum UserRole {
   AUDITOR
 }
 
+// ─── Tenancy ────────────────────────────────────────────────────────────────
+// Every business table carries tenant_id. The Prisma client extension in
+// src/lib/prisma.ts adds it to every query; the column default reads the
+// app.tenant_id session setting so a missed insert fails (NULL) instead of
+// landing in the wrong shop.
+
+model Tenant {
+  id                    Int       @id @default(autoincrement())
+  name                  String    @db.VarChar(200)
+  slug                  String    @unique @db.VarChar(60)
+  /// active | read_only (billing overdue: viewing and redemption only) | suspended | provisioning | cancelled
+  status                String    @default("active") @db.VarChar(20)
+  /// Plan, limits and features from the control plane (SaaS) or the licence (on-premise); null = everything allowed
+  entitlements          Json?     @map("entitlements")
+  entitlementsFetchedAt DateTime? @map("entitlements_fetched_at")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  @@map("tenants")
+}
+
+// ─── Metal rates ────────────────────────────────────────────────────────────
+
+/// Daily rate per gram for a purity. branchId null = all branches of the shop.
+model MetalRate {
+  id            Int      @id @default(autoincrement())
+  tenantId      Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  branchId      Int?     @map("branch_id")
+  purityId      Int      @map("purity_id")
+  ratePerGram   Decimal  @map("rate_per_gram") @db.Decimal(10, 2)
+  effectiveDate DateTime @map("effective_date") @db.Date
+  source        String   @default("manual") @db.VarChar(20)
+  createdBy     Int?     @map("created_by")
+  createdOn     DateTime @default(now()) @map("created_on")
+
+  branch Branch? @relation(fields: [branchId], references: [id])
+  purity Purity  @relation(fields: [purityId], references: [id])
+
+  @@index([tenantId, purityId, effectiveDate])
+  @@map("metal_rates")
+}
+
+/// One bank loan covering several re-pledged customer loans.
+model BankPledgeBatch {
+  id          Int       @id @default(autoincrement())
+  tenantId    Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  branchId    Int       @map("branch_id")
+  bankName    String    @map("bank_name") @db.VarChar(200)
+  bankLoanNo  String    @default("") @map("bank_loan_no") @db.VarChar(100)
+  amount      Decimal   @db.Decimal(14, 2)
+  balance     Decimal   @db.Decimal(14, 2)
+  ratePercent Decimal   @default(0) @map("rate_percent") @db.Decimal(5, 2)
+  pledgeDate  DateTime  @map("pledge_date") @db.Date
+  closedDate  DateTime? @map("closed_date") @db.Date
+  status      String    @default("open") @db.VarChar(20)
+  createdOn   DateTime  @default(now()) @map("created_on")
+  createdBy   Int?      @map("created_by")
+
+  branch   Branch        @relation(fields: [branchId], references: [id])
+  deposits BankDeposit[]
+
+  @@index([tenantId])
+  @@index([branchId, status])
+  @@map("bank_pledge_batches")
+}
+
+// ─── Maker-checker approvals ───────────────────────────────────────────────
+
+/// When a sensitive action needs a second person. Editable per shop.
+model ApprovalRule {
+  id              Int      @id @default(autoincrement())
+  tenantId        Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  type            String   @db.VarChar(40)
+  /// Applies above this amount (null = always, or the shop cash limit for cash_over_limit)
+  thresholdAmount Decimal? @map("threshold_amount") @db.Decimal(14, 2)
+  /// Roles that may approve, e.g. ["SUPER_ADMIN","BRANCH_MANAGER"]
+  approverRoles   Json     @map("approver_roles")
+  enabled         Boolean  @default(true)
+  updatedOn       DateTime @default(now()) @updatedAt @map("updated_on")
+
+  @@unique([tenantId, type])
+  @@map("approval_rules")
+}
+
+/// A sensitive action waiting for (or decided by) a second person. `payload` replays the action.
+model ApprovalRequest {
+  id          Int       @id @default(autoincrement())
+  tenantId    Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  branchId    Int?      @map("branch_id")
+  /// Rule types that triggered it, e.g. ["loan_large","cash_over_limit"]
+  types       Json
+  action      String    @db.VarChar(40)
+  entity      String    @db.VarChar(40)
+  entityId    String?   @map("entity_id") @db.VarChar(40)
+  summary     String    @db.VarChar(500)
+  amount      Decimal?  @db.Decimal(14, 2)
+  payload     Json
+  status      String    @default("pending") @db.VarChar(20)
+  requestedBy Int       @map("requested_by")
+  requestedAt DateTime  @default(now()) @map("requested_at")
+  decidedBy   Int?      @map("decided_by")
+  decidedAt   DateTime? @map("decided_at")
+  comment     String?   @db.VarChar(500)
+  expiresAt   DateTime  @map("expires_at")
+  result      Json?
+  error       String?   @db.VarChar(1000)
+
+  branch Branch? @relation(fields: [branchId], references: [id])
+
+  @@index([tenantId, status])
+  @@index([entity, entityId])
+  @@map("approval_requests")
+}
+
+// ─── Data import (Excel / CSV from other software) ─────────────────────────
+
+model ImportBatch {
+  id           Int       @id @default(autoincrement())
+  tenantId     Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  branchId     Int       @map("branch_id")
+  source       String    @default("csv") @db.VarChar(20)
+  entity       String    @db.VarChar(30)
+  fileName     String    @default("") @map("file_name") @db.VarChar(255)
+  status       String    @default("staged") @db.VarChar(20)
+  totalRows    Int       @default(0) @map("total_rows")
+  validRows    Int       @default(0) @map("valid_rows")
+  errorRows    Int       @default(0) @map("error_rows")
+  loadedRows   Int       @default(0) @map("loaded_rows")
+  summary      Json?
+  startedBy    Int       @map("started_by")
+  createdOn    DateTime  @default(now()) @map("created_on")
+  loadedOn     DateTime? @map("loaded_on")
+  rolledBackOn DateTime? @map("rolled_back_on")
+
+  branch Branch      @relation(fields: [branchId], references: [id])
+  rows   ImportRow[]
+
+  @@index([tenantId, createdOn])
+  @@map("import_batches")
+}
+
+model ImportRow {
+  id       Int     @id @default(autoincrement())
+  tenantId Int     @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  batchId  Int     @map("batch_id")
+  rowNo    Int     @map("row_no")
+  raw      Json
+  status   String  @default("staged") @db.VarChar(20)
+  errors   Json?
+  targetId String? @map("target_id") @db.VarChar(40)
+
+  batch ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([batchId, status])
+  @@map("import_rows")
+}
+
 // ─── Masters (commodity, interest, loan enums) ─────────────────────────────
 
 model CommodityMainCategory {
   id        Int     @id @default(autoincrement())
+  tenantId  Int     @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   nameEn    String  @map("name") @db.VarChar(50)
   nameTa    String  @default("") @map("name_ta") @db.VarChar(50)
+  /// Names in other languages: {"ml": "...", "kn": "...", "te": "...", "hi": "..."}
+  names     Json?
   status    Boolean @default(true)
   isDeleted Boolean @default(false) @map("is_deleted")
 
@@ -30,14 +190,18 @@ model CommodityMainCategory {
   taxSlabs      TaxDeclaration[]
   loans         Loan[]
 
+  @@index([tenantId])
   @@map("master_commodity_main_category")
 }
 
 model CommoditySubCategory {
   id              Int     @id @default(autoincrement()) @map("sid")
+  tenantId        Int     @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   commodityTypeId Int     @map("cid")
   nameEn          String  @map("sname") @db.VarChar(200)
   nameTa          String  @default("") @map("sname_ta") @db.VarChar(200)
+  /// Names in other languages: {"ml": "...", "kn": "...", "te": "...", "hi": "..."}
+  names           Json?
   status          Boolean @default(true)
   isDeleted       Boolean @default(false) @map("is_deleted")
 
@@ -45,16 +209,20 @@ model CommoditySubCategory {
   subItems      CommoditySubItem[]
   loanItems     LoanItem[]
 
-  @@unique([commodityTypeId, nameEn])
+  @@unique([tenantId, commodityTypeId, nameEn])
+  @@index([tenantId])
   @@map("master_commodity_sub_category")
 }
 
 model CommoditySubItem {
   id              BigInt  @id @default(autoincrement()) @map("i_id")
+  tenantId        Int     @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   commodityTypeId Int     @map("cid")
   subCategoryId   Int     @map("sid")
   nameEn          String  @map("iname") @db.VarChar(200)
   nameTa          String  @default("") @map("iname_ta") @db.VarChar(200)
+  /// Names in other languages: {"ml": "...", "kn": "...", "te": "...", "hi": "..."}
+  names           Json?
   status          Boolean @default(true)
   isDeleted       Boolean @default(false) @map("is_deleted")
 
@@ -62,25 +230,30 @@ model CommoditySubItem {
   subCategory   CommoditySubCategory  @relation(fields: [subCategoryId], references: [id])
   loanItems     LoanItem[]
 
-  @@unique([commodityTypeId, subCategoryId, nameEn])
+  @@unique([tenantId, commodityTypeId, subCategoryId, nameEn])
+  @@index([tenantId])
   @@map("master_commodity_sub_item")
 }
 
 model Purity {
-  id       Int    @id @default(autoincrement()) @map("purity_id")
+  id        Int    @id @default(autoincrement()) @map("purity_id")
   nameTamil String @map("purity_name_tamil") @db.VarChar(20)
   nameEng   String @map("purity_name_eng") @db.VarChar(20)
+  names     Json?
 
-  loanItems LoanItem[]
+  loanItems  LoanItem[]
+  metalRates MetalRate[]
 
+  // Fixed purity codes (1-4) used by loan validation; shared by all shops.
   @@map("master_purity")
 }
 
 model LoanCondition {
-  id      Int     @id @default(autoincrement()) @map("ln_condition_id")
-  nameTn  String? @map("condition_type_tn") @db.VarChar(200)
-  nameEn  String  @map("condition_type_en") @db.VarChar(200)
+  id     Int     @id @default(autoincrement()) @map("ln_condition_id")
+  nameTn String? @map("condition_type_tn") @db.VarChar(200)
+  nameEn String  @map("condition_type_en") @db.VarChar(200)
 
+  // Fixed reference codes shared by all shops (not tenant data).
   @@map("master_loan_condition")
 }
 
@@ -89,74 +262,97 @@ model LoanCustomerType {
   nameTn String? @map("cus_type_tn") @db.VarChar(200)
   nameEn String? @map("cus_type_en") @db.VarChar(200)
 
+  // Fixed reference codes shared by all shops (not tenant data).
   @@map("master_loan_customer_type")
 }
 
 model TaxDeclaration {
   id                     Int     @id @default(autoincrement())
+  tenantId               Int     @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   branchId               Int     @default(1) @map("branch_id")
   commodityTypeId        Int     @map("commodity_type")
   minAmount              BigInt  @default(0) @map("min_amount")
   maxAmount              BigInt  @map("max_amount")
   taxPercentageGenCus    Decimal @map("tax_percentage_gen_cus") @db.Decimal(5, 2)
   taxPercentageOtherShop Decimal @map("tax_percentage_other_shop") @db.Decimal(5, 2)
+  // Interest scheme options (copied onto each loan at creation)
+  interestMethod         String  @default("flat") @map("interest_method") @db.VarChar(20)
+  advanceInterestMonths  Int     @default(0) @map("advance_interest_months")
+  penalRatePerMonth      Decimal @default(0) @map("penal_rate_per_month") @db.Decimal(5, 2)
 
   branch        Branch                @relation(fields: [branchId], references: [id])
   commodityType CommodityMainCategory @relation(fields: [commodityTypeId], references: [id])
 
   @@index([branchId, commodityTypeId, minAmount, maxAmount], map: "idx_tax_slab_lookup")
+  @@index([tenantId])
   @@map("master_tax_declaration")
 }
 
 // ─── Module 1: Customer Management ─────────────────────────────────────────
 
 model Customer {
-  id                BigInt   @id @default(autoincrement())
-  customerId        BigInt   @unique @map("customer_id")
-  name              String   @db.VarChar(200)
-  fatherHusbandName String   @map("father_husband_name") @db.VarChar(200)
-  photoImage        String   @default("") @map("photo_image") @db.VarChar(500)
-  address1          String   @db.VarChar(250)
-  address2          String   @default("") @db.VarChar(250)
-  mobileNo          String   @default("") @map("mobile_no") @db.VarChar(30)
-  whatsappNo        String   @default("") @map("whatsapp_no") @db.VarChar(30)
-  email             String   @default("") @db.VarChar(200)
-  city              String   @default("") @db.VarChar(100)
-  state             String   @default("") @db.VarChar(60)
-  country           String   @default("India") @db.VarChar(100)
-  pinCode           String   @default("") @map("pin_code") @db.VarChar(10)
-  aadhaarNo         String   @default("") @map("aadhaar_no") @db.VarChar(12)
-  panNo             String   @default("") @map("pan_no") @db.VarChar(10)
-  occupation        String   @default("") @db.VarChar(200)
-  nomineeName       String   @default("") @map("nominee_name") @db.VarChar(200)
-  nomineeRelation   String   @default("") @map("nominee_relation") @db.VarChar(100)
-  nomineeMobile     String   @default("") @map("nominee_mobile") @db.VarChar(30)
-  referenceName     String   @default("") @map("reference_name") @db.VarChar(200)
-  referenceRelation String   @default("") @map("reference_relation") @db.VarChar(100)
-  referenceMobile   String   @default("") @map("reference_mobile") @db.VarChar(30)
-  isBlacklisted     Boolean   @default(false) @map("is_blacklisted")
-  blacklistReason   String    @default("") @map("blacklist_reason") @db.VarChar(500)
-  blacklistedAt     DateTime? @map("blacklisted_at")
-  preferredLanguage String    @default("en") @map("preferred_language") @db.VarChar(5)
-  isDeleted         Boolean   @default(false) @map("is_deleted")
-  createdOn         DateTime @default(now()) @map("created_on")
-  createdBy         BigInt?  @map("created_by")
-  updatedOn         DateTime @default(now()) @updatedAt @map("updated_on")
-  updatedBy         BigInt?  @map("updated_by")
+  id                  BigInt    @id @default(autoincrement())
+  tenantId            Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  customerId          BigInt    @map("customer_id")
+  /// Id in the software the shop moved from (data import)
+  legacyRef           String?   @map("legacy_ref") @db.VarChar(60)
+  name                String    @db.VarChar(200)
+  fatherHusbandName   String    @map("father_husband_name") @db.VarChar(200)
+  photoImage          String    @default("") @map("photo_image") @db.VarChar(500)
+  address1            String    @db.VarChar(250)
+  address2            String    @default("") @db.VarChar(250)
+  mobileNo            String    @default("") @map("mobile_no") @db.VarChar(30)
+  whatsappNo          String    @default("") @map("whatsapp_no") @db.VarChar(30)
+  email               String    @default("") @db.VarChar(200)
+  city                String    @default("") @db.VarChar(100)
+  state               String    @default("") @db.VarChar(60)
+  country             String    @default("India") @db.VarChar(100)
+  pinCode             String    @default("") @map("pin_code") @db.VarChar(10)
+  aadhaarNo           String    @default("") @map("aadhaar_no") @db.VarChar(12)
+  /// AES-256-GCM ciphertext of the full Aadhaar number (src/lib/crypto.ts); aadhaar_no is blanked
+  aadhaarEnc          String?   @map("aadhaar_enc") @db.Text
+  aadhaarLast4        String    @default("") @map("aadhaar_last4") @db.VarChar(4)
+  /// Keyed hash of the number, for duplicate checks without decrypting
+  aadhaarHash         String?   @map("aadhaar_hash") @db.VarChar(64)
+  whatsappOptIn       Boolean   @default(false) @map("whatsapp_opt_in")
+  whatsappOptInAt     DateTime? @map("whatsapp_opt_in_at")
+  whatsappOptInSource String?   @map("whatsapp_opt_in_source") @db.VarChar(20)
+  panNo               String    @default("") @map("pan_no") @db.VarChar(10)
+  occupation          String    @default("") @db.VarChar(200)
+  nomineeName         String    @default("") @map("nominee_name") @db.VarChar(200)
+  nomineeRelation     String    @default("") @map("nominee_relation") @db.VarChar(100)
+  nomineeMobile       String    @default("") @map("nominee_mobile") @db.VarChar(30)
+  referenceName       String    @default("") @map("reference_name") @db.VarChar(200)
+  referenceRelation   String    @default("") @map("reference_relation") @db.VarChar(100)
+  referenceMobile     String    @default("") @map("reference_mobile") @db.VarChar(30)
+  isBlacklisted       Boolean   @default(false) @map("is_blacklisted")
+  blacklistReason     String    @default("") @map("blacklist_reason") @db.VarChar(500)
+  blacklistedAt       DateTime? @map("blacklisted_at")
+  preferredLanguage   String    @default("en") @map("preferred_language") @db.VarChar(5)
+  isDeleted           Boolean   @default(false) @map("is_deleted")
+  createdOn           DateTime  @default(now()) @map("created_on")
+  createdBy           BigInt?   @map("created_by")
+  updatedOn           DateTime  @default(now()) @updatedAt @map("updated_on")
+  updatedBy           BigInt?   @map("updated_by")
 
-  loans         Loan[]
-  bankDeposits  BankDeposit[]
-  kycDocuments  CustomerKycDocument[]
-  activities    CustomerActivity[]
+  loans          Loan[]
+  bankDeposits   BankDeposit[]
+  paymentIntents PaymentIntent[]
+  kycDocuments   CustomerKycDocument[]
+  activities     CustomerActivity[]
 
+  @@unique([tenantId, customerId])
   @@index([name], map: "idx_customer_name")
   @@index([mobileNo])
   @@index([isBlacklisted])
+  @@index([tenantId])
+  @@index([aadhaarHash])
   @@map("customer_details")
 }
 
 model CustomerKycDocument {
   id           BigInt   @id @default(autoincrement())
+  tenantId     Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   customerId   BigInt   @map("customer_id")
   documentType String   @map("document_type") @db.VarChar(50)
   filePath     String   @map("file_path") @db.VarChar(500)
@@ -169,11 +365,13 @@ model CustomerKycDocument {
   customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
   @@index([customerId])
+  @@index([tenantId])
   @@map("customer_kyc_documents")
 }
 
 model CustomerActivity {
   id          BigInt   @id @default(autoincrement())
+  tenantId    Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   customerId  BigInt   @map("customer_id")
   action      String   @db.VarChar(50)
   description String   @db.VarChar(500)
@@ -184,59 +382,116 @@ model CustomerActivity {
   customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
   @@index([customerId, createdOn])
+  @@index([tenantId])
   @@map("customer_activities")
 }
 
 // ─── BRD: Multi-branch ─────────────────────────────────────────────────────
 
 model OrganizationSettings {
-  id                          Int      @id @default(1)
-  companyName                 String   @default("") @map("company_name") @db.VarChar(100)
-  proprietor                  String   @default("") @db.VarChar(100)
-  logoUrl                     String?  @map("logo_url") @db.Text
-  receiptLanguage             String   @default("ta") @map("receipt_language") @db.VarChar(5)
-  dashboardRefreshSeconds     Int      @default(60) @map("dashboard_refresh_seconds")
-  moduleBankLoansEnabled      Boolean  @default(false) @map("module_bank_loans_enabled")
-  moduleAuctionsEnabled       Boolean  @default(false) @map("module_auctions_enabled")
-  moduleInvestmentsEnabled    Boolean  @default(false) @map("module_investments_enabled")
-  moduleGlEnabled             Boolean  @default(false) @map("module_gl_enabled")
-  moduleNotificationsEnabled  Boolean  @default(false) @map("module_notifications_enabled")
-  qrCodesEnabled              Boolean  @default(false) @map("qr_codes_enabled")
-  sessionTimeoutMinutes       Int      @default(30) @map("session_timeout_minutes")
-  cashLimit                   Decimal  @default(500000) @map("cash_limit") @db.Decimal(15, 2)
-  updatedOn                   DateTime @updatedAt @map("updated_on")
+  id                         Int      @id @default(autoincrement())
+  tenantId                   Int      @unique @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  companyName                String   @default("") @map("company_name") @db.VarChar(100)
+  proprietor                 String   @default("") @db.VarChar(100)
+  logoUrl                    String?  @map("logo_url") @db.Text
+  receiptLanguage            String   @default("ta") @map("receipt_language") @db.VarChar(5)
+  dashboardRefreshSeconds    Int      @default(60) @map("dashboard_refresh_seconds")
+  moduleBankLoansEnabled     Boolean  @default(false) @map("module_bank_loans_enabled")
+  moduleAuctionsEnabled      Boolean  @default(false) @map("module_auctions_enabled")
+  moduleInvestmentsEnabled   Boolean  @default(false) @map("module_investments_enabled")
+  moduleGlEnabled            Boolean  @default(false) @map("module_gl_enabled")
+  moduleNotificationsEnabled Boolean  @default(false) @map("module_notifications_enabled")
+  qrCodesEnabled             Boolean  @default(false) @map("qr_codes_enabled")
+  sessionTimeoutMinutes      Int      @default(30) @map("session_timeout_minutes")
+  cashLimit                  Decimal  @default(500000) @map("cash_limit") @db.Decimal(15, 2)
+  /// LTV caps by loan size, e.g. [{"upTo":250000,"percent":85},{"upTo":500000,"percent":80},{"upTo":null,"percent":75}]
+  ltvTiers                   Json?    @map("ltv_tiers")
+  blockLoansWithoutRate      Boolean  @default(true) @map("block_loans_without_rate")
+  atRiskLtvPercent           Decimal  @default(90) @map("at_risk_ltv_percent") @db.Decimal(5, 2)
+  // WhatsApp: "shared" platform number or the shop's "own" number
+  whatsappMode               String   @default("shared") @map("whatsapp_mode") @db.VarChar(10)
+  waPhoneNumberId            String?  @map("wa_phone_number_id") @db.VarChar(64)
+  waBusinessAccountId        String?  @map("wa_business_account_id") @db.VarChar(64)
+  waAccessTokenEnc           String?  @map("wa_access_token_enc") @db.Text
+  waAppSecretEnc             String?  @map("wa_app_secret_enc") @db.Text
+  /// UI and receipt languages the shop uses, e.g. ["en","ta"]
+  supportedLanguages         Json?    @map("supported_languages")
+  /// simple (locker + packet QR, owner OK) | full (strong room → rack → locker)
+  vaultMode                  String   @default("simple") @map("vault_mode") @db.VarChar(10)
+  /// Releasing gold after closure needs a scan of the loan's packet
+  vaultScanToRelease         Boolean  @default(true) @map("vault_scan_to_release")
+  /// GST tax invoices for charges and auction sales
+  gstEnabled                 Boolean  @default(false) @map("gst_enabled")
+  /// Email copies of customer messages (and the pawn ticket PDF for new loans)
+  emailEnabled               Boolean  @default(false) @map("email_enabled")
+  /// shared (platform mail server, shop name as sender) | own (shop's SMTP server)
+  emailMode                  String   @default("shared") @map("email_mode") @db.VarChar(10)
+  /// Customer replies go here (shared mode); also the From address in own mode
+  emailFrom                  String?  @map("email_from") @db.VarChar(200)
+  smtpHost                   String?  @map("smtp_host") @db.VarChar(200)
+  smtpPort                   Int?     @map("smtp_port")
+  smtpUser                   String?  @map("smtp_user") @db.VarChar(200)
+  smtpPassEnc                String?  @map("smtp_pass_enc") @db.Text
+  updatedOn                  DateTime @updatedAt @map("updated_on")
 
   @@map("organization_settings")
 }
 
 model Branch {
-  id          Int      @id @default(autoincrement())
-  code        String   @unique @db.VarChar(20)
-  name        String   @db.VarChar(100)
-  address     String   @default("") @db.VarChar(250)
-  proprietor  String   @default("") @db.VarChar(100)
-  landline    String   @default("") @db.VarChar(30)
-  phone       String   @default("") @db.VarChar(20)
-  whatsapp    String   @default("") @map("whatsapp_no") @db.VarChar(20)
-  isActive    Boolean  @default(true) @map("is_active")
-  createdOn   DateTime @default(now()) @map("created_on")
+  id                 Int       @id @default(autoincrement())
+  tenantId           Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  code               String    @db.VarChar(20)
+  name               String    @db.VarChar(100)
+  address            String    @default("") @db.VarChar(250)
+  proprietor         String    @default("") @db.VarChar(100)
+  landline           String    @default("") @db.VarChar(30)
+  phone              String    @default("") @db.VarChar(20)
+  whatsapp           String    @default("") @map("whatsapp_no") @db.VarChar(20)
+  /// UPI ID that customers pay to (name@bank); money goes straight to the shop's account
+  upiVpa             String?   @map("upi_vpa") @db.VarChar(100)
+  upiPayeeName       String?   @map("upi_payee_name") @db.VarChar(100)
+  upiEnabled         Boolean   @default(false) @map("upi_enabled")
+  /// State for registers and pawn ticket layout: TN | KL | KA | AP
+  state              String?   @db.VarChar(5)
+  /// GST: registration number and the 2-digit state code (33 = Tamil Nadu)
+  gstin              String?   @db.VarChar(15)
+  gstStateCode       String?   @map("gst_state_code") @db.VarChar(2)
+  licenceNo          String?   @map("licence_no") @db.VarChar(60)
+  licenceExpiry      DateTime? @map("licence_expiry") @db.Date
+  /// Statutory maximum interest, % per month (null = not set); checked when interest slabs are saved
+  interestCapMonthly Decimal?  @map("interest_cap_monthly") @db.Decimal(5, 2)
+  /// Receipt language for this branch (null = the shop's setting)
+  receiptLanguage    String?   @map("receipt_language") @db.VarChar(5)
+  nextPacketNo       Int       @default(1) @map("next_packet_no")
+  isActive           Boolean   @default(true) @map("is_active")
+  createdOn          DateTime  @default(now()) @map("created_on")
 
-  loans          Loan[]
-  users          User[]
-  glAccounts     GlAccount[]
-  journalEntries JournalEntry[]
-  investments    Investment[]
-  payAdvances    PayAdvance[]
-  notifications  Notification[]
-  incomeExpenses IncomeExpense[]
-  taxSlabs       TaxDeclaration[]
+  loans             Loan[]
+  paymentIntents    PaymentIntent[]
+  users             User[]
+  glAccounts        GlAccount[]
+  journalEntries    JournalEntry[]
+  investments       Investment[]
+  payAdvances       PayAdvance[]
+  notifications     Notification[]
+  incomeExpenses    IncomeExpense[]
+  taxSlabs          TaxDeclaration[]
   dailyCashBalances DailyCashBalance[]
   cashShopDeposits  CashShopDeposit[]
-  cashTransfersFrom CashTransfer[] @relation("CashTransferFrom")
-  cashTransfersTo   CashTransfer[] @relation("CashTransferTo")
+  cashTransfersFrom CashTransfer[]     @relation("CashTransferFrom")
+  cashTransfersTo   CashTransfer[]     @relation("CashTransferTo")
   pettyCashEntries  PettyCashEntry[]
   employees         Employee[]
+  metalRates        MetalRate[]
+  bankPledgeBatches BankPledgeBatch[]
+  approvalRequests  ApprovalRequest[]
+  importBatches     ImportBatch[]
+  vaultPackets      VaultPacket[]
+  vaultChecks       VaultCheck[]
+  taxInvoices       TaxInvoice[]
 
+  @@unique([tenantId, code])
+  @@index([tenantId])
   @@map("branches")
 }
 
@@ -244,6 +499,7 @@ model Branch {
 
 model User {
   id                Int      @id @default(autoincrement())
+  tenantId          Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   email             String   @unique @db.VarChar(200)
   passwordHash      String   @map("password_hash") @db.VarChar(200)
   name              String   @db.VarChar(200)
@@ -257,11 +513,13 @@ model User {
   auditLogs AuditLog[]
   employee  Employee?
 
+  @@index([tenantId])
   @@map("users")
 }
 
 model AuditLog {
   id        BigInt   @id @default(autoincrement())
+  tenantId  Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   userId    Int      @map("user_id")
   action    String   @db.VarChar(100)
   entity    String   @db.VarChar(100)
@@ -273,12 +531,14 @@ model AuditLog {
 
   @@index([userId, createdOn])
   @@index([createdOn])
+  @@index([tenantId])
   @@map("audit_logs")
 }
 
 model Employee {
   id           Int       @id @default(autoincrement())
-  employeeCode String    @unique @map("employee_code") @db.VarChar(20)
+  tenantId     Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  employeeCode String    @map("employee_code") @db.VarChar(20)
   name         String    @db.VarChar(200)
   mobile       String    @default("") @db.VarChar(30)
   email        String    @default("") @db.VarChar(200)
@@ -294,7 +554,9 @@ model Employee {
   branch Branch? @relation(fields: [branchId], references: [id])
   user   User?   @relation(fields: [userId], references: [id])
 
+  @@unique([tenantId, employeeCode])
   @@index([branchId])
+  @@index([tenantId])
   @@map("employees")
 }
 
@@ -302,6 +564,7 @@ model Employee {
 
 model Loan {
   id                         BigInt    @id @default(autoincrement()) @map("lid")
+  tenantId                   Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   customerId                 BigInt    @map("customer_id")
   invoiceNo                  BigInt    @map("invoice_no")
   billNo                     BigInt    @default(0) @map("bill_no")
@@ -324,22 +587,42 @@ model Loan {
   oldLoanId                  String    @default("") @map("old_loan_id") @db.VarChar(250)
   settledAmount              Decimal   @default(0) @map("settled_amount") @db.Decimal(12, 2)
   loanSettledDate            DateTime? @map("loan_settled_date") @db.Date
+  /// How the closing amount was paid: cash | upi
+  settlementMode             String    @default("cash") @map("settlement_mode") @db.VarChar(10)
+  /// Closed by a UPI payment from the portal: the gold waits at the branch for an ID check
+  awaitingRelease            Boolean   @default(false) @map("awaiting_release")
   defaultStatus              Boolean   @default(false) @map("default_status")
   qrCode                     String?   @map("qr_code") @db.VarChar(500)
+  // Valuation at creation (null for loans made before rates existed)
+  marketValue                Decimal?  @map("market_value") @db.Decimal(14, 2)
+  eligibleAmount             Decimal?  @map("eligible_amount") @db.Decimal(14, 2)
+  ltvPercent                 Decimal?  @map("ltv_percent") @db.Decimal(6, 2)
+  ltvCapPercent              Decimal?  @map("ltv_cap_percent") @db.Decimal(5, 2)
+  ltvOverride                Boolean   @default(false) @map("ltv_override")
+  ltvOverrideReason          String?   @map("ltv_override_reason") @db.VarChar(500)
+  ltvOverrideBy              Int?      @map("ltv_override_by")
+  // Interest terms, fixed at creation
+  interestMethod             String    @default("flat") @map("interest_method") @db.VarChar(20)
+  advanceInterestMonths      Int       @default(0) @map("advance_interest_months")
+  advanceInterestAmount      Decimal   @default(0) @map("advance_interest_amount") @db.Decimal(12, 2)
+  penalRatePerMonth          Decimal   @default(0) @map("penal_rate_per_month") @db.Decimal(5, 2)
   branchId                   Int       @default(1) @map("branch_id")
   createdOn                  DateTime  @default(now()) @map("created_on")
   updatedOn                  DateTime  @default(now()) @updatedAt @map("updated_on")
   createdBy                  BigInt?   @map("created_by")
   updatedBy                  BigInt?   @map("updated_by")
 
-  customer      Customer              @relation(fields: [customerId], references: [id])
-  commodityType CommodityMainCategory @relation(fields: [commodityTypeId], references: [id])
-  branch        Branch                @relation(fields: [branchId], references: [id])
-  items         LoanItem[]
-  partPayments  LoanPartPayment[]
-  bankDeposits  BankDeposit[]
-  topUpDetails  LoanTopUp[]
-  auctionNotice AuctionNotice?
+  customer       Customer              @relation(fields: [customerId], references: [id])
+  commodityType  CommodityMainCategory @relation(fields: [commodityTypeId], references: [id])
+  branch         Branch                @relation(fields: [branchId], references: [id])
+  items          LoanItem[]
+  partPayments   LoanPartPayment[]
+  bankDeposits   BankDeposit[]
+  topUpDetails   LoanTopUp[]
+  auctionNotice  AuctionNotice?
+  packet         VaultPacket?
+  taxInvoices    TaxInvoice[]
+  paymentIntents PaymentIntent[]
 
   @@unique([branchId, invoiceNo])
   @@index([customerId])
@@ -347,78 +630,101 @@ model Loan {
   @@index([loanDate])
   @@index([branchId])
   @@index([qrCode])
+  @@index([tenantId])
   @@map("loan_details")
 }
 
 model LoanItem {
-  id            BigInt  @id @default(autoincrement())
-  loanId        BigInt  @map("lid")
-  itemId        BigInt  @map("item_id")
-  subCategoryId Int     @map("commodity_sub_type")
-  purityId      Int     @map("purity_id")
-  noOfItems     Int     @map("no_of_items")
-  netWeight     Decimal @map("net_weight") @db.Decimal(10, 3)
+  id            BigInt   @id @default(autoincrement())
+  tenantId      Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  loanId        BigInt   @map("lid")
+  itemId        BigInt   @map("item_id")
+  subCategoryId Int      @map("commodity_sub_type")
+  purityId      Int      @map("purity_id")
+  noOfItems     Int      @map("no_of_items")
+  // Net = Gross - Stone - Wastage (computed by the server)
+  grossWeight   Decimal  @default(0) @map("gross_weight") @db.Decimal(10, 3)
+  stoneWeight   Decimal  @default(0) @map("stone_weight") @db.Decimal(10, 3)
+  wastageWeight Decimal  @default(0) @map("wastage_weight") @db.Decimal(10, 3)
+  netWeight     Decimal  @map("net_weight") @db.Decimal(10, 3)
+  rateApplied   Decimal? @map("rate_applied") @db.Decimal(10, 2)
+  itemValue     Decimal? @map("item_value") @db.Decimal(14, 2)
 
-  loan        Loan                 @relation(fields: [loanId], references: [id], onDelete: Cascade)
-  item        CommoditySubItem     @relation(fields: [itemId], references: [id])
-  subCategory CommoditySubCategory @relation(fields: [subCategoryId], references: [id])
-  purity      Purity               @relation(fields: [purityId], references: [id])
+  loan          Loan                 @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  item          CommoditySubItem     @relation(fields: [itemId], references: [id])
+  subCategory   CommoditySubCategory @relation(fields: [subCategoryId], references: [id])
+  purity        Purity               @relation(fields: [purityId], references: [id])
   inventoryMeta InventoryMeta?
 
   @@index([loanId])
+  @@index([tenantId])
   @@map("loan_item_details")
 }
 
 // ─── Module 3–5: Interest, partial pay, bank re-pledge, renewal ─────────────
 
 model LoanPartPayment {
-  id        BigInt   @id @default(autoincrement()) @map("p_id")
-  loanId    BigInt   @map("lid")
-  amount    Decimal  @db.Decimal(15, 2)
-  payDate   DateTime @map("pay_date") @db.Date
-  createdAt DateTime @default(now()) @map("created_at")
-  createdBy BigInt?  @map("created_by")
+  id            BigInt   @id @default(autoincrement()) @map("p_id")
+  tenantId      Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  loanId        BigInt   @map("lid")
+  amount        Decimal  @db.Decimal(15, 2)
+  payDate       DateTime @map("pay_date") @db.Date
+  principalPart Decimal  @default(0) @map("principal_part") @db.Decimal(15, 2)
+  interestPart  Decimal  @default(0) @map("interest_part") @db.Decimal(15, 2)
+  /// cash | upi (UPI money goes to the bank, never the cash book)
+  paymentMode   String   @default("cash") @map("payment_mode") @db.VarChar(10)
+  createdAt     DateTime @default(now()) @map("created_at")
+  createdBy     BigInt?  @map("created_by")
 
   loan Loan @relation(fields: [loanId], references: [id], onDelete: Cascade)
 
   @@index([loanId])
+  @@index([tenantId])
   @@map("loan_part_payment")
 }
 
 model BankDeposit {
-  id            BigInt    @id @default(autoincrement()) @map("bid")
-  customerId    BigInt?   @map("customer_id")
-  loanId        BigInt    @map("bill_id")
-  bankName      String    @map("bank_name") @db.VarChar(200)
-  receiptNo     String    @default("") @map("receipt_no") @db.VarChar(200)
-  depositAmount Decimal   @map("deposit_amount") @db.Decimal(12, 2)
-  depositDate   DateTime? @map("deposit_date") @db.Date
-  closingDate   DateTime? @map("closing_date") @db.Date
-  isBankSettled Boolean   @default(false) @map("is_bank_settled")
-  createdOn     DateTime  @default(now()) @map("created_on")
-  createdBy     BigInt?   @map("created_by")
+  id             BigInt    @id @default(autoincrement()) @map("bid")
+  tenantId       Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  customerId     BigInt?   @map("customer_id")
+  loanId         BigInt    @map("bill_id")
+  bankName       String    @map("bank_name") @db.VarChar(200)
+  receiptNo      String    @default("") @map("receipt_no") @db.VarChar(200)
+  depositAmount  Decimal   @map("deposit_amount") @db.Decimal(12, 2)
+  depositDate    DateTime? @map("deposit_date") @db.Date
+  closingDate    DateTime? @map("closing_date") @db.Date
+  isBankSettled  Boolean   @default(false) @map("is_bank_settled")
+  batchId        Int?      @map("batch_id")
+  releasedAmount Decimal   @default(0) @map("released_amount") @db.Decimal(12, 2)
+  createdOn      DateTime  @default(now()) @map("created_on")
+  createdBy      BigInt?   @map("created_by")
 
-  customer Customer? @relation(fields: [customerId], references: [id])
-  loan     Loan      @relation(fields: [loanId], references: [id])
+  customer Customer?        @relation(fields: [customerId], references: [id])
+  loan     Loan             @relation(fields: [loanId], references: [id])
+  batch    BankPledgeBatch? @relation(fields: [batchId], references: [id])
 
   @@index([loanId, isBankSettled])
+  @@index([tenantId])
+  @@index([batchId])
   @@map("bank_deposit_details")
 }
 
 model LoanTopUp {
-  id               BigInt   @id @default(autoincrement()) @map("t_id")
-  loanId           BigInt   @map("lid")
-  topupAmt         Decimal  @default(0) @map("topup_amt") @db.Decimal(15, 2)
-  closeAmt         Decimal  @default(0) @map("close_amt") @db.Decimal(15, 2)
-  interestAmt      Decimal  @default(0) @map("interest_amt") @db.Decimal(15, 2)
-  interestDisAmt   Decimal  @default(0) @map("interest_dis_amt") @db.Decimal(15, 2)
-  totMonth         Decimal  @default(0) @map("tot_month") @db.Decimal(15, 2)
-  totPayAmt        Decimal  @default(0) @map("tot_pay_amt") @db.Decimal(15, 2)
-  createdAt        DateTime @default(now()) @map("created_at")
+  id             BigInt   @id @default(autoincrement()) @map("t_id")
+  tenantId       Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  loanId         BigInt   @map("lid")
+  topupAmt       Decimal  @default(0) @map("topup_amt") @db.Decimal(15, 2)
+  closeAmt       Decimal  @default(0) @map("close_amt") @db.Decimal(15, 2)
+  interestAmt    Decimal  @default(0) @map("interest_amt") @db.Decimal(15, 2)
+  interestDisAmt Decimal  @default(0) @map("interest_dis_amt") @db.Decimal(15, 2)
+  totMonth       Decimal  @default(0) @map("tot_month") @db.Decimal(15, 2)
+  totPayAmt      Decimal  @default(0) @map("tot_pay_amt") @db.Decimal(15, 2)
+  createdAt      DateTime @default(now()) @map("created_at")
 
   loan Loan @relation(fields: [loanId], references: [id])
 
   @@index([loanId])
+  @@index([tenantId])
   @@map("loan_top_up_details")
 }
 
@@ -426,6 +732,7 @@ model LoanTopUp {
 
 model AuctionNotice {
   id                   BigInt    @id @default(autoincrement())
+  tenantId             Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   loanId               BigInt    @unique @map("lid")
   noticeDate           DateTime  @map("notice_date") @db.Date
   auctionDate          DateTime? @map("auction_date") @db.Date
@@ -448,6 +755,7 @@ model AuctionNotice {
 
   loan Loan @relation(fields: [loanId], references: [id])
 
+  @@index([tenantId])
   @@map("auction_notices")
 }
 
@@ -455,6 +763,7 @@ model AuctionNotice {
 
 model IncomeExpense {
   id          Int      @id @default(autoincrement()) @map("in_id")
+  tenantId    Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   userName    String   @map("user_name") @db.VarChar(200)
   description String   @map("exp_description") @db.VarChar(250)
   category    Int      @map("exp_category")
@@ -467,11 +776,13 @@ model IncomeExpense {
   branch Branch? @relation(fields: [branchId], references: [id])
 
   @@index([entryDate])
+  @@index([tenantId])
   @@map("income_expenses_master")
 }
 
 model DailyCashBalance {
   id                     Int       @id @default(autoincrement())
+  tenantId               Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   branchId               Int       @map("branch_id")
   balanceDate            DateTime  @map("balance_date") @db.Date
   openingBalance         Decimal   @default(0) @map("opening_balance") @db.Decimal(15, 2)
@@ -488,11 +799,13 @@ model DailyCashBalance {
   denominations CashDenominationCount[]
 
   @@unique([branchId, balanceDate])
+  @@index([tenantId])
   @@map("daily_cash_balances")
 }
 
 model CashDenominationCount {
   id           Int @id @default(autoincrement())
+  tenantId     Int @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   balanceId    Int @map("balance_id")
   denomination Int
   quantity     Int @default(0)
@@ -500,11 +813,13 @@ model CashDenominationCount {
   balance DailyCashBalance @relation(fields: [balanceId], references: [id], onDelete: Cascade)
 
   @@unique([balanceId, denomination])
+  @@index([tenantId])
   @@map("cash_denomination_counts")
 }
 
 model CashShopDeposit {
   id          Int      @id @default(autoincrement())
+  tenantId    Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   branchId    Int      @map("branch_id")
   amount      Decimal  @db.Decimal(15, 2)
   bankName    String   @map("bank_name") @db.VarChar(100)
@@ -517,11 +832,13 @@ model CashShopDeposit {
   branch Branch @relation(fields: [branchId], references: [id])
 
   @@index([branchId, depositDate])
+  @@index([tenantId])
   @@map("cash_shop_deposits")
 }
 
 model CashTransfer {
   id           Int      @id @default(autoincrement())
+  tenantId     Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   fromBranchId Int      @map("from_branch_id")
   toBranchId   Int      @map("to_branch_id")
   amount       Decimal  @db.Decimal(15, 2)
@@ -534,11 +851,13 @@ model CashTransfer {
   toBranch   Branch @relation("CashTransferTo", fields: [toBranchId], references: [id])
 
   @@index([transferDate])
+  @@index([tenantId])
   @@map("cash_transfers")
 }
 
 model PettyCashEntry {
   id          Int      @id @default(autoincrement())
+  tenantId    Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   branchId    Int      @map("branch_id")
   entryType   String   @map("entry_type") @db.VarChar(30)
   amount      Decimal  @db.Decimal(15, 2)
@@ -550,11 +869,13 @@ model PettyCashEntry {
   branch Branch @relation(fields: [branchId], references: [id])
 
   @@index([branchId, entryDate])
+  @@index([tenantId])
   @@map("petty_cash_entries")
 }
 
 model InventoryMeta {
   loanItemId BigInt  @id @map("loan_item_id")
+  tenantId   Int     @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   location   String? @db.VarChar(100)
   lockerNo   String? @map("locker_no") @db.VarChar(50)
   photoUrl   String? @map("photo_url") @db.VarChar(500)
@@ -563,6 +884,7 @@ model InventoryMeta {
 
   loanItem LoanItem @relation(fields: [loanItemId], references: [id], onDelete: Cascade)
 
+  @@index([tenantId])
   @@map("inventory_meta")
 }
 
@@ -570,21 +892,25 @@ model InventoryMeta {
 
 model GlAccount {
   id          Int    @id @default(autoincrement())
+  tenantId    Int    @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   branchId    Int    @default(1) @map("branch_id")
   code        String @db.VarChar(20)
   nameEn      String @map("name_en") @db.VarChar(200)
   nameTa      String @map("name_ta") @db.VarChar(200)
+  names       Json?
   accountType String @map("account_type") @db.VarChar(30)
 
   branch Branch        @relation(fields: [branchId], references: [id])
   lines  JournalLine[]
 
   @@unique([branchId, code])
+  @@index([tenantId])
   @@map("gl_accounts")
 }
 
 model JournalEntry {
   id            BigInt   @id @default(autoincrement())
+  tenantId      Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   branchId      Int      @map("branch_id")
   entryDate     DateTime @map("entry_date") @db.Date
   description   String   @db.VarChar(500)
@@ -597,11 +923,13 @@ model JournalEntry {
   lines  JournalLine[]
 
   @@index([branchId, entryDate])
+  @@index([tenantId])
   @@map("journal_entries")
 }
 
 model JournalLine {
   id             BigInt  @id @default(autoincrement())
+  tenantId       Int     @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   journalEntryId BigInt  @map("journal_entry_id")
   accountId      Int     @map("account_id")
   debit          Decimal @default(0) @db.Decimal(15, 2)
@@ -611,6 +939,7 @@ model JournalLine {
   account      GlAccount    @relation(fields: [accountId], references: [id])
 
   @@index([journalEntryId])
+  @@index([tenantId])
   @@map("journal_lines")
 }
 
@@ -618,6 +947,7 @@ model JournalLine {
 
 model Investment {
   id             Int      @id @default(autoincrement())
+  tenantId       Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   branchId       Int      @default(1) @map("branch_id")
   investorType   String   @map("investor_type") @db.VarChar(30)
   investorName   String   @map("investor_name") @db.VarChar(200)
@@ -629,15 +959,17 @@ model Investment {
   createdOn      DateTime @default(now()) @map("created_on")
   createdBy      Int?     @map("created_by")
 
-  branch Branch @relation(fields: [branchId], references: [id])
+  branch       Branch                  @relation(fields: [branchId], references: [id])
   transactions InvestmentTransaction[]
 
   @@index([branchId, status])
+  @@index([tenantId])
   @@map("investments")
 }
 
 model InvestmentTransaction {
   id           Int      @id @default(autoincrement())
+  tenantId     Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   investmentId Int      @map("investment_id")
   txnType      String   @map("txn_type") @db.VarChar(30)
   amount       Decimal  @db.Decimal(15, 2)
@@ -648,11 +980,13 @@ model InvestmentTransaction {
   investment Investment @relation(fields: [investmentId], references: [id], onDelete: Cascade)
 
   @@index([investmentId])
+  @@index([tenantId])
   @@map("investment_transactions")
 }
 
 model PayAdvance {
   id          Int       @id @default(autoincrement())
+  tenantId    Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   branchId    Int       @map("branch_id")
   advanceType String    @map("advance_type") @db.VarChar(30)
   partyName   String    @map("party_name") @db.VarChar(200)
@@ -665,15 +999,17 @@ model PayAdvance {
   createdOn   DateTime  @default(now()) @map("created_on")
   createdBy   Int?      @map("created_by")
 
-  branch Branch @relation(fields: [branchId], references: [id])
+  branch     Branch               @relation(fields: [branchId], references: [id])
   recoveries PayAdvanceRecovery[]
 
   @@index([branchId, status])
+  @@index([tenantId])
   @@map("pay_advances")
 }
 
 model PayAdvanceRecovery {
   id           Int      @id @default(autoincrement())
+  tenantId     Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   payAdvanceId Int      @map("pay_advance_id")
   amount       Decimal  @db.Decimal(15, 2)
   recoveryDate DateTime @map("recovery_date") @db.Date
@@ -683,40 +1019,329 @@ model PayAdvanceRecovery {
   payAdvance PayAdvance @relation(fields: [payAdvanceId], references: [id], onDelete: Cascade)
 
   @@index([payAdvanceId])
+  @@index([tenantId])
   @@map("pay_advance_recoveries")
 }
 
 // ─── Notifications ───────────────────────────────────────────────────────
 
 model NotificationTemplate {
-  id        Int    @id @default(autoincrement())
-  key       String @unique @db.VarChar(100)
-  channel   String @db.VarChar(20)
-  subjectEn String? @map("subject_en") @db.VarChar(500)
-  subjectTa String? @map("subject_ta") @db.VarChar(500)
-  bodyEn    String @map("body_en") @db.Text
-  bodyTa    String @map("body_ta") @db.Text
+  id             Int     @id @default(autoincrement())
+  tenantId       Int     @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  key            String  @db.VarChar(100)
+  channel        String  @db.VarChar(20)
+  subjectEn      String? @map("subject_en") @db.VarChar(500)
+  subjectTa      String? @map("subject_ta") @db.VarChar(500)
+  bodyEn         String  @map("body_en") @db.Text
+  bodyTa         String  @map("body_ta") @db.Text
+  /// Bodies in other languages: {"ml": "...", "kn": "...", "te": "...", "hi": "..."}
+  bodies         Json?
+  // WhatsApp (Meta) template approved in WhatsApp Manager
+  waTemplateName String? @map("wa_template_name") @db.VarChar(200)
+  waCategory     String  @default("utility") @map("wa_category") @db.VarChar(30)
+  /// Order of the template variables, e.g. ["shop_name","receipt_no","amount"]
+  paramOrder     Json?   @map("param_order")
+  waStatus       String  @default("draft") @map("wa_status") @db.VarChar(20)
 
+  @@unique([tenantId, key])
+  @@index([tenantId])
   @@map("notification_templates")
 }
 
 model Notification {
-  id          BigInt    @id @default(autoincrement())
-  branchId    Int?      @map("branch_id")
-  customerId  BigInt?   @map("customer_id")
-  loanId      BigInt?   @map("loan_id")
-  channel     String    @db.VarChar(20)
-  language    String    @default("en") @db.VarChar(5)
-  recipient   String    @db.VarChar(200)
-  subject     String?   @db.VarChar(500)
-  body        String    @db.Text
-  status      String    @default("pending") @db.VarChar(30)
-  templateKey String?   @map("template_key") @db.VarChar(100)
-  createdOn   DateTime  @default(now()) @map("created_on")
-  sentOn      DateTime? @map("sent_on")
+  id                BigInt    @id @default(autoincrement())
+  tenantId          Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  branchId          Int?      @map("branch_id")
+  customerId        BigInt?   @map("customer_id")
+  loanId            BigInt?   @map("loan_id")
+  channel           String    @db.VarChar(20)
+  language          String    @default("en") @db.VarChar(5)
+  recipient         String    @db.VarChar(200)
+  subject           String?   @db.VarChar(500)
+  body              String    @db.Text
+  status            String    @default("pending") @db.VarChar(30)
+  templateKey       String?   @map("template_key") @db.VarChar(100)
+  createdOn         DateTime  @default(now()) @map("created_on")
+  sentOn            DateTime? @map("sent_on")
+  params            Json?
+  providerMessageId String?   @map("provider_message_id") @db.VarChar(200)
+  attempts          Int       @default(0)
+  nextAttemptAt     DateTime? @map("next_attempt_at")
+  error             String?   @db.VarChar(1000)
+  deliveredOn       DateTime? @map("delivered_on")
+  readOn            DateTime? @map("read_on")
 
   branch Branch? @relation(fields: [branchId], references: [id])
 
   @@index([status, createdOn])
+  @@index([tenantId])
+  @@index([providerMessageId])
+  @@index([channel, status])
   @@map("notifications")
+}
+
+// ─── Phase 3: UPI collection and customer portal ────────────────────────────
+
+/// A UPI payment asked for (counter or portal). It posts only after staff confirm the UTR from the bank.
+model PaymentIntent {
+  id           Int       @id @default(autoincrement())
+  tenantId     Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  branchId     Int       @map("branch_id")
+  loanId       BigInt    @map("loan_id")
+  customerId   BigInt    @map("customer_id")
+  /// interest | part_payment | closure
+  purpose      String    @db.VarChar(20)
+  amount       Decimal   @db.Decimal(12, 2)
+  /// Short code in the UPI note and reference, e.g. P7K2M9
+  refCode      String    @map("ref_code") @db.VarChar(12)
+  /// created | submitted | confirmed | rejected | expired
+  status       String    @default("created") @db.VarChar(12)
+  /// counter | portal
+  source       String    @default("counter") @db.VarChar(10)
+  /// UTR checked by staff against the bank record (unique per branch)
+  utr          String?   @db.VarChar(40)
+  /// UTR typed by the customer on the portal (not trusted)
+  customerUtr  String?   @map("customer_utr") @db.VarChar(40)
+  createdBy    Int?      @map("created_by")
+  submittedAt  DateTime? @map("submitted_at")
+  confirmedBy  Int?      @map("confirmed_by")
+  confirmedAt  DateTime? @map("confirmed_at")
+  rejectReason String?   @map("reject_reason") @db.VarChar(300)
+  expiresAt    DateTime  @map("expires_at")
+  /// What the confirmation created, e.g. "PP-123" or "CLOSE-45"
+  appliedRef   String?   @map("applied_ref") @db.VarChar(40)
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  branch   Branch   @relation(fields: [branchId], references: [id])
+  loan     Loan     @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@unique([tenantId, refCode])
+  @@unique([branchId, utr])
+  @@index([tenantId, status])
+  @@index([loanId])
+  @@map("payment_intents")
+}
+
+/// One-time codes for the customer portal (sent on WhatsApp). Only a hash is stored.
+model PortalOtp {
+  id        Int       @id @default(autoincrement())
+  tenantId  Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  mobile    String    @db.VarChar(15)
+  codeHash  String    @map("code_hash") @db.VarChar(64)
+  attempts  Int       @default(0)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  ip        String?   @db.VarChar(64)
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([tenantId, mobile, createdAt])
+  @@map("portal_otps")
+}
+
+/// One-time sign-in links made by the control plane (first login after signup, logged support access).
+model LoginHandoff {
+  id        String    @id @db.VarChar(40)
+  tenantId  Int       @map("tenant_id")
+  userId    Int       @map("user_id")
+  /// owner_first_login | support
+  purpose   String    @db.VarChar(20)
+  actor     String?   @db.VarChar(120)
+  reason    String?   @db.VarChar(300)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@map("login_handoffs")
+}
+
+// ─── Vault: packet QR labels and scans ─────────────────────────────────────
+
+/// One sealed packet per loan. The QR holds only the opaque code (no customer data).
+model VaultPacket {
+  id            Int       @id @default(autoincrement())
+  tenantId      Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  branchId      Int       @map("branch_id")
+  loanId        BigInt    @unique @map("loan_id")
+  /// e.g. PKT-MAIN-000123
+  code          String    @db.VarChar(40)
+  sealNo        String?   @map("seal_no") @db.VarChar(40)
+  sealedWeight  Decimal?  @map("sealed_weight") @db.Decimal(10, 3)
+  /// simple mode: locker only; full mode: "Strong room / Rack 2 / B-12"
+  lockerNo      String?   @map("locker_no") @db.VarChar(60)
+  /// in_vault | at_bank | release_pending | released | auction_hold | auctioned
+  status        String    @default("in_vault") @db.VarChar(20)
+  lastScannedAt DateTime? @map("last_scanned_at")
+  releasedAt    DateTime? @map("released_at")
+  createdOn     DateTime  @default(now()) @map("created_on")
+
+  branch    Branch          @relation(fields: [branchId], references: [id])
+  loan      Loan            @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  movements VaultMovement[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@index([branchId, status])
+  @@map("vault_packets")
+}
+
+model VaultMovement {
+  id       BigInt   @id @default(autoincrement())
+  tenantId Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  packetId Int      @map("packet_id")
+  /// labelled | locker | out_to_bank | back_from_bank | release_requested | released | to_auction | audit_seen
+  action   String   @db.VarChar(30)
+  userId   Int?     @map("user_id")
+  lockerNo String?  @map("locker_no") @db.VarChar(60)
+  note     String?  @db.VarChar(300)
+  at       DateTime @default(now())
+
+  packet VaultPacket @relation(fields: [packetId], references: [id], onDelete: Cascade)
+
+  @@index([packetId, at])
+  @@index([tenantId])
+  @@map("vault_movements")
+}
+
+/// A stock check: scan every packet; the result lists missing, extra and wrong-locker packets.
+model VaultCheck {
+  id          Int       @id @default(autoincrement())
+  tenantId    Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  branchId    Int       @map("branch_id")
+  /// open | done
+  status      String    @default("open") @db.VarChar(10)
+  startedBy   Int?      @map("started_by")
+  startedAt   DateTime  @default(now()) @map("started_at")
+  finishedAt  DateTime? @map("finished_at")
+  expected    Int       @default(0)
+  found       Int       @default(0)
+  missing     Json?
+  extra       Json?
+  wrongLocker Json?     @map("wrong_locker")
+
+  branch Branch           @relation(fields: [branchId], references: [id])
+  scans  VaultCheckScan[]
+
+  @@index([tenantId])
+  @@index([branchId, startedAt])
+  @@map("vault_checks")
+}
+
+model VaultCheckScan {
+  id       BigInt   @id @default(autoincrement())
+  tenantId Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  checkId  Int      @map("check_id")
+  code     String   @db.VarChar(40)
+  lockerNo String?  @map("locker_no") @db.VarChar(60)
+  at       DateTime @default(now())
+
+  check VaultCheck @relation(fields: [checkId], references: [id], onDelete: Cascade)
+
+  @@unique([checkId, code])
+  @@index([tenantId])
+  @@map("vault_check_scans")
+}
+
+// ─── GST and Tally ─────────────────────────────────────────────────────────
+
+/// HSN/SAC code and rate for a taxable line (charges, auction sales). Confirm rates with a CA.
+model TaxCode {
+  id          Int     @id @default(autoincrement())
+  tenantId    Int     @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  code        String  @db.VarChar(30)
+  name        String  @db.VarChar(120)
+  hsnSac      String  @map("hsn_sac") @db.VarChar(10)
+  ratePercent Decimal @map("rate_percent") @db.Decimal(5, 2)
+  exempt      Boolean @default(false)
+  /// goods | service
+  kind        String  @default("service") @db.VarChar(10)
+  isActive    Boolean @default(true) @map("is_active")
+
+  lines TaxInvoiceLine[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@map("tax_codes")
+}
+
+model TaxInvoice {
+  id            Int      @id @default(autoincrement())
+  tenantId      Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  branchId      Int      @map("branch_id")
+  /// e.g. MAIN/2026-27/0001
+  invoiceNo     String   @map("invoice_no") @db.VarChar(40)
+  /// Financial year, e.g. 2026-27; numbering restarts every 1 April
+  fy            String   @db.VarChar(7)
+  seq           Int
+  invoiceDate   DateTime @map("invoice_date") @db.Date
+  buyerName     String   @map("buyer_name") @db.VarChar(200)
+  buyerGstin    String?  @map("buyer_gstin") @db.VarChar(15)
+  buyerAddress  String   @default("") @map("buyer_address") @db.VarChar(300)
+  /// 2-digit GST state code of the place of supply
+  placeOfSupply String   @map("place_of_supply") @db.VarChar(2)
+  /// intra (CGST + SGST) | inter (IGST)
+  supplyType    String   @map("supply_type") @db.VarChar(5)
+  taxable       Decimal  @db.Decimal(14, 2)
+  cgst          Decimal  @default(0) @db.Decimal(14, 2)
+  sgst          Decimal  @default(0) @db.Decimal(14, 2)
+  igst          Decimal  @default(0) @db.Decimal(14, 2)
+  exemptAmount  Decimal  @default(0) @map("exempt_amount") @db.Decimal(14, 2)
+  roundOff      Decimal  @default(0) @map("round_off") @db.Decimal(6, 2)
+  total         Decimal  @db.Decimal(14, 2)
+  /// issued | cancelled
+  status        String   @default("issued") @db.VarChar(10)
+  cancelReason  String?  @map("cancel_reason") @db.VarChar(300)
+  loanId        BigInt?  @map("loan_id")
+  auctionId     BigInt?  @map("auction_id")
+  createdBy     Int?     @map("created_by")
+  createdOn     DateTime @default(now()) @map("created_on")
+
+  branch Branch           @relation(fields: [branchId], references: [id])
+  loan   Loan?            @relation(fields: [loanId], references: [id])
+  lines  TaxInvoiceLine[]
+
+  @@unique([tenantId, branchId, fy, seq])
+  @@index([tenantId])
+  @@index([branchId, invoiceDate])
+  @@map("tax_invoices")
+}
+
+model TaxInvoiceLine {
+  id          Int     @id @default(autoincrement())
+  tenantId    Int     @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  invoiceId   Int     @map("invoice_id")
+  taxCodeId   Int?    @map("tax_code_id")
+  description String  @db.VarChar(300)
+  hsnSac      String  @map("hsn_sac") @db.VarChar(10)
+  qty         Decimal @default(1) @db.Decimal(12, 3)
+  unit        String  @default("NOS") @db.VarChar(10)
+  taxable     Decimal @db.Decimal(14, 2)
+  ratePercent Decimal @map("rate_percent") @db.Decimal(5, 2)
+  exempt      Boolean @default(false)
+  cgst        Decimal @default(0) @db.Decimal(14, 2)
+  sgst        Decimal @default(0) @db.Decimal(14, 2)
+  igst        Decimal @default(0) @db.Decimal(14, 2)
+
+  invoice TaxInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  taxCode TaxCode?   @relation(fields: [taxCodeId], references: [id])
+
+  @@index([invoiceId])
+  @@index([tenantId])
+  @@map("tax_invoice_lines")
+}
+
+/// Which Tally ledger each kind of entry goes to (cash, loans, interest income, expense
+/// categories...), per branch, so exported vouchers land in the shop's own ledgers.
+model TallyLedgerMap {
+  id          Int    @id @default(autoincrement())
+  tenantId    Int    @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  branchId    Int    @map("branch_id")
+  /// cash | upi_bank | shop_bank | loans | interest_income | penalty_income | auction_charges | customer_payable | other_income | expenses | petty_cash | capital | cgst | sgst | igst | auction_sales
+  key         String @db.VarChar(40)
+  ledgerName  String @map("ledger_name") @db.VarChar(200)
+  parentGroup String @map("parent_group") @db.VarChar(100)
+
+  @@unique([tenantId, branchId, key])
+  @@index([tenantId])
+  @@map("tally_ledger_map")
 }

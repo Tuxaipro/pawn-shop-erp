@@ -1,0 +1,142 @@
+{
+  "title_new": "नया ग्राहक",
+  "title_edit": "ग्राहक बदलें",
+  "subtitle": "KYC और संपर्क विवरण के साथ ग्राहक प्रोफ़ाइल",
+  "sections": {
+    "identity": "पहचान",
+    "contact": "संपर्क",
+    "address": "पता",
+    "kyc": "KYC और पहचान पत्र",
+    "nominee": "नामिती",
+    "reference": "संदर्भ",
+    "relations": "नामिती और संदर्भ",
+    "status": "स्थिति"
+  },
+  "fields": {
+    "customer_id": "ग्राहक ID",
+    "name": "ग्राहक का नाम",
+    "father_husband": "पिता / पति का नाम",
+    "photo": "फ़ोटो",
+    "occupation": "व्यवसाय",
+    "mobile": "मोबाइल नं.",
+    "whatsapp": "WhatsApp नं.",
+    "email": "ईमेल",
+    "address1": "पता पंक्ति 1",
+    "address2": "पता पंक्ति 2",
+    "city": "शहर",
+    "state": "राज्य",
+    "postal_code": "पिन कोड",
+    "country": "देश",
+    "aadhaar": "आधार नं.",
+    "pan": "PAN नं.",
+    "nominee_name": "नामिती का नाम",
+    "nominee_relation": "संबंध",
+    "nominee_mobile": "नामिती का मोबाइल",
+    "reference_name": "संदर्भ व्यक्ति का नाम",
+    "reference_relation": "संबंध",
+    "reference_mobile": "संदर्भ मोबाइल",
+    "blacklisted": "ग्राहक को ब्लैकलिस्ट करें",
+    "blacklisted_status": "ब्लैकलिस्टेड",
+    "blacklist_reason": "ब्लैकलिस्ट का कारण",
+    "blacklist_reason_placeholder": "ब्लैकलिस्ट करने का कारण लिखें…",
+    "blacklisted_at": "ब्लैकलिस्ट तिथि",
+    "preferred_language": "WhatsApp और पोर्टल की भाषा"
+  },
+  "photo": {
+    "upload": "फ़ाइल अपलोड करें",
+    "camera": "फ़ोटो लें",
+    "capture": "खींचें",
+    "cancel_camera": "रद्द करें",
+    "preview": "फ़ोटो पूर्वावलोकन",
+    "no_photo": "अभी कोई फ़ोटो नहीं"
+  },
+  "kyc": {
+    "title": "KYC दस्तावेज़",
+    "type": "दस्तावेज़ प्रकार",
+    "upload": "दस्तावेज़ अपलोड करें",
+    "types": {
+      "aadhaar": "आधार",
+      "pan": "PAN कार्ड",
+      "address_proof": "पते का प्रमाण",
+      "photo_id": "फ़ोटो पहचान पत्र",
+      "other": "अन्य",
+      "signature": "हस्ताक्षर"
+    },
+    "no_documents": "कोई दस्तावेज़ अपलोड नहीं",
+    "confirm_delete": "यह KYC दस्तावेज़ हटाएँ?"
+  },
+  "confirm": {
+    "delete": "ग्राहक {{name}} को हटाएँ? यह वापस नहीं होगा।"
+  },
+  "blacklist_warning": "ब्लैकलिस्ट ग्राहकों को नया ऋण नहीं मिल सकता।",
+  "blacklist_reason_required": "ब्लैकलिस्ट करते समय कारण लिखें।",
+  "activity": {
+    "title": "गतिविधि लॉग",
+    "loading": "गतिविधि लोड हो रही है…",
+    "empty": "अभी कोई गतिविधि दर्ज नहीं।",
+    "actions": {
+      "created": "प्रोफ़ाइल बनी",
+      "updated": "प्रोफ़ाइल बदली",
+      "blacklisted": "ब्लैकलिस्ट किया",
+      "unblacklisted": "ब्लैकलिस्ट से हटाया",
+      "blacklist_updated": "ब्लैकलिस्ट का कारण बदला",
+      "photo_uploaded": "फ़ोटो अपलोड हुई",
+      "kyc_uploaded": "KYC दस्तावेज़ अपलोड हुआ",
+      "kyc_deleted": "KYC दस्तावेज़ हटाया",
+      "deleted": "प्रोफ़ाइल हटाई"
+    }
+  },
+  "save": "ग्राहक सहेजें",
+  "saving": "सहेजा जा रहा है…",
+  "change": "बदलें",
+  "list": {
+    "title": "सभी ग्राहक",
+    "search_name": "नाम से खोजें…",
+    "search_mobile": "मोबाइल…",
+    "loading": "ग्राहक लोड हो रहे हैं…",
+    "columns": {
+      "id": "ID",
+      "name": "नाम",
+      "father_husband": "पिता/पति",
+      "status": "स्थिति",
+      "town": "Town",
+      "open_loans": "Open loans",
+      "kyc": "KYC",
+      "last_visit": "Last visit"
+    },
+    "status": {
+      "active": "सक्रिय"
+    },
+    "chip_all": "All",
+    "chip_open_loans": "With open loans",
+    "chip_kyc_incomplete": "KYC incomplete",
+    "chip_watchlist": "Watch-list",
+    "chip_no_whatsapp": "WhatsApp not opted in",
+    "kyc_done": "Done",
+    "kyc_missing": "Incomplete"
+  },
+  "aadhaar": {
+    "replace": "बदलें",
+    "remove": "हटाएँ",
+    "will_remove": "सहेजने पर आधार नंबर हट जाएगा।",
+    "undo": "पूर्ववत करें",
+    "new_number": "नया 12 अंकों का नंबर",
+    "stored_encrypted": "एन्क्रिप्ट करके रखा गया; केवल अंतिम 4 अंक दिखते हैं।",
+    "twelve_digits": "आधार 12 अंकों का होना चाहिए।",
+    "show_full": "पूरा नंबर दिखाएँ",
+    "reveal_reason": "पूरा आधार नंबर देखने का कारण (ऑडिट लॉग में दर्ज होगा):"
+  },
+  "whatsapp": {
+    "opt_in": "ग्राहक WhatsApp पर सूचनाएँ लेने को सहमत है",
+    "opt_in_hint": "ऋण, भुगतान और नियत तिथि के संदेश। पहले ग्राहक से पूछें; वे कभी भी STOP भेज सकते हैं।",
+    "opted_in": "WhatsApp सूचनाएँ चालू",
+    "not_opted_in": "WhatsApp सूचनाएँ नहीं"
+  },
+  "signature": {
+    "capture": "हस्ताक्षर लें",
+    "instructions": "ग्राहक से बॉक्स में उंगली या स्टाइलस से हस्ताक्षर करवाएँ।",
+    "use": "यह हस्ताक्षर रखें",
+    "clear": "मिटाएँ",
+    "cancel": "रद्द करें"
+  }
+}

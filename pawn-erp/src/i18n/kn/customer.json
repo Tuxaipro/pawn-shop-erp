@@ -1,0 +1,142 @@
+{
+  "title_new": "ಹೊಸ ಗ್ರಾಹಕ",
+  "title_edit": "ಗ್ರಾಹಕರನ್ನು ಬದಲಿಸಿ",
+  "subtitle": "KYC ಮತ್ತು ಸಂಪರ್ಕ ವಿವರಗಳೊಂದಿಗೆ ಗ್ರಾಹಕ ಪ್ರೊಫೈಲ್",
+  "sections": {
+    "identity": "ಗುರುತು",
+    "contact": "ಸಂಪರ್ಕ",
+    "address": "ವಿಳಾಸ",
+    "kyc": "KYC ಮತ್ತು ಗುರುತಿನ ಚೀಟಿಗಳು",
+    "nominee": "ನಾಮನಿರ್ದೇಶಿತ",
+    "reference": "ಉಲ್ಲೇಖ",
+    "relations": "ನಾಮನಿರ್ದೇಶಿತ ಮತ್ತು ಉಲ್ಲೇಖ",
+    "status": "ಸ್ಥಿತಿ"
+  },
+  "fields": {
+    "customer_id": "ಗ್ರಾಹಕ ID",
+    "name": "ಗ್ರಾಹಕರ ಹೆಸರು",
+    "father_husband": "ತಂದೆ / ಪತಿಯ ಹೆಸರು",
+    "photo": "ಫೋಟೋ",
+    "occupation": "ಉದ್ಯೋಗ",
+    "mobile": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
+    "whatsapp": "WhatsApp ಸಂಖ್ಯೆ",
+    "email": "ಇಮೇಲ್",
+    "address1": "ವಿಳಾಸ ಸಾಲು 1",
+    "address2": "ವಿಳಾಸ ಸಾಲು 2",
+    "city": "ನಗರ",
+    "state": "ರಾಜ್ಯ",
+    "postal_code": "ಪಿನ್ ಕೋಡ್",
+    "country": "ದೇಶ",
+    "aadhaar": "ಆಧಾರ್ ಸಂಖ್ಯೆ",
+    "pan": "PAN ಸಂಖ್ಯೆ",
+    "nominee_name": "ನಾಮನಿರ್ದೇಶಿತರ ಹೆಸರು",
+    "nominee_relation": "ಸಂಬಂಧ",
+    "nominee_mobile": "ನಾಮನಿರ್ದೇಶಿತರ ಮೊಬೈಲ್",
+    "reference_name": "ಉಲ್ಲೇಖ ವ್ಯಕ್ತಿಯ ಹೆಸರು",
+    "reference_relation": "ಸಂಬಂಧ",
+    "reference_mobile": "ಉಲ್ಲೇಖ ಮೊಬೈಲ್",
+    "blacklisted": "ಗ್ರಾಹಕರನ್ನು ಕಪ್ಪುಪಟ್ಟಿಗೆ ಸೇರಿಸಿ",
+    "blacklisted_status": "ಕಪ್ಪುಪಟ್ಟಿಯಲ್ಲಿದ್ದಾರೆ",
+    "blacklist_reason": "ಕಪ್ಪುಪಟ್ಟಿ ಕಾರಣ",
+    "blacklist_reason_placeholder": "ಕಪ್ಪುಪಟ್ಟಿಗೆ ಸೇರಿಸುವ ಕಾರಣ ನಮೂದಿಸಿ…",
+    "blacklisted_at": "ಕಪ್ಪುಪಟ್ಟಿಗೆ ಸೇರಿಸಿದ ದಿನಾಂಕ",
+    "preferred_language": "WhatsApp ಮತ್ತು ಪೋರ್ಟಲ್ ಭಾಷೆ"
+  },
+  "photo": {
+    "upload": "ಫೈಲ್ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ",
+    "camera": "ಫೋಟೋ ತೆಗೆಯಿರಿ",
+    "capture": "ಸೆರೆಹಿಡಿಯಿರಿ",
+    "cancel_camera": "ರದ್ದುಮಾಡಿ",
+    "preview": "ಫೋಟೋ ಮುನ್ನೋಟ",
+    "no_photo": "ಇನ್ನೂ ಫೋಟೋ ಇಲ್ಲ"
+  },
+  "kyc": {
+    "title": "KYC ದಾಖಲೆಗಳು",
+    "type": "ದಾಖಲೆಯ ಪ್ರಕಾರ",
+    "upload": "ದಾಖಲೆ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ",
+    "types": {
+      "aadhaar": "ಆಧಾರ್",
+      "pan": "PAN ಕಾರ್ಡ್",
+      "address_proof": "ವಿಳಾಸದ ಪುರಾವೆ",
+      "photo_id": "ಫೋಟೋ ಗುರುತಿನ ಚೀಟಿ",
+      "other": "ಇತರೆ",
+      "signature": "ಸಹಿ"
+    },
+    "no_documents": "ಯಾವುದೇ ದಾಖಲೆ ಅಪ್‌ಲೋಡ್ ಆಗಿಲ್ಲ",
+    "confirm_delete": "ಈ KYC ದಾಖಲೆಯನ್ನು ತೆಗೆದುಹಾಕಬೇಕೆ?"
+  },
+  "confirm": {
+    "delete": "ಗ್ರಾಹಕ {{name}} ಅವರನ್ನು ಅಳಿಸಬೇಕೆ? ಇದನ್ನು ಹಿಂಪಡೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ."
+  },
+  "blacklist_warning": "ಕಪ್ಪುಪಟ್ಟಿಯ ಗ್ರಾಹಕರಿಗೆ ಹೊಸ ಸಾಲ ಸಿಗುವುದಿಲ್ಲ.",
+  "blacklist_reason_required": "ಕಪ್ಪುಪಟ್ಟಿಗೆ ಸೇರಿಸುವಾಗ ಕಾರಣ ನಮೂದಿಸಿ.",
+  "activity": {
+    "title": "ಚಟುವಟಿಕೆ ಲಾಗ್",
+    "loading": "ಚಟುವಟಿಕೆ ಲೋಡ್ ಆಗುತ್ತಿದೆ…",
+    "empty": "ಇನ್ನೂ ಯಾವುದೇ ಚಟುವಟಿಕೆ ದಾಖಲಾಗಿಲ್ಲ.",
+    "actions": {
+      "created": "ಪ್ರೊಫೈಲ್ ರಚಿಸಲಾಗಿದೆ",
+      "updated": "ಪ್ರೊಫೈಲ್ ಬದಲಾಗಿದೆ",
+      "blacklisted": "ಕಪ್ಪುಪಟ್ಟಿಗೆ ಸೇರಿಸಲಾಗಿದೆ",
+      "unblacklisted": "ಕಪ್ಪುಪಟ್ಟಿಯಿಂದ ತೆಗೆಯಲಾಗಿದೆ",
+      "blacklist_updated": "ಕಪ್ಪುಪಟ್ಟಿ ಕಾರಣ ಬದಲಾಗಿದೆ",
+      "photo_uploaded": "ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಆಗಿದೆ",
+      "kyc_uploaded": "KYC ದಾಖಲೆ ಅಪ್‌ಲೋಡ್ ಆಗಿದೆ",
+      "kyc_deleted": "KYC ದಾಖಲೆ ಅಳಿಸಲಾಗಿದೆ",
+      "deleted": "ಪ್ರೊಫೈಲ್ ಅಳಿಸಲಾಗಿದೆ"
+    }
+  },
+  "save": "ಗ್ರಾಹಕರನ್ನು ಉಳಿಸಿ",
+  "saving": "ಉಳಿಸಲಾಗುತ್ತಿದೆ…",
+  "change": "ಬದಲಿಸಿ",
+  "list": {
+    "title": "ಎಲ್ಲ ಗ್ರಾಹಕರು",
+    "search_name": "ಹೆಸರಿನಿಂದ ಹುಡುಕಿ…",
+    "search_mobile": "ಮೊಬೈಲ್…",
+    "loading": "ಗ್ರಾಹಕರು ಲೋಡ್ ಆಗುತ್ತಿದ್ದಾರೆ…",
+    "columns": {
+      "id": "ID",
+      "name": "ಹೆಸರು",
+      "father_husband": "ತಂದೆ/ಪತಿ",
+      "status": "ಸ್ಥಿತಿ",
+      "town": "Town",
+      "open_loans": "Open loans",
+      "kyc": "KYC",
+      "last_visit": "Last visit"
+    },
+    "status": {
+      "active": "ಸಕ್ರಿಯ"
+    },
+    "chip_all": "All",
+    "chip_open_loans": "With open loans",
+    "chip_kyc_incomplete": "KYC incomplete",
+    "chip_watchlist": "Watch-list",
+    "chip_no_whatsapp": "WhatsApp not opted in",
+    "kyc_done": "Done",
+    "kyc_missing": "Incomplete"
+  },
+  "aadhaar": {
+    "replace": "ಬದಲಿಸಿ",
+    "remove": "ತೆಗೆದುಹಾಕಿ",
+    "will_remove": "ಉಳಿಸಿದಾಗ ಆಧಾರ್ ಸಂಖ್ಯೆ ತೆಗೆದುಹಾಕಲಾಗುತ್ತದೆ.",
+    "undo": "ರದ್ದುಗೊಳಿಸಿ",
+    "new_number": "ಹೊಸ 12 ಅಂಕಿಯ ಸಂಖ್ಯೆ",
+    "stored_encrypted": "ಎನ್‌ಕ್ರಿಪ್ಟ್ ಮಾಡಿ ಇಡಲಾಗಿದೆ; ಕೊನೆಯ 4 ಅಂಕೆಗಳು ಮಾತ್ರ ಕಾಣಿಸುತ್ತವೆ.",
+    "twelve_digits": "ಆಧಾರ್ 12 ಅಂಕೆಗಳಿರಬೇಕು.",
+    "show_full": "ಪೂರ್ಣ ಸಂಖ್ಯೆ ತೋರಿಸಿ",
+    "reveal_reason": "ಪೂರ್ಣ ಆಧಾರ್ ಸಂಖ್ಯೆ ನೋಡುವ ಕಾರಣ (ಆಡಿಟ್ ಲಾಗ್‌ನಲ್ಲಿ ದಾಖಲಾಗುತ್ತದೆ):"
+  },
+  "whatsapp": {
+    "opt_in": "WhatsApp ನಲ್ಲಿ ಮಾಹಿತಿ ಪಡೆಯಲು ಗ್ರಾಹಕರು ಒಪ್ಪಿದ್ದಾರೆ",
+    "opt_in_hint": "ಸಾಲ, ಪಾವತಿ ಮತ್ತು ಬಾಕಿ ದಿನಾಂಕದ ಸಂದೇಶಗಳು. ಮೊದಲು ಗ್ರಾಹಕರನ್ನು ಕೇಳಿ; ಯಾವಾಗ ಬೇಕಾದರೂ STOP ಕಳುಹಿಸಬಹುದು.",
+    "opted_in": "WhatsApp ಮಾಹಿತಿ ಆನ್",
+    "not_opted_in": "WhatsApp ಮಾಹಿತಿ ಇಲ್ಲ"
+  },
+  "signature": {
+    "capture": "ಸಹಿ ಪಡೆಯಿರಿ",
+    "instructions": "ಬಾಕ್ಸ್‌ನಲ್ಲಿ ಬೆರಳು ಅಥವಾ ಸ್ಟೈಲಸ್‌ನಿಂದ ಸಹಿ ಮಾಡಲು ಗ್ರಾಹಕರಿಗೆ ಹೇಳಿ.",
+    "use": "ಈ ಸಹಿ ಬಳಸಿ",
+    "clear": "ಅಳಿಸಿ",
+    "cancel": "ರದ್ದುಮಾಡಿ"
+  }
+}

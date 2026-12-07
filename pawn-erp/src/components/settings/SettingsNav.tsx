@@ -4,26 +4,28 @@ import { cn } from '../../lib/cn';
 
 const links = [
   { to: '/settings/organization', labelKey: 'nav.organization' },
-  { to: '/settings/branches', labelKey: 'nav.branches' },
   { to: '/settings/preferences', labelKey: 'nav.preferences' },
-  { to: '/settings/security/users', labelKey: 'nav.security' },
+  { to: '/settings/lending', labelKey: 'nav.lending' },
+  { to: '/settings/upi', labelKey: 'nav.upi' },
+  { to: '/settings/approvals', labelKey: 'nav.approvals' },
+  { to: '/settings/security/audit', labelKey: 'nav.security' },
 ] as const;
 
 export function SettingsNav() {
   const { t } = useTranslation('settings');
 
   return (
-    <nav className="mb-8 flex flex-wrap gap-2 border-b border-zinc-100 pb-4">
+    <nav className="mb-6 flex flex-wrap gap-2">
       {links.map((link) => (
         <NavLink
           key={link.to}
           to={link.to}
           className={({ isActive }) =>
             cn(
-              'rounded-lg px-3 py-1.5 text-sm font-medium no-underline transition',
+              'inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-semibold no-underline transition hover:no-underline',
               isActive
-                ? 'bg-zinc-950 text-white'
-                : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-950'
+                ? 'bg-navy text-white'
+                : 'border border-line-2 bg-white text-ink hover:border-navy'
             )
           }
         >

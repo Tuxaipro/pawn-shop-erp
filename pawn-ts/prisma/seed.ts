@@ -1,20 +1,20 @@
-import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { basePrisma, prisma } from '../src/lib/prisma.js';
+import { requireTenantId, runWithTenant } from '../src/lib/tenant-context.js';
+import { DEFAULT_GL_ACCOUNTS, DEFAULT_NOTIFICATION_TEMPLATES } from '../src/lib/tenant-provisioning.js';
 import { refreshCommodityIdCache } from '../src/lib/interest.js';
 import { seedInterestSlabsForBranch } from '../src/lib/interest-slabs.js';
 import { seedCommodityMasters, type CommodityMasterSeedResult } from './seed-commodity-masters.js';
 
-const prisma = new PrismaClient();
 
 async function seedOrganization() {
   await prisma.organizationSettings.upsert({
-    where: { id: 1 },
+    where: { tenantId: requireTenantId() },
     update: {
       companyName: 'Kabilan Pawn Shop',
       proprietor: 'Prop.: M. Kabilan, M.E.,',
     },
     create: {
-      id: 1,
       companyName: 'Kabilan Pawn Shop',
       proprietor: 'Prop.: M. Kabilan, M.E.,',
     },
@@ -212,16 +212,7 @@ async function seedUsers() {
 }
 
 async function seedGlAccounts() {
-  const accounts = [
-    { code: '1000', nameEn: 'Cash', nameTa: 'பணம்', accountType: 'asset' },
-    { code: '1100', nameEn: 'Loans Receivable', nameTa: 'கடன் பெறத்தக்கது', accountType: 'asset' },
-    { code: '2100', nameEn: 'Customer Payable', nameTa: 'வாடிக்கையாளர் செலுத்தவேண்டியது', accountType: 'liability' },
-    { code: '3000', nameEn: 'Owner Capital', nameTa: 'உரிமையாளர் மூலதனம்', accountType: 'equity' },
-    { code: '4000', nameEn: 'Interest Income', nameTa: 'வட்டி வருமானம்', accountType: 'income' },
-    { code: '4100', nameEn: 'Penalties Income', nameTa: 'அபராத வருமானம்', accountType: 'income' },
-    { code: '4200', nameEn: 'Auction Charges Income', nameTa: 'விற்பனை கட்டண வருமானம்', accountType: 'income' },
-    { code: '5000', nameEn: 'Interest Expense', nameTa: 'வட்டி செலவு', accountType: 'expense' },
-  ];
+  const accounts = DEFAULT_GL_ACCOUNTS;
   for (const branchId of [1, 2]) {
     for (const a of accounts) {
       await prisma.glAccount.upsert({
@@ -234,42 +225,26 @@ async function seedGlAccounts() {
 }
 
 async function seedNotificationTemplates() {
-  const templates = [
-    {
-      key: 'renewal_due',
-      channel: 'sms',
-      bodyEn:
-        'Hi {customer_name}, your loan {loan_id} is due on {due_date}. Amount: ₹{amount}. Visit {branch_name}.',
-      bodyTa:
-        '{customer_name}, உங்கள் கடன் {loan_id} {due_date} இல் அவசியம். தொகை: ₹{amount}. {branch_name}.',
-    },
-    {
-      key: 'auction_notice',
-      channel: 'sms',
-      bodyEn:
-        'LEGAL NOTICE: Your pledged item will be auctioned on {auction_date} at {branch_name}. Redeem by paying ₹{amount} before {redemption_date}.',
-      bodyTa:
-        'சட்ட அறிவிப்பு: உங்கள் பொருள் {auction_date} இல் {branch_name}இல் விற்கப்படும். ₹{amount} செலுத்தி {redemption_date}க்கு முன் மீட்டெடுக்கவும்.',
-    },
-    {
-      key: 'auction_refund',
-      channel: 'sms',
-      bodyEn:
-        'Your item was auctioned. Sale: ₹{sale_amount}. Refund due: ₹{refund_amount}. Visit {branch_name}.',
-      bodyTa:
-        'உங்கள் பொருள் விற்கப்பட்டது. விற்பனை: ₹{sale_amount}. திரும்பப் பெற: ₹{refund_amount}. {branch_name} வருக.',
-    },
-  ];
+  const templates = DEFAULT_NOTIFICATION_TEMPLATES;
   for (const t of templates) {
     await prisma.notificationTemplate.upsert({
-      where: { key: t.key },
+      where: { tenantId_key: { tenantId: requireTenantId(), key: t.key } },
       update: {},
-      create: t,
+      create: { ...t },
     });
   }
 }
 
-async function main() {
+/** The first shop. Migration 1_multi_tenancy creates it for existing databases. */
+async function ensureDefaultTenant() {
+  return basePrisma.tenant.upsert({
+    where: { slug: 'default' },
+    update: {},
+    create: { name: 'Default shop', slug: 'default' },
+  });
+}
+
+async function seedTenant() {
   await seedOrganization();
   await seedBranch();
   const commodityMasters = await seedCommodityMasters(prisma);
@@ -279,6 +254,11 @@ async function main() {
   await seedGlAccounts();
   await seedNotificationTemplates();
   await seedCustomersAndLoan(commodityMasters);
+}
+
+async function main() {
+  const tenant = await ensureDefaultTenant();
+  await runWithTenant(tenant.id, seedTenant);
   console.log('Seed completed (admin@pawn.local / admin123)');
 }
 
@@ -287,4 +267,4 @@ main()
     console.error(e);
     process.exit(1);
   })
-  .finally(() => prisma.$disconnect());
+  .finally(() => basePrisma.$disconnect());

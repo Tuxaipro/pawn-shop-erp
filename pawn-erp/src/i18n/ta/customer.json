@@ -39,7 +39,8 @@
     "blacklisted_status": "தடுப்புப்பட்டியலில்",
     "blacklist_reason": "தடுப்புப்பட்டியல் காரணம்",
     "blacklist_reason_placeholder": "தடுப்புப்பட்டியல் காரணத்தை உள்ளிடவும்…",
-    "blacklisted_at": "தடுப்புப்பட்டியல் தேதி"
+    "blacklisted_at": "தடுப்புப்பட்டியல் தேதி",
+    "preferred_language": "WhatsApp மற்றும் போர்ட்டல் மொழி"
   },
   "photo": {
     "upload": "கோப்பை பதிவேற்று",
@@ -58,7 +59,8 @@
       "pan": "PAN அட்டை",
       "address_proof": "முகவரி சான்று",
       "photo_id": "புகைப்பட அடையாளம்",
-      "other": "மற்றவை"
+      "other": "மற்றவை",
+      "signature": "கையொப்பம்"
     },
     "no_documents": "ஆவணங்கள் பதிவேற்றப்படவில்லை",
     "confirm_delete": "இந்த KYC ஆவணத்தை நீக்கவா?"
@@ -96,10 +98,67 @@
       "id": "எண்",
       "name": "பெயர்",
       "father_husband": "தந்தை/கணவர்",
-      "status": "நிலை"
+      "status": "நிலை",
+      "town": "Town",
+      "open_loans": "Open loans",
+      "kyc": "KYC",
+      "last_visit": "Last visit"
     },
     "status": {
       "active": "செயலில்"
-    }
+    },
+    "chip_all": "அனைத்தும்",
+    "chip_open_loans": "திறந்த கடன் உள்ளவர்கள்",
+    "chip_kyc_incomplete": "KYC முழுமையில்லை",
+    "chip_watchlist": "கண்காணிப்புப் பட்டியல்",
+    "chip_no_whatsapp": "WhatsApp ஒப்புதல் இல்லை",
+    "kyc_done": "முடிந்தது",
+    "kyc_missing": "முழுமையில்லை"
+  },
+  "aadhaar": {
+    "replace": "மாற்று",
+    "remove": "நீக்கு",
+    "will_remove": "சேமிக்கும்போது ஆதார் எண் நீக்கப்படும்.",
+    "undo": "திரும்பப் பெறு",
+    "new_number": "புதிய 12 இலக்க எண்",
+    "stored_encrypted": "மறையாக்கம் செய்து சேமிக்கப்படுகிறது; கடைசி 4 இலக்கங்கள் மட்டும் காட்டப்படும்.",
+    "twelve_digits": "ஆதார் 12 இலக்கங்கள் இருக்க வேண்டும்.",
+    "show_full": "முழு எண்ணைக் காட்டு",
+    "reveal_reason": "முழு ஆதார் எண்ணைப் பார்க்கும் காரணம் (தணிக்கைப் பதிவில் சேர்க்கப்படும்):"
+  },
+  "whatsapp": {
+    "opt_in": "வாட்ஸ்அப்பில் தகவல் பெற வாடிக்கையாளர் சம்மதிக்கிறார்",
+    "opt_in_hint": "கடன், பணம் செலுத்தல், தவணை தேதி செய்திகள். STOP என்று பதில் அனுப்பி நிறுத்தலாம்.",
+    "opted_in": "வாட்ஸ்அப் தகவல் இயக்கத்தில்",
+    "not_opted_in": "வாட்ஸ்அப் தகவல் இல்லை"
+  },
+  "signature": {
+    "capture": "கையொப்பம் பெறு",
+    "instructions": "பெட்டியில் விரல் அல்லது பேனாவால் கையொப்பமிடச் சொல்லவும்.",
+    "use": "இந்தக் கையொப்பத்தைப் பயன்படுத்து",
+    "clear": "அழி",
+    "cancel": "ரத்து"
+  },
+  "profile": {
+    "since": "Customer since {{date}} · ID {{id}}",
+    "edit": "திருத்து",
+    "loans": "கடன்கள்",
+    "net_g": "Net g",
+    "no_loans": "No pledges yet.",
+    "kyc_documents": "KYC ஆவணங்கள்",
+    "document": "Document",
+    "detail": "Detail",
+    "verified": "சரிபார்க்கப்பட்டது",
+    "missing": "இல்லை",
+    "not_given": "Not given",
+    "on_file": "On file",
+    "not_captured": "Not captured",
+    "summary": "சுருக்கம்",
+    "open_loans": "திறந்த கடன்கள்",
+    "gold_pledged": "அடகு தங்கம்",
+    "all_loans": "All pledges",
+    "watch_list": "Watch-list",
+    "yes": "Yes",
+    "no": "No"
   }
 }

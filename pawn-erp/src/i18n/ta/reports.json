@@ -19,5 +19,17 @@
     "bank_deposits": "வங்கி வைப்புகள்",
     "pay_advance": "முன்பணம்"
   },
-  "report_types": "அறிக்கை வகைகள்"
+  "report_types": "அறிக்கை வகைகள்",
+  "charts": {
+    "new_loans": "புதிய கடன்கள், 6 மாதம் (₹ லட்சம்)",
+    "loan_status": "கடன் நிலை",
+    "interest": "வட்டி வருமானம் (₹ ஆயிரம்)",
+    "by_item": "பொருள் வாரியாக",
+    "reports": "அறிக்கைகள்",
+    "status_open": "Open",
+    "status_due_week": "Due wk",
+    "status_overdue": "Overdue",
+    "status_bank": "At bank",
+    "status_auction": "Auction"
+  }
 }

@@ -153,7 +153,7 @@ export function HelpPanel() {
             type="button"
             onClick={() => setView('page')}
             className={cn(
-              'rounded-lg px-3 py-1.5 text-sm font-medium transition',
+              'inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-semibold font-medium transition',
               view === 'page' ? 'bg-zinc-950 text-white' : 'text-zinc-600 hover:bg-zinc-100'
             )}
           >
@@ -163,7 +163,7 @@ export function HelpPanel() {
             type="button"
             onClick={() => setView('topics')}
             className={cn(
-              'rounded-lg px-3 py-1.5 text-sm font-medium transition',
+              'inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-semibold font-medium transition',
               view === 'topics' ? 'bg-zinc-950 text-white' : 'text-zinc-600 hover:bg-zinc-100'
             )}
           >

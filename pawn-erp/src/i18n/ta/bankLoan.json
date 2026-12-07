@@ -4,7 +4,8 @@
   "nav": {
     "list": "வைப்பு பட்டியல்",
     "record": "வைப்பு பதிவு",
-    "batch": "மொத்த வைப்பு"
+    "batch": "மொத்த வைப்பு",
+    "batches": "வங்கிக் கடன்கள் (தொகுப்பு)"
   },
   "list": {
     "title": "வங்கி வைப்பு பதிவேடு",
@@ -77,5 +78,46 @@
     "success": "{{count}} வைப்புகள் உருவாக்கப்பட்டன",
     "empty": "தகுதியுள்ள கடன்கள் இல்லை.",
     "select_all": "பக்கத்தில் அனைத்தையும் தேர்ந்தெடு"
+  },
+  "batches": {
+    "intro": "ஒவ்வொரு தொகுப்பும் பல அடமானங்களை உள்ளடக்கிய ஒரு வங்கிக் கடன். சிலவற்றுக்கு வங்கிக்குப் பணம் செலுத்தி விடுவிக்கலாம்; நிலுவை குறையும்.",
+    "open": "திறந்தவை",
+    "closed": "முடிந்தவை",
+    "none": "வங்கித் தொகுப்புகள் இல்லை.",
+    "bank": "வங்கி / கடன் எண்",
+    "date": "அடமான தேதி",
+    "amount": "தொகை",
+    "balance": "நிலுவை",
+    "pledges": "வங்கியில் / மொத்தம்",
+    "open_panel": "பார் / விடுவி",
+    "close_panel": "மூடு",
+    "summary": "வங்கிக் கடன் {{amount}} · நிலுவை {{balance}} · {{total}} இல் {{open}} இன்னும் வங்கியில்",
+    "receipt": "ரசீது",
+    "customer": "வாடிக்கையாளர்",
+    "deposit": "வைப்பு",
+    "status": "நிலை",
+    "at_bank": "வங்கியில்",
+    "released_on": "{{date}} விடுவிக்கப்பட்டது ({{amount}})",
+    "amount_repaid": "வங்கிக்குச் செலுத்திய தொகை (₹)",
+    "release_date": "விடுவிப்பு தேதி",
+    "pin": "பாதுகாப்பு PIN",
+    "release": "தேர்ந்தெடுத்த {{count}} ஐ விடுவி",
+    "released": "வங்கியிலிருந்து தங்கம் விடுவிக்கப்பட்டது",
+    "select_some": "விடுவிக்க வேண்டியவற்றைத் தேர்ந்தெடுக்கவும்.",
+    "panel_title": "Batch {{name}} · release some loans",
+    "panel_help": "Tick the loans whose gold you are taking back. The bank batch balance reduces by their amount.",
+    "releasing": "Releasing",
+    "loans_n_one": "{{count}} loan",
+    "loans_n_other": "{{count}} loans",
+    "blocked_note": "Loans at a bank are blocked from auction, closing and renewal.",
+    "kpi_at_banks": "At banks",
+    "kpi_at_banks_sub": "{{loans}} loans · {{banks}} banks",
+    "kpi_interest": "Bank interest this month",
+    "kpi_interest_sub": "Estimated from each batch's rate",
+    "kpi_oldest": "Oldest open batch",
+    "title": "Batches",
+    "batch": "Batch",
+    "rate": "Rate",
+    "pick_one": "Pick a batch to see its loans and release some of them."
   }
 }

@@ -1,0 +1,118 @@
+{
+  "title": "दैनिक बही और नकद",
+  "subtitle": "एक नकद रजिस्टर — दैनिक बही, बंद पर नोट गिनती, बैंक जमा",
+  "tabs": {
+    "book": "दैनिक बही",
+    "close": "दिन बंद",
+    "transfers": "स्थानांतरण"
+  },
+  "fields": {
+    "date": "तिथि",
+    "opening_balance": "प्रारंभिक शेष",
+    "recorded_by": "दर्ज करने वाला",
+    "category": "श्रेणी",
+    "description": "विवरण",
+    "amount": "राशि",
+    "bank_name": "बैंक का नाम",
+    "reference": "संदर्भ / पर्ची नं.",
+    "notes": "टिप्पणी",
+    "to_branch": "शाखा को",
+    "from_branch": "शाखा से",
+    "transfer_date": "स्थानांतरण तिथि",
+    "transfer_amount": "स्थानांतरण राशि",
+    "system_closing": "अंतिम शेष (वर्तमान)",
+    "book_closing": "अंतिम शेष (बही)",
+    "variance": "अंतर"
+  },
+  "placeholders": {
+    "staff_name": "कर्मचारी का नाम",
+    "select_category": "श्रेणी चुनें",
+    "bank_example": "जैसे TMB, SBI",
+    "select_branch": "शाखा चुनें"
+  },
+  "categories": {
+    "income": "आय",
+    "expense": "खर्च",
+    "petty": "छोटा नकद",
+    "topup": "टॉप-अप"
+  },
+  "cards": {
+    "opening": "प्रारंभिक",
+    "cash_in_hand": "हाथ में नकद",
+    "collections": "वसूली",
+    "disbursements": "भुगतान",
+    "entries": "प्रविष्टियाँ",
+    "transfers": "स्थानांतरण",
+    "closing_balance": "अंतिम शेष"
+  },
+  "hints": {
+    "disbursements": "दिए गए नए ऋण",
+    "entries": "आय / खर्च / छोटा नकद",
+    "transfers": "बैंक / शाखा में / शाखा से",
+    "transfers_bank": "बैंक जमा",
+    "day_closed": "दिन बंद हुआ",
+    "closing_formula": "प्रारंभिक + वसूली − भुगतान + आय − खर्च − छोटा नकद − स्थानांतरण",
+    "closing_calculated": "गणना (दिन खुला)",
+    "opening_help": "पूरी दुकान का एक नकद योग — दिन की शुरुआत में प्रविष्टियों से पहले डालें।",
+    "entry_help": "ऋण वसूली, बंद और भुगतान अपने आप दिखते हैं। हाथ से की गई प्रविष्टियों में दर्ज करने वाले का नाम दिखता है।",
+    "ledger_help": "चुनी तिथि की ऋण गतिविधि और हाथ की प्रविष्टियाँ।",
+    "deposit_help": "अतिरिक्त नकद बैंक में जमा करने पर दर्ज करें (आमतौर पर नकद सीमा से अधिक होने पर अगले दिन)।",
+    "count_help": "नकद बक्से का हर नोट और सिक्का गिनें। बंद करने से पहले योग असली नकद से मिलना चाहिए।",
+    "from_count": "नोट और सिक्का गिनती से",
+    "auto_from_count": "नोट और सिक्का गिनती से अपने आप",
+    "variance_physical": "असली − बही",
+    "variance_saved": "सिस्टम अंतिम − बही (बंद पर सहेजा)"
+  },
+  "alerts": {
+    "cash_over_limit": "हाथ में नकद ({{cash}}) दुकान की सीमा ({{limit}}) से अधिक है। जब संभव हो {{excess}} बैंक में जमा करें।",
+    "recommended_deposit": "सुझाई गई बैंक जमा: {{amount}}"
+  },
+  "buttons": {
+    "save_opening": "प्रारंभिक सहेजें",
+    "save_entry": "प्रविष्टि सहेजें",
+    "record_deposit": "बैंक जमा दर्ज करें",
+    "close_day": "दिन बंद करें",
+    "record_transfer": "स्थानांतरण दर्ज करें"
+  },
+  "sections": {
+    "set_opening": "प्रारंभिक शेष डालें",
+    "add_entry": "प्रविष्टि जोड़ें",
+    "daily_ledger": "दैनिक बही",
+    "deposit_to_bank": "नकद बैंक में जमा करें",
+    "close_count": "दिन बंद — नोट और सिक्का गिनती",
+    "deposits_today": "आज की बैंक जमा",
+    "day_summary": "दिन का सार",
+    "inter_branch": "शाखाओं के बीच स्थानांतरण"
+  },
+  "ledger": {
+    "sl_no": "क्र.सं.",
+    "date_time": "तिथि और समय",
+    "type": "प्रकार",
+    "description": "विवरण",
+    "recorded_by": "दर्ज करने वाला",
+    "direction": "दिशा",
+    "amount": "राशि",
+    "empty": "इस तिथि का कोई लेनदेन नहीं।"
+  },
+  "deposits": {
+    "date": "तिथि",
+    "bank": "बैंक",
+    "reference": "संदर्भ",
+    "amount": "राशि"
+  },
+  "summary": {
+    "disbursements": "भुगतान",
+    "bank_deposits": "बैंक जमा (नकद बाहर)",
+    "transfers_in": "आने वाले स्थानांतरण",
+    "transfers_out": "जाने वाले स्थानांतरण",
+    "petty_cash": "छोटा नकद",
+    "cash_limit": "नकद सीमा"
+  },
+  "transfers": {
+    "date": "तिथि",
+    "from": "से",
+    "to": "तक",
+    "amount": "राशि",
+    "dir": "दिशा"
+  }
+}

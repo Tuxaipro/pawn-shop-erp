@@ -1,3 +1,4 @@
+import { todayInIndia } from '../../lib/todayIndia';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +20,7 @@ export function GlPage() {
   const { t } = useTranslation(['gl', 'common']);
   const { branchId } = useBranch();
   const queryClient = useQueryClient();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInIndia();
 
   const [tab, setTab] = useState<Tab>('trial');
   const [subAccount, setSubAccount] = useState('1000');

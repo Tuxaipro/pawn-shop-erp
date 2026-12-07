@@ -150,9 +150,47 @@ export interface DashboardSummary {
   todayIncome: number;
 }
 
+export type AttentionTab = 'due' | 'overdue' | 'auction' | 'bank';
+
+export interface CounterToday {
+  date: string;
+  dayOpenedAt: string | null;
+  drawer: { opening: number; received: number; paidOut: number; inHand: number; limit: number; overLimit: boolean; isClosed: boolean };
+  loansToday: { count: number; amount: number; goldWeight: number };
+  collectedToday: { interest: number; partPayments: number; total: number };
+  outstanding: { amount: number; loans: number };
+  vault: { goldWeight: number; goldPackets: number; silverWeight: number; silverPackets: number; bankAmount: number; bankLoans: number };
+}
+
+export interface AttentionRow {
+  loanId: number;
+  invoiceNo: number;
+  customerId: number;
+  customerName: string;
+  mobile: string;
+  loanAmount: number;
+  renewalDate: string;
+  daysOverdue: number;
+  bankName: string | null;
+}
+
 export const dashboardApi = {
   summary: (branchId: number) =>
     api.get<DashboardSummary>(withBranch('/dashboard/summary', branchId)),
+  today: (branchId: number) => api.get<CounterToday>(withBranch('/dashboard/today', branchId)),
+  charts: (branchId: number) =>
+    api.get<{
+      newLoans: { label: string; amount: number; count: number }[];
+      interest: { label: string; amount: number }[];
+      status: { key: string; count: number }[];
+      byItem: { label: string; count: number }[];
+    }>(withBranch('/dashboard/charts', branchId)),
+  attention: (branchId: number, tab: AttentionTab, limit = 5) =>
+    api.get<{ counts: Record<AttentionTab, number>; rows: AttentionRow[] }>(
+      withBranch(`/dashboard/attention?tab=${tab}&limit=${limit}`, branchId)
+    ),
+  remind: (branchId: number, body: { tab?: Exclude<AttentionTab, 'bank'>; loanId?: number }) =>
+    api.post<{ queued: number; skipped: number }>(withBranch('/dashboard/attention/remind', branchId), body),
 };
 
 export interface InterestResult {
@@ -261,6 +299,8 @@ export interface RenewLoanInput {
   loanDate: string;
   interestDisAmt?: number;
   securityPin: string;
+  /** Lending above the LTV cap, with the reason (needs approval unless owner / branch manager). */
+  ltvOverride?: { reason: string };
 }
 
 export interface RenewLoanResult {

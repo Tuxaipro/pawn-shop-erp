@@ -1,0 +1,324 @@
+// Control plane database (Cyberzio's business). Separate from the shops' ERP database.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Team ───────────────────────────────────────────────────────────────────
+
+model AdminUser {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique @db.VarChar(200)
+  name         String    @db.VarChar(120)
+  passwordHash String    @map("password_hash") @db.VarChar(100)
+  /// owner | sales | support | finance
+  role         String    @db.VarChar(20)
+  /// TOTP secret (base32), encrypted; null = 2-step sign-in off
+  totpSecret   String?   @map("totp_secret") @db.Text
+  totpEnabled  Boolean   @default(false) @map("totp_enabled")
+  isActive     Boolean   @default(true) @map("is_active")
+  lastActiveAt DateTime? @map("last_active_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  audits AdminAudit[]
+  leads  Lead[]
+
+  @@map("admin_users")
+}
+
+model AdminAudit {
+  id        Int      @id @default(autoincrement())
+  adminId   Int?     @map("admin_id")
+  action    String   @db.VarChar(60)
+  entity    String   @db.VarChar(40)
+  entityId  String?  @map("entity_id") @db.VarChar(60)
+  details   Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  admin AdminUser? @relation(fields: [adminId], references: [id])
+
+  @@index([createdAt])
+  @@map("admin_audit")
+}
+
+// ─── Plans ──────────────────────────────────────────────────────────────────
+
+/// Versioned: editing a plan saves a new version; clients keep the version they bought.
+model Plan {
+  id               Int      @id @default(autoincrement())
+  code             String   @db.VarChar(30)
+  version          Int      @default(1)
+  name             String   @db.VarChar(60)
+  /// Monthly price for the included branches
+  basePrice        Int      @map("base_price")
+  includedBranches Int      @default(1) @map("included_branches")
+  extraBranchPrice Int      @default(0) @map("extra_branch_price")
+  /// null = unlimited
+  maxBranches      Int?     @map("max_branches")
+  maxStaff         Int?     @map("max_staff")
+  /// Yearly price = monthly x this, unless yearlyPrice is set
+  yearlyMonths     Int      @default(10) @map("yearly_months")
+  yearlyPrice      Int?     @map("yearly_price")
+  trialDays        Int      @default(0) @map("trial_days")
+  setupFee         Int      @default(0) @map("setup_fee")
+  features         Json
+  isCurrent        Boolean  @default(true) @map("is_current")
+  sortOrder        Int      @default(0) @map("sort_order")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  clients Client[]
+
+  @@unique([code, version])
+  @@map("plans")
+}
+
+// ─── Clients (shops) and their subscription ────────────────────────────────
+
+model Client {
+  id             Int       @id @default(autoincrement())
+  /// Also the shop id in the ERP and the subdomain
+  slug           String    @unique @db.VarChar(60)
+  shopName       String    @map("shop_name") @db.VarChar(200)
+  ownerName      String    @map("owner_name") @db.VarChar(200)
+  mobile         String    @unique @db.VarChar(15)
+  email          String    @db.VarChar(200)
+  state          String    @db.VarChar(40)
+  language       String    @default("en") @db.VarChar(5)
+  gstin          String?   @db.VarChar(15)
+  /// saas | onprem
+  deployment     String    @default("saas") @db.VarChar(10)
+  /// pending_payment | provisioning | active | past_due | read_only | suspended | cancelled
+  status         String    @default("pending_payment") @db.VarChar(20)
+  erpTenantId    Int?      @map("erp_tenant_id")
+  notes          String    @default("") @db.Text
+  // signup (cleared after provisioning)
+  passwordHash   String?   @map("password_hash") @db.VarChar(100)
+  signupToken    String?   @unique @map("signup_token") @db.VarChar(60)
+  resumeSentAt   DateTime? @map("resume_sent_at")
+  resumeCount    Int       @default(0) @map("resume_count")
+  // subscription
+  planId         Int?      @map("plan_id")
+  cycle          String    @default("monthly") @db.VarChar(10)
+  branches       Int       @default(1)
+  addons         Json?
+  creditBalance  Int       @default(0) @map("credit_balance")
+  periodStart    DateTime? @map("period_start") @db.Date
+  nextChargeOn   DateTime? @map("next_charge_on") @db.Date
+  /// Branch changes during the period, charged or credited at the next debit (₹)
+  pendingAdjustment Int    @default(0) @map("pending_adjustment")
+  graceUntil     DateTime? @map("grace_until") @db.Date
+  // AutoPay mandate on the gateway
+  gateway        String?   @db.VarChar(20)
+  gatewayCustomerId String? @map("gateway_customer_id") @db.VarChar(80)
+  mandateId      String?   @map("mandate_id") @db.VarChar(80)
+  /// none | pending | active | paused | revoked | expired | failed
+  mandateStatus  String    @default("none") @map("mandate_status") @db.VarChar(12)
+  mandateMax     Int?      @map("mandate_max")
+  mandateExpiry  DateTime? @map("mandate_expiry") @db.Date
+  migrationSource String?  @map("migration_source") @db.VarChar(30)
+  leadId         Int?      @unique @map("lead_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  activatedAt    DateTime? @map("activated_at")
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  plan       Plan?       @relation(fields: [planId], references: [id])
+  lead       Lead?       @relation(fields: [leadId], references: [id])
+  receipts   Receipt[]
+  migrations Migration[]
+  usage      UsageSnapshot[]
+
+  @@index([status])
+  @@index([nextChargeOn])
+  @@map("clients")
+}
+
+/// One bill: a period's subscription, a first payment, a migration fee or a one-time link.
+/// The receipt number is the idempotency key with the gateway, so a retry never double-charges.
+model Receipt {
+  id            Int       @id @default(autoincrement())
+  number        String    @unique @db.VarChar(20)
+  clientId      Int       @map("client_id")
+  /// first | renewal | adjustment | migration | manual
+  kind          String    @db.VarChar(12)
+  description   String    @db.VarChar(300)
+  lines         Json
+  amount        Int
+  /// scheduled | notice_sent | charging | paid | failed | cancelled | refunded
+  status        String    @default("scheduled") @db.VarChar(12)
+  dueOn         DateTime  @map("due_on") @db.Date
+  periodStart   DateTime? @map("period_start") @db.Date
+  periodEnd     DateTime? @map("period_end") @db.Date
+  noticeSentAt  DateTime? @map("notice_sent_at")
+  attempts      Int       @default(0)
+  nextRetryOn   DateTime? @map("next_retry_on") @db.Date
+  failureReason String?   @map("failure_reason") @db.VarChar(300)
+  /// mandate | link | manual
+  method        String?   @db.VarChar(10)
+  gateway       String?   @db.VarChar(20)
+  gatewayRef    String?   @map("gateway_ref") @db.VarChar(100)
+  payLinkUrl    String?   @map("pay_link_url") @db.VarChar(500)
+  paidAt        DateTime? @map("paid_at")
+  /// Manual payments (bank transfer, cheque): who recorded it
+  recordedBy    Int?      @map("recorded_by")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  client Client @relation(fields: [clientId], references: [id])
+
+  @@index([clientId, dueOn])
+  @@index([status, dueOn])
+  @@map("receipts")
+}
+
+/// Webhook events, stored once by the gateway's event id (idempotency).
+model GatewayEvent {
+  id         Int      @id @default(autoincrement())
+  gateway    String   @db.VarChar(20)
+  eventId    String   @map("event_id") @db.VarChar(120)
+  type       String   @db.VarChar(80)
+  payload    Json
+  handled    Boolean  @default(false)
+  error      String?  @db.VarChar(500)
+  receivedAt DateTime @default(now()) @map("received_at")
+
+  @@unique([gateway, eventId])
+  @@map("gateway_events")
+}
+
+/// Razorpay / Cashfree switches and keys (secrets encrypted with DATA_ENCRYPTION_KEY).
+model GatewayConfig {
+  gateway        String    @id @db.VarChar(20)
+  enabled        Boolean   @default(false)
+  isDefault      Boolean   @default(false) @map("is_default")
+  /// test | live
+  environment    String    @default("test") @db.VarChar(5)
+  keyId          String?   @map("key_id") @db.VarChar(120)
+  keySecretEnc   String?   @map("key_secret_enc") @db.Text
+  webhookSecretEnc String? @map("webhook_secret_enc") @db.Text
+  lastWebhookAt  DateTime? @map("last_webhook_at")
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  @@map("gateway_configs")
+}
+
+// ─── CRM ────────────────────────────────────────────────────────────────────
+
+model Lead {
+  id           Int       @id @default(autoincrement())
+  name         String    @db.VarChar(120)
+  shopName     String    @map("shop_name") @db.VarChar(200)
+  mobile       String    @db.VarChar(15)
+  email        String?   @db.VarChar(200)
+  state        String?   @db.VarChar(40)
+  branches     Int       @default(1)
+  /// website | whatsapp | phone | referral | other
+  source       String    @default("website") @db.VarChar(20)
+  /// new | contacted | demo_scheduled | demo_done | won | lost
+  stage        String    @default("new") @db.VarChar(20)
+  ownerId      Int?      @map("owner_id")
+  bestTime     String?   @map("best_time") @db.VarChar(40)
+  nextAction   String?   @map("next_action") @db.VarChar(200)
+  nextActionOn DateTime? @map("next_action_on") @db.Date
+  demoAt       DateTime? @map("demo_at")
+  expectedPlan String?   @map("expected_plan") @db.VarChar(30)
+  lostReason   String?   @map("lost_reason") @db.VarChar(200)
+  message      String?   @db.Text
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at")
+  stageChangedAt DateTime @default(now()) @map("stage_changed_at")
+
+  owner      AdminUser?     @relation(fields: [ownerId], references: [id])
+  activities LeadActivity[]
+  client     Client?
+
+  @@index([stage])
+  @@index([mobile])
+  @@map("leads")
+}
+
+model LeadActivity {
+  id        Int      @id @default(autoincrement())
+  leadId    Int      @map("lead_id")
+  adminId   Int?     @map("admin_id")
+  /// note | call | whatsapp | stage | demo
+  kind      String   @db.VarChar(20)
+  text      String   @db.VarChar(1000)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
+  @@map("lead_activities")
+}
+
+// ─── Delivery ───────────────────────────────────────────────────────────────
+
+model Migration {
+  id          Int       @id @default(autoincrement())
+  clientId    Int       @map("client_id")
+  /// excel | other_software | legacy_dump | cyberzio_legacy
+  source      String    @db.VarChar(30)
+  fee         Int
+  feePaid     Boolean   @default(false) @map("fee_paid")
+  /// waiting_payment | waiting_data | trial_import | owner_signoff | completed | cancelled
+  stage       String    @default("waiting_data") @db.VarChar(20)
+  ownerId     Int?      @map("owner_id")
+  dueOn       DateTime? @map("due_on") @db.Date
+  reconciliation String? @db.VarChar(500)
+  trialRuns   Int       @default(0) @map("trial_runs")
+  signedOffAt DateTime? @map("signed_off_at")
+  notes       String    @default("") @db.Text
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  client Client @relation(fields: [clientId], references: [id])
+
+  @@index([stage])
+  @@map("migrations")
+}
+
+/// Daily counts pulled from each shop's ERP.
+model UsageSnapshot {
+  id        Int      @id @default(autoincrement())
+  clientId  Int      @map("client_id")
+  takenOn   DateTime @map("taken_on") @db.Date
+  branches  Int
+  staff     Int
+  openLoans Int      @map("open_loans")
+  customers Int
+  whatsapp  Int
+  upi       Int      @default(0)
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, takenOn])
+  @@map("usage_snapshots")
+}
+
+// ─── Signup codes ───────────────────────────────────────────────────────────
+
+model OtpCode {
+  id        Int       @id @default(autoincrement())
+  mobile    String    @db.VarChar(15)
+  /// signup | signin
+  purpose   String    @db.VarChar(10)
+  codeHash  String    @map("code_hash") @db.VarChar(64)
+  attempts  Int       @default(0)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([mobile, createdAt])
+  @@map("otp_codes")
+}
+
+model Counter {
+  key   String @id @db.VarChar(40)
+  value Int    @default(0)
+
+  @@map("counters")
+}

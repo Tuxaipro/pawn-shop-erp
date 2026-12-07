@@ -1,3 +1,5 @@
+import { formatDateOnly } from '../../lib/loan-dates.js';
+import { requireTenantId } from '../../lib/tenant-context.js';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma.js';
 import {
@@ -5,8 +7,9 @@ import {
   buildKycKey,
   deleteFile,
   saveFile,
-  toPublicUrl,
+  getFileUrl,
 } from '../../lib/storage.js';
+import { aadhaarColumns, decryptField, maskAadhaar } from '../../lib/crypto.js';
 import { AppError } from '../../shared/errors.js';
 import { logCustomerActivity } from './customer.activity.js';
 import type { CreateCustomerInput, UpdateCustomerInput } from './customer.schema.js';
@@ -15,8 +18,19 @@ const CUSTOMER_ID_START = Number(process.env.CUSTOMER_ID_START ?? 1000);
 
 type CustomerRow = Prisma.CustomerGetPayload<{ include: { kycDocuments: true } }>;
 
-function serializeCustomer(row: CustomerRow) {
-  const photoUrl = row.photoImage ? toPublicUrl(row.photoImage) : null;
+async function serializeCustomer(row: CustomerRow) {
+  const photoUrl = row.photoImage ? await getFileUrl(row.photoImage) : null;
+  const kycDocuments = await Promise.all(
+    row.kycDocuments.map(async (d) => ({
+      id: Number(d.id),
+      documentType: d.documentType,
+      fileName: d.fileName,
+      mimeType: d.mimeType,
+      fileSize: d.fileSize,
+      fileUrl: await getFileUrl(d.filePath),
+      uploadedOn: d.uploadedOn.toISOString(),
+    }))
+  );
   return {
     id: Number(row.id),
     customerId: Number(row.customerId),
@@ -33,7 +47,12 @@ function serializeCustomer(row: CustomerRow) {
     state: row.state,
     country: row.country,
     pinCode: row.pinCode,
-    aadhaarNo: row.aadhaarNo,
+    // The full Aadhaar number is never returned; see revealAadhaar().
+    aadhaarNo: '',
+    aadhaarMasked: maskAadhaar(row.aadhaarLast4),
+    hasAadhaar: !!row.aadhaarEnc,
+    whatsappOptIn: row.whatsappOptIn,
+    whatsappOptInAt: row.whatsappOptInAt?.toISOString() ?? null,
     panNo: row.panNo,
     occupation: row.occupation,
     nomineeName: row.nomineeName,
@@ -47,15 +66,7 @@ function serializeCustomer(row: CustomerRow) {
     blacklistedAt: row.blacklistedAt?.toISOString() ?? null,
     preferredLanguage: row.preferredLanguage,
     isDeleted: row.isDeleted,
-    kycDocuments: row.kycDocuments.map((d) => ({
-      id: Number(d.id),
-      documentType: d.documentType,
-      fileName: d.fileName,
-      mimeType: d.mimeType,
-      fileSize: d.fileSize,
-      fileUrl: toPublicUrl(d.filePath),
-      uploadedOn: d.uploadedOn.toISOString(),
-    })),
+    kycDocuments,
     createdOn: row.createdOn.toISOString(),
     updatedOn: row.updatedOn.toISOString(),
   };
@@ -73,14 +84,30 @@ const TRACKED_FIELDS = [
   'city',
   'state',
   'pinCode',
-  'aadhaarNo',
   'panNo',
   'occupation',
 ] as const;
 
+/** Aadhaar columns for a create/update: replace when a number is given, clear on request, else keep. */
+function aadhaarDataFromInput(input: CreateCustomerInput | UpdateCustomerInput) {
+  if (input.aadhaarNo) return aadhaarColumns(input.aadhaarNo);
+  if (input.clearAadhaar) return aadhaarColumns('');
+  return {};
+}
+
+function optInDataFromInput(
+  input: CreateCustomerInput | UpdateCustomerInput,
+  existing?: { whatsappOptIn: boolean }
+) {
+  if (input.whatsappOptIn === undefined || input.whatsappOptIn === existing?.whatsappOptIn) return {};
+  return input.whatsappOptIn
+    ? { whatsappOptIn: true, whatsappOptInAt: new Date(), whatsappOptInSource: 'counter' }
+    : { whatsappOptIn: false, whatsappOptInAt: null, whatsappOptInSource: null };
+}
+
 function customerDataFromInput(
   input: CreateCustomerInput | UpdateCustomerInput,
-  existing?: { isBlacklisted: boolean; blacklistedAt: Date | null }
+  existing?: { isBlacklisted: boolean; blacklistedAt: Date | null; whatsappOptIn: boolean }
 ) {
   const isBlacklisted = input.isBlacklisted ?? false;
   const blacklistReason = isBlacklisted ? (input.blacklistReason?.trim() ?? '') : '';
@@ -102,7 +129,9 @@ function customerDataFromInput(
     state: input.state ?? '',
     country: input.country ?? 'India',
     pinCode: input.pinCode ?? '',
-    aadhaarNo: input.aadhaarNo ?? '',
+    ...aadhaarDataFromInput(input),
+    ...optInDataFromInput(input, existing),
+    ...(input.preferredLanguage ? { preferredLanguage: input.preferredLanguage } : {}),
     panNo: input.panNo ?? '',
     occupation: input.occupation ?? '',
     nomineeName: input.nomineeName ?? '',
@@ -127,6 +156,10 @@ function describeFieldChanges(
     const next = String(input[field] ?? '');
     if (prev !== next) changes.push(field);
   }
+  if (input.aadhaarNo || (input.clearAadhaar && existing.aadhaarEnc)) changes.push('aadhaar');
+  if (input.whatsappOptIn !== undefined && input.whatsappOptIn !== existing.whatsappOptIn) {
+    changes.push('whatsappOptIn');
+  }
   return changes;
 }
 
@@ -142,8 +175,13 @@ export async function listCustomers(params: {
   search?: string;
   mobile?: string;
   blacklisted?: boolean;
+  filter?: 'open_loans' | 'kyc_incomplete' | 'watchlist' | 'no_whatsapp';
 }) {
   const where: Prisma.CustomerWhereInput = { isDeleted: false };
+  if (params.filter === 'open_loans') where.loans = { some: { isSettled: 0 } };
+  if (params.filter === 'kyc_incomplete') where.AND = [{ aadhaarLast4: '' }, { OR: [{ aadhaarEnc: null }, { aadhaarEnc: '' }] }];
+  if (params.filter === 'watchlist') where.isBlacklisted = true;
+  if (params.filter === 'no_whatsapp') where.whatsappOptIn = false;
   if (params.search) {
     where.OR = [
       { name: { contains: params.search, mode: 'insensitive' } },
@@ -165,8 +203,27 @@ export async function listCustomers(params: {
     prisma.customer.count({ where }),
   ]);
 
+  // Open pledges and last visit (latest loan date) for the list columns.
+  const ids = items.map((c) => c.id);
+  const [openRows, lastRows] = ids.length
+    ? await Promise.all([
+        prisma.loan.groupBy({ by: ['customerId'], where: { customerId: { in: ids }, isSettled: 0 }, _count: { _all: true }, _sum: { loanAmount: true } }),
+        prisma.loan.groupBy({ by: ['customerId'], where: { customerId: { in: ids } }, _max: { loanDate: true } }),
+      ])
+    : [[], []];
+  const openMap = new Map(openRows.map((r) => [r.customerId, { n: r._count._all, amount: Number(r._sum.loanAmount ?? 0) }]));
+  const lastMap = new Map(lastRows.map((r) => [r.customerId, r._max.loanDate]));
+
   return {
-    items: items.map(serializeCustomer),
+    items: await Promise.all(
+      items.map(async (c) => ({
+        ...(await serializeCustomer(c)),
+        openLoans: openMap.get(c.id)?.n ?? 0,
+        openAmount: openMap.get(c.id)?.amount ?? 0,
+        lastVisit: lastMap.get(c.id) ? formatDateOnly(lastMap.get(c.id)!) : null,
+        kycComplete: !!(c.aadhaarLast4 || c.aadhaarEnc),
+      }))
+    ),
     pagination: {
       page: params.page,
       limit: params.limit,
@@ -192,7 +249,7 @@ export async function searchCustomers(q: string, limit: number) {
     orderBy: { name: 'asc' },
   });
 
-  return items.map((c) => ({
+  return Promise.all(items.map(async (c) => ({
     id: Number(c.id),
     customerId: Number(c.customerId),
     label:
@@ -202,9 +259,9 @@ export async function searchCustomers(q: string, limit: number) {
     name: c.name,
     fatherHusbandName: c.fatherHusbandName,
     mobileNo: c.mobileNo,
-    photoUrl: c.photoImage ? toPublicUrl(c.photoImage) : null,
+    photoUrl: c.photoImage ? await getFileUrl(c.photoImage) : null,
     isBlacklisted: c.isBlacklisted,
-  }));
+  })));
 }
 
 export async function getCustomerById(id: number) {
@@ -345,7 +402,7 @@ export async function uploadCustomerPhoto(
   });
   if (!existing) throw new AppError(404, 'CUSTOMER_NOT_FOUND', 'Customer not found');
 
-  const key = buildCustomerPhotoKey(id, file.mimetype);
+  const key = buildCustomerPhotoKey(id, file.mimetype, requireTenantId());
   if (existing.photoImage) await deleteFile(existing.photoImage);
   await saveFile(file.buffer, file.mimetype, key);
 
@@ -371,7 +428,7 @@ export async function uploadKycDocument(
   });
   if (!existing) throw new AppError(404, 'CUSTOMER_NOT_FOUND', 'Customer not found');
 
-  const key = buildKycKey(id, documentType, file.mimetype);
+  const key = buildKycKey(id, documentType, file.mimetype, requireTenantId());
   await saveFile(file.buffer, file.mimetype, key);
 
   await prisma.customerKycDocument.create({
@@ -457,4 +514,18 @@ export async function getOverdueCustomerAddresses() {
     address1: r.customer.address1,
     mobileNo: r.customer.mobileNo,
   }));
+}
+
+/**
+ * Full Aadhaar number, for KYC verification or statutory export only.
+ * Every call is written to the audit log by the route.
+ */
+export async function revealAadhaar(id: number) {
+  const row = await prisma.customer.findFirst({
+    where: { id: BigInt(id), isDeleted: false },
+    select: { id: true, aadhaarEnc: true },
+  });
+  if (!row) throw new AppError(404, 'CUSTOMER_NOT_FOUND', 'Customer not found');
+  if (!row.aadhaarEnc) throw new AppError(404, 'AADHAAR_NOT_SET', 'No Aadhaar number on file');
+  return { aadhaarNo: decryptField(row.aadhaarEnc) };
 }

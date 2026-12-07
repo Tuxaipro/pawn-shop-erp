@@ -27,7 +27,42 @@ export interface EligibleLoanItem {
   commodityTypeId: number;
 }
 
+export interface BankBatch {
+  id: number;
+  bankName: string;
+  bankLoanNo: string;
+  amount: number;
+  balance: number;
+  ratePercent: number;
+  pledgeDate: string;
+  closedDate: string | null;
+  status: 'open' | 'closed';
+  pledges: number;
+  openPledges: number;
+}
+
+export interface BankBatchDetail extends BankBatch {
+  deposits: Array<{
+    id: number;
+    loanId: number;
+    invoiceNo: number;
+    customerName: string;
+    depositAmount: number;
+    releasedAmount: number;
+    isBankSettled: boolean;
+    closingDate: string | null;
+  }>;
+}
+
 export const bankLoansApi = {
+  batches: (branchId: number, status?: 'open' | 'closed') =>
+    api.get<BankBatch[]>(withBranch(`/repledges/batches${status ? `?status=${status}` : ''}`, branchId)),
+  batch: (id: number, branchId: number) => api.get<BankBatchDetail>(withBranch(`/repledges/batches/${id}`, branchId)),
+  releaseFromBatch: (
+    id: number,
+    branchId: number,
+    data: { depositIds: number[]; amountRepaid: number; releaseDate: string; securityPin: string }
+  ) => api.post<BankBatchDetail>(withBranch(`/repledges/batches/${id}/release`, branchId), data),
   list: (
     branchId: number,
     params: {
@@ -81,6 +116,7 @@ export const bankLoansApi = {
       bankName: string;
       depositDate: string;
       receiptNo?: string;
+      ratePercent?: number;
       items: Array<{ loanId: number; depositAmount: number }>;
     }
   ) =>

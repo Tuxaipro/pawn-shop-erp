@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { loansApi } from '../../api/loans';
 import { useBranch } from '../../context/BranchContext';
 import { PageHeader } from '../../components/PageHeader';
-import { LoanForm } from './LoanForm';
+import { LoanForm, toItemInput } from './LoanForm';
 
 export function LoanCreatePage() {
   const { t } = useTranslation(['loan', 'common']);
@@ -35,7 +35,7 @@ export function LoanCreatePage() {
         loanCondition: reloan.previousLoan.loanCondition,
         loanCustomerType: reloan.previousLoan.loanCustomerType,
         loanAmount: reloan.suggestedLoanAmount ?? undefined,
-        items: reloan.prefillItems,
+        items: reloan.prefillItems.map(toItemInput),
       }
     : { loanDate: options.defaultLoanDate, customerId };
 

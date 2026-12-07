@@ -1,28 +1,26 @@
 import { cn } from '../../lib/cn';
 
+/** Pill badges from the redesign. Legacy names (open/closed/…) map onto the new tones. */
 const styles: Record<string, string> = {
-  open: 'bg-emerald-500/10 text-emerald-700 ring-emerald-600/20',
-  closed: 'bg-zinc-500/10 text-zinc-600 ring-zinc-500/20',
-  renewed: 'bg-amber-500/10 text-amber-800 ring-amber-600/20',
-  soon: 'bg-zinc-500/10 text-zinc-600 ring-zinc-500/20',
-  dark: 'bg-white/10 text-zinc-400 ring-white/10',
-  danger: 'bg-red-500/10 text-red-700 ring-red-600/20',
+  green: 'bg-[#E3F2E9] text-[#1E5E38]',
+  amber: 'bg-[#FBF3DF] text-[#6B4800]',
+  red: 'bg-[#FBE4DF] text-[#8F2D1F]',
+  grey: 'bg-[#EEF1F5] text-[#3B4558]',
+  blue: 'bg-[#E3EEF9] text-[#1F4E86]',
+  purple: 'bg-[#EDE4F7] text-[#4B2A7A]',
+  open: 'bg-[#E3F2E9] text-[#1E5E38]',
+  renewed: 'bg-[#FBF3DF] text-[#6B4800]',
+  danger: 'bg-[#FBE4DF] text-[#8F2D1F]',
+  closed: 'bg-[#EEF1F5] text-[#3B4558]',
+  soon: 'bg-[#E3EEF9] text-[#1F4E86]',
+  dark: 'bg-white/10 text-[#C8D0DE]',
 };
 
-export function Badge({
-  variant = 'soon',
-  children,
-}: {
-  variant?: keyof typeof styles;
-  children: React.ReactNode;
-}) {
+export type BadgeVariant = keyof typeof styles;
+
+export function Badge({ variant = 'grey', children, className }: { variant?: BadgeVariant; children: React.ReactNode; className?: string }) {
   return (
-    <span
-      className={cn(
-        'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
-        styles[variant] ?? styles.soon
-      )}
-    >
+    <span className={cn('inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs leading-none font-bold', styles[variant] ?? styles.grey, className)}>
       {children}
     </span>
   );

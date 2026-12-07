@@ -1,8 +1,12 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { todayInIndia } from '../../lib/todayIndia';
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { customersApi, type Customer } from '../../api/customers';
+import { ApiError, isApprovalPending } from '../../api/client';
 import { loansApi, type LoanFormData, type LoanItemInput } from '../../api/loans';
+import { useAuth } from '../../context/AuthContext';
 import { useBranch } from '../../context/BranchContext';
 import { useToast } from '../../context/ToastContext';
 import { amountInWords, formatAmountInWords } from '../../lib/amountInWords';
@@ -12,6 +16,8 @@ import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { Card, CardTitle } from '../../components/ui/Card';
 import { Field, Input, Label, RequiredLabel, Select } from '../../components/ui/Input';
+
+const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 
 function CustomerSummary({
   customer,
@@ -63,15 +69,56 @@ const emptyItem = (commodityType: LoanFormData['commodityType'] = 'gold'): LoanI
   itemId: 0,
   purityId: commodityType === 'gold' ? 1 : 0,
   noOfItems: 1,
+  grossWeight: 0,
+  stoneWeight: 0,
+  wastageWeight: 0,
   netWeight: 0,
 });
+
+/** Net = Gross − Stone − Wastage, to 3 decimals (the server repeats this). */
+export function netOf(item: Pick<LoanItemInput, 'grossWeight' | 'stoneWeight' | 'wastageWeight'>): number {
+  const net = (Number(item.grossWeight) || 0) - (Number(item.stoneWeight) || 0) - (Number(item.wastageWeight) || 0);
+  return Math.round(net * 1000) / 1000;
+}
+
+/** Older data has only a net weight: show it as gross with no stone or wastage. */
+export function toItemInput(i: {
+  subCategoryId: number;
+  itemId: number;
+  purityId: number;
+  noOfItems: number;
+  netWeight: number;
+  grossWeight?: number;
+  stoneWeight?: number;
+  wastageWeight?: number;
+}): LoanItemInput {
+  const grossWeight = i.grossWeight && i.grossWeight > 0 ? i.grossWeight : i.netWeight;
+  const item = {
+    subCategoryId: i.subCategoryId,
+    itemId: i.itemId,
+    purityId: i.purityId,
+    noOfItems: i.noOfItems,
+    grossWeight,
+    stoneWeight: i.stoneWeight ?? 0,
+    wastageWeight: i.wastageWeight ?? 0,
+    netWeight: 0,
+  };
+  return { ...item, netWeight: netOf(item) };
+}
+
+function weightError(item: LoanItemInput): string | null {
+  if (!(item.grossWeight > 0)) return null;
+  if (item.stoneWeight < 0 || item.wastageWeight < 0) return 'negative';
+  if (netOf(item) <= 0) return 'too_much';
+  return null;
+}
 
 function isItemRowComplete(
   item: LoanItemInput,
   commodityType: LoanFormData['commodityType']
 ): boolean {
   const base =
-    item.subCategoryId > 0 && item.itemId > 0 && item.noOfItems > 0 && item.netWeight > 0;
+    item.subCategoryId > 0 && item.itemId > 0 && item.noOfItems > 0 && netOf(item) > 0;
   if (commodityType === 'silver') return base;
   return base && item.purityId > 0;
 }
@@ -88,6 +135,10 @@ export function LoanForm({ initial, submitLabel, requirePin, onSubmit, onCancel 
   const { t, i18n } = useTranslation(['loan', 'customer', 'common']);
   const toast = useToast();
   const { branchId } = useBranch();
+  const { user } = useAuth();
+  const canOverrideLtv = user?.role === 'SUPER_ADMIN' || user?.role === 'BRANCH_MANAGER';
+  const [ltvBlocked, setLtvBlocked] = useState<{ eligibleAmount: number; capPercent: number } | null>(null);
+  const [overrideReason, setOverrideReason] = useState('');
   const [customerQuery, setCustomerQuery] = useState('');
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(
     initial?.customerId ?? null
@@ -95,7 +146,7 @@ export function LoanForm({ initial, submitLabel, requirePin, onSubmit, onCancel 
   const [form, setForm] = useState<LoanFormData>({
     customerId: initial?.customerId ?? 0,
     invoiceNo: initial?.invoiceNo ?? 0,
-    loanDate: initial?.loanDate ?? new Date().toISOString().slice(0, 10),
+    loanDate: initial?.loanDate ?? todayInIndia(),
     commodityType: initial?.commodityType ?? 'gold',
     loanCondition: initial?.loanCondition ?? 'general',
     loanConditionDeadlineMonth: initial?.loanConditionDeadlineMonth,
@@ -108,12 +159,24 @@ export function LoanForm({ initial, submitLabel, requirePin, onSubmit, onCancel 
         : initial?.loanAmountWords
           ? formatAmountInWords(initial.loanAmountWords)
           : '',
-    items: initial?.items?.length ? initial.items : [emptyItem(initial?.commodityType ?? 'gold')],
+    items: initial?.items?.length ? initial.items.map(toItemInput) : [emptyItem(initial?.commodityType ?? 'gold')],
   });
   const [interest, setInterest] = useState(initial?.interest ?? 0);
   const [securityPin, setSecurityPin] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  // F9 saves (and prints, on the create screen), as in the redesign.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'F9') {
+        e.preventDefault();
+        formRef.current?.requestSubmit();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const [itemOptions, setItemOptions] = useState<
     Record<number, Array<{ id: number; name: string; nameEn: string; nameTa?: string }>>
   >({});
@@ -156,6 +219,7 @@ export function LoanForm({ initial, submitLabel, requirePin, onSubmit, onCancel 
     t(`condition.time_${code}` as 'condition.time_week');
 
   const setLoanAmount = (loanAmount: number) => {
+    setLtvBlocked(null);
     setForm((prev) => ({
       ...prev,
       loanAmount,
@@ -166,9 +230,11 @@ export function LoanForm({ initial, submitLabel, requirePin, onSubmit, onCancel 
   const updateItem = (index: number, patch: Partial<LoanItemInput>) => {
     setForm((prev) => {
       const items = [...prev.items];
-      items[index] = { ...items[index], ...patch };
+      const next = { ...items[index], ...patch };
+      items[index] = { ...next, netWeight: netOf(next) };
       return { ...prev, items };
     });
+    setLtvBlocked(null);
   };
 
   const loadSubItems = async (
@@ -226,11 +292,33 @@ export function LoanForm({ initial, submitLabel, requirePin, onSubmit, onCancel 
     }
   }, [form.loanAmount, calculatedInterest]);
 
+  const valuationItems = form.items.filter((item) => netOf(item) > 0 && (form.commodityType === 'silver' || item.purityId > 0));
+  const { data: valuation } = useQuery({
+    queryKey: ['loans', 'valuation', branchId, form.loanDate, form.commodityType, form.loanAmount, valuationItems],
+    queryFn: () =>
+      loansApi.valuation(branchId, {
+        loanDate: form.loanDate,
+        commodityType: form.commodityType,
+        loanAmount: form.loanAmount > 0 ? form.loanAmount : undefined,
+        items: valuationItems,
+      }),
+    enabled: valuationItems.length > 0,
+    staleTime: 0,
+  });
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
     if (!selectedCustomerId) {
       setError(t('errors.select_customer'));
+      return;
+    }
+    if (form.items.some((item) => weightError(item))) {
+      setError(t('errors.weight_invalid'));
+      return;
+    }
+    if (ltvBlocked && overrideReason.trim().length < 5) {
+      setError(t('valuation.override_reason_required'));
       return;
     }
     setSaving(true);
@@ -242,38 +330,51 @@ export function LoanForm({ initial, submitLabel, requirePin, onSubmit, onCancel 
           ...item,
           purityId: form.commodityType === 'silver' ? 0 : item.purityId,
         })),
+        ...(ltvBlocked ? { ltvOverride: { reason: overrideReason.trim() } } : {}),
         securityPin: requirePin ? securityPin : undefined,
         interest: requirePin ? interest : undefined,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common:errors.save_failed'));
+      if (isApprovalPending(err)) return; // the app shows "sent for approval" and opens Approvals
+      if (err instanceof ApiError && err.code === 'LTV_EXCEEDED') {
+        const d = err.details as { eligibleAmount: number; capPercent: number };
+        setLtvBlocked(d);
+        setError(
+          canOverrideLtv
+            ? t('valuation.exceeded_can_override', { eligible: d.eligibleAmount.toLocaleString('en-IN'), cap: d.capPercent })
+            : t('valuation.exceeded_request', { eligible: d.eligibleAmount.toLocaleString('en-IN'), cap: d.capPercent })
+        );
+      } else if (err instanceof ApiError && err.code === 'RATE_MISSING') {
+        setError(t('valuation.rate_missing_submit'));
+      } else {
+        setError(err instanceof Error ? err.message : t('common:errors.save_failed'));
+      }
     } finally {
       setSaving(false);
     }
   };
 
-  const subCategories =
-    options?.subCategories.filter((s) =>
-      form.commodityType === 'gold' ? s.commodityTypeId === 1 : s.commodityTypeId === 2
-    ) ?? [];
+  // Gold/silver category ids differ per shop: match by the category code from form options.
+  const commodityId = options?.commodityTypes.find((c) => c.code === form.commodityType)?.id;
+  const subCategories = options?.subCategories.filter((s) => s.commodityTypeId === commodityId) ?? [];
 
-  const goldNetWt =
-    form.commodityType === 'gold'
-      ? form.items.reduce((sum, item) => sum + (Number(item.netWeight) || 0), 0)
-      : 0;
-  const silverNetWt =
-    form.commodityType === 'silver'
-      ? form.items.reduce((sum, item) => sum + (Number(item.netWeight) || 0), 0)
-      : 0;
+  const totalNet = Math.round(form.items.reduce((sum, item) => sum + Math.max(0, netOf(item)), 0) * 1000) / 1000;
+  const goldNetWt = form.commodityType === 'gold' ? totalNet : 0;
+  const silverNetWt = form.commodityType === 'silver' ? totalNet : 0;
 
   const isGold = form.commodityType === 'gold';
-  const collateralGrid = isGold
-    ? form.items.length > 1
-      ? 'grid grid-cols-[minmax(0,1.35fr)_minmax(0,1.35fr)_minmax(0,1fr)_4.25rem_4.75rem_auto] gap-3'
-      : 'grid grid-cols-[minmax(0,1.35fr)_minmax(0,1.35fr)_minmax(0,1fr)_4.25rem_4.75rem] gap-3'
-    : form.items.length > 1
-      ? 'grid grid-cols-[minmax(0,1.35fr)_minmax(0,1.35fr)_4.25rem_4.75rem_auto] gap-3'
-      : 'grid grid-cols-[minmax(0,1.35fr)_minmax(0,1.35fr)_4.25rem_4.75rem] gap-3';
+  // sub-category, item, [purity], qty, gross, stone, wastage, net, [remove]
+  // (full class strings so Tailwind can find them)
+  // Value of each item row (the valuation only covers rows with weights entered).
+  const valueByIndex: Array<number | null> = [];
+  {
+    let k = 0;
+    form.items.forEach((item, i) => {
+      const counted = netOf(item) > 0 && (form.commodityType === 'silver' || item.purityId > 0);
+      valueByIndex[i] = counted ? valuation?.items[k++]?.itemValue ?? null : null;
+    });
+  }
+
 
   const handleAddRow = () => {
     const incomplete = form.items.some((item) => !isItemRowComplete(item, form.commodityType));
@@ -285,11 +386,12 @@ export function LoanForm({ initial, submitLabel, requirePin, onSubmit, onCancel 
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} ref={formRef} className="space-y-4" data-testid="loan-form">
       {error && <Alert>{error}</Alert>}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(260px,1fr)_minmax(0,2fr)] xl:items-start">
-      <Card className="h-fit self-start p-4">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
+        <div className="min-w-0 space-y-4">
+      <Card className="p-4">
         <CardTitle>{t('sections.customer')}</CardTitle>
         <div className="mt-3 space-y-2">
           {!initial?.customerId && !selectedCustomerId && (
@@ -355,9 +457,9 @@ export function LoanForm({ initial, submitLabel, requirePin, onSubmit, onCancel 
         </div>
       </Card>
 
-      <Card className="p-4">
-        <CardTitle>{t('sections.loan_details')}</CardTitle>
-        <div className="mt-3 space-y-4">
+          <Card className="p-4">
+            <CardTitle>{t('sections.pledge_details')}</CardTitle>
+            <div className="mt-3 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t('fields.receipt_no')} required>
               <Input
@@ -474,6 +576,196 @@ export function LoanForm({ initial, submitLabel, requirePin, onSubmit, onCancel 
               </p>
             )}
           </div>
+            </div>
+          </Card>
+
+      <Card className="p-4" data-testid="items-card">
+        <div className="mb-3 flex items-center justify-between">
+          <CardTitle>{t('sections.items_pledged')}</CardTitle>
+          <span className="text-xs text-ink-2">{t('valuation.rate_of', { date: valuation?.rateDate ?? form.loanDate })}</span>
+        </div>
+        <div>
+          {form.items.map((item, index) => (
+            <div key={index} className={cn('space-y-2 py-3', index > 0 && 'border-t border-line')} data-testid={`item-row-${index}`}>
+              <div className={cn('grid gap-2', isGold ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+              <Select
+                aria-label={t('collateral.sub_category')}
+                className="min-w-0"
+                value={item.subCategoryId || ''}
+                onChange={(e) => {
+                  const subCategoryId = Number(e.target.value);
+                  updateItem(index, { subCategoryId, itemId: 0 });
+                  void loadSubItems(index, subCategoryId);
+                }}
+                required
+              >
+                <option value="">{t('common:select')}</option>
+                {subCategories.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {localizedName(s, i18n.language)}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                aria-label={t('collateral.item')}
+                className="min-w-0"
+                value={item.itemId || ''}
+                onChange={(e) => updateItem(index, { itemId: Number(e.target.value) })}
+                required
+              >
+                <option value="">{t('common:select')}</option>
+                {(itemOptions[index] ?? []).map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {localizedName(i, i18n.language)}
+                  </option>
+                ))}
+              </Select>
+              {isGold && (
+                <Select
+                  aria-label={t('collateral.purity')}
+                  className="min-w-0"
+                  value={item.purityId || ''}
+                  onChange={(e) => updateItem(index, { purityId: Number(e.target.value) })}
+                  required
+                >
+                  <option value="">{t('common:select')}</option>
+                  {options?.purities.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {i18n.language.startsWith('ta') ? p.nameTn || p.nameEn : p.nameEn}
+                    </option>
+                  ))}
+                </Select>
+              )}
+              </div>
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-[4rem_repeat(4,minmax(0,1fr))_6rem_auto] sm:items-start">
+              <Input
+                type="number"
+                min={1}
+                aria-label={t('collateral.qty')}
+                title={t('collateral.qty')}
+                value={item.noOfItems}
+                onChange={(e) => updateItem(index, { noOfItems: Number(e.target.value) })}
+                required
+              />
+              <Input
+                type="number"
+                step="0.001"
+                min="0.001"
+                inputMode="decimal"
+                aria-label={t('collateral.gross_wt')}
+                placeholder={t('collateral.gross_wt')}
+                value={item.grossWeight || ''}
+                onChange={(e) => updateItem(index, { grossWeight: Number(e.target.value) })}
+                required
+              />
+              <Input
+                type="number"
+                step="0.001"
+                min="0"
+                inputMode="decimal"
+                aria-label={t('collateral.stone_wt')}
+                value={item.stoneWeight || ''}
+                placeholder={t('collateral.stone_wt')}
+                onChange={(e) => updateItem(index, { stoneWeight: Number(e.target.value) })}
+              />
+              <Input
+                type="number"
+                step="0.001"
+                min="0"
+                inputMode="decimal"
+                aria-label={t('collateral.wastage_wt')}
+                value={item.wastageWeight || ''}
+                placeholder={t('collateral.wastage_wt')}
+                onChange={(e) => updateItem(index, { wastageWeight: Number(e.target.value) })}
+              />
+              <div>
+                <Input
+                  type="text"
+                  readOnly
+                  tabIndex={-1}
+                  aria-label={t('collateral.net_wt')}
+                  className={cn('bg-zinc-50 font-medium', weightError(item) && 'text-red-700 ring-red-300')}
+                  value={item.grossWeight > 0 ? netOf(item).toFixed(3) : ''}
+                  placeholder={t('collateral.net_wt')}
+                />
+                {weightError(item) && (
+                  <p className="mt-1 text-xs text-red-700">{t(`errors.weight_${weightError(item)}`)}</p>
+                )}
+              </div>
+              <span className="pt-2.5 text-right text-sm font-semibold tabular-nums sm:col-auto col-span-1" data-testid={`item-value-${index}`}>
+                {valueByIndex[index] != null ? inr(valueByIndex[index]!) : '—'}
+              </span>
+              {form.items.length > 1 && (
+                <Button
+                  type="button"
+                  variant="danger"
+                  onClick={() => update('items', form.items.filter((_, i) => i !== index))}
+                >
+                  {t('collateral.remove')}
+                </Button>
+              )}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-zinc-100 pt-4">
+          <div>
+            <button type="button" onClick={handleAddRow} className="text-sm font-semibold text-[#8A6100] hover:underline">
+              + {t('collateral.add_item')}
+            </button>
+            <p className="mt-2 text-xs text-ink-2">{t('collateral.net_hint')}</p>
+          </div>
+          {form.commodityType === 'gold' && (
+            <Field label={t('fields.gold_net_wt')} className="w-48">
+              <Input
+                type="text"
+                readOnly
+                className="bg-zinc-50"
+                value={goldNetWt > 0 ? goldNetWt.toFixed(3) : ''}
+                placeholder="—"
+              />
+            </Field>
+          )}
+          {form.commodityType === 'silver' && (
+            <Field label={t('fields.silver_net_wt')} className="w-48">
+              <Input
+                type="text"
+                readOnly
+                className="bg-zinc-50"
+                value={silverNetWt > 0 ? silverNetWt.toFixed(3) : ''}
+                placeholder="—"
+              />
+            </Field>
+          )}
+        </div>
+      </Card>        </div>
+
+        <aside className="space-y-4 xl:sticky xl:top-20" data-testid="loan-card">
+          <Card className="p-4">
+            <CardTitle>{t('sections.loan')}</CardTitle>
+            <dl className="mt-3 space-y-1.5 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-2">
+                  {t(form.commodityType === 'gold' ? 'summary.gold_value' : 'summary.silver_value', {
+                    weight: (form.commodityType === 'gold' ? goldNetWt : silverNetWt).toFixed(3),
+                  })}
+                </dt>
+                <dd className="font-semibold tabular-nums">{valuation?.marketValue != null ? inr(valuation.marketValue) : '—'}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-2">{t('summary.eligible', { cap: valuation?.ltv?.capPercent ?? '—' })}</dt>
+                <dd className="font-semibold tabular-nums">{valuation?.ltv ? inr(valuation.ltv.eligibleAmount) : '—'}</dd>
+              </div>
+            </dl>
+            {valuation && valuation.missingPurityIds.length > 0 && (
+              <p className="mt-2 rounded-lg bg-[#FBF3DF] px-3 py-2 text-xs text-[#6B4800]">
+                {t('valuation.rate_missing', { date: valuation.rateDate })}{' '}
+                <Link to="/masters/rates" className="font-semibold underline">
+                  {t('valuation.enter_rate')}
+                </Link>
+              </p>
+            )}
+            <div className="mt-4 space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t('fields.loan_amount')} required>
               <Input
@@ -503,144 +795,59 @@ export function LoanForm({ initial, submitLabel, requirePin, onSubmit, onCancel 
               placeholder={t('placeholders.amount_words')}
             />
           </Field>
-        </div>
-      </Card>
-      </div>
-
-      <Card className="p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <CardTitle>{t('sections.collateral')}</CardTitle>
-          <Button type="button" variant="secondary" onClick={handleAddRow}>
-            + {t('collateral.add_row')}
-          </Button>
-        </div>
-        <div>
-          <div className={cn(collateralGrid, 'mb-1.5 text-xs font-medium text-zinc-500')}>
-            <span>
-              <RequiredLabel required>{t('collateral.sub_category')}</RequiredLabel>
-            </span>
-            <span>
-              <RequiredLabel required>{t('collateral.item')}</RequiredLabel>
-            </span>
-            {isGold && (
-              <span>
-                <RequiredLabel required>{t('collateral.purity')}</RequiredLabel>
-              </span>
-            )}
-            <span>
-              <RequiredLabel required>{t('collateral.qty')}</RequiredLabel>
-            </span>
-            <span>
-              <RequiredLabel required>{t('collateral.net_wt')}</RequiredLabel>
-            </span>
-            {form.items.length > 1 && <span />}
-          </div>
-          {form.items.map((item, index) => (
-            <div
-              key={index}
-              className={cn(
-                collateralGrid,
-                'items-start',
-                index > 0 && 'border-t border-zinc-100 pt-2'
-              )}
-            >
-              <Select
-                className="min-w-0"
-                value={item.subCategoryId || ''}
-                onChange={(e) => {
-                  const subCategoryId = Number(e.target.value);
-                  updateItem(index, { subCategoryId, itemId: 0 });
-                  void loadSubItems(index, subCategoryId);
-                }}
-                required
-              >
-                <option value="">{t('common:select')}</option>
-                {subCategories.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {localizedName(s, i18n.language)}
-                  </option>
-                ))}
-              </Select>
-              <Select
-                className="min-w-0"
-                value={item.itemId || ''}
-                onChange={(e) => updateItem(index, { itemId: Number(e.target.value) })}
-                required
-              >
-                <option value="">{t('common:select')}</option>
-                {(itemOptions[index] ?? []).map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {localizedName(i, i18n.language)}
-                  </option>
-                ))}
-              </Select>
-              {isGold && (
-                <Select
-                  className="min-w-0"
-                  value={item.purityId || ''}
-                  onChange={(e) => updateItem(index, { purityId: Number(e.target.value) })}
-                  required
-                >
-                  <option value="">{t('common:select')}</option>
-                  {options?.purities.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {i18n.language.startsWith('ta') ? p.nameTn || p.nameEn : p.nameEn}
-                    </option>
-                  ))}
-                </Select>
-              )}
-              <Input
-                type="number"
-                min={1}
-                value={item.noOfItems}
-                onChange={(e) => updateItem(index, { noOfItems: Number(e.target.value) })}
-                required
-              />
-              <Input
-                type="number"
-                step="0.001"
-                min="0.001"
-                value={item.netWeight || ''}
-                onChange={(e) => updateItem(index, { netWeight: Number(e.target.value) })}
-                required
-              />
-              {form.items.length > 1 && (
-                <Button
-                  type="button"
-                  variant="danger"
-                  onClick={() => update('items', form.items.filter((_, i) => i !== index))}
-                >
-                  {t('collateral.remove')}
-                </Button>
-              )}
             </div>
-          ))}
-        </div>
-        <div className="mt-4 flex justify-end gap-3 border-t border-zinc-100 pt-4">
-          {form.commodityType === 'gold' && (
-            <Field label={t('fields.gold_net_wt')} className="w-48">
-              <Input
-                type="text"
-                readOnly
-                className="bg-zinc-50"
-                value={goldNetWt > 0 ? goldNetWt.toFixed(3) : ''}
-                placeholder="—"
-              />
-            </Field>
-          )}
-          {form.commodityType === 'silver' && (
-            <Field label={t('fields.silver_net_wt')} className="w-48">
-              <Input
-                type="text"
-                readOnly
-                className="bg-zinc-50"
-                value={silverNetWt > 0 ? silverNetWt.toFixed(3) : ''}
-                placeholder="—"
-              />
-            </Field>
-          )}
-        </div>
-      </Card>
+            {valuation?.ltv && form.loanAmount > 0 && (
+              <div className="mt-3" data-testid="ltv-meter">
+                <div className="flex justify-between text-sm">
+                  <span className="text-ink-2">{t('valuation.ltv')}</span>
+                  <span className={cn('font-semibold', valuation.ltv.exceedsCap && 'text-[#A23B2A]')}>
+                    {t('summary.ltv_of_limit', { pct: Math.round(valuation.ltv.ltvPercent ?? 0), cap: valuation.ltv.capPercent })}
+                  </span>
+                </div>
+                <div className="relative mt-1.5 h-2 rounded-full bg-page">
+                  <div
+                    className={cn('h-2 rounded-full', valuation.ltv.exceedsCap ? 'bg-[#A23B2A]' : 'bg-[#C9952B]')}
+                    style={{ width: `${Math.min(100, ((valuation.ltv.ltvPercent ?? 0) / Math.max(1, valuation.ltv.capPercent)) * 85)}%` }}
+                  />
+                  <div className="absolute top-[-3px] h-[14px] w-0.5 bg-ink" style={{ left: '85%' }} />
+                </div>
+              </div>
+            )}
+            <dl className="mt-4 space-y-1.5 border-t border-line pt-3 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-2">{t('summary.scheme')}</dt>
+                <dd className="text-right font-semibold">
+                  {t(`commodity.${form.commodityType}`)} · {t(`customer_type.${form.loanCustomerType}`)}
+                  {interest > 0 && ` · ${interest}% / ${t('summary.month')}`}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-2">{t('summary.interest_per_month')}</dt>
+                <dd className="font-semibold tabular-nums">{form.loanAmount > 0 && interest > 0 ? inr((form.loanAmount * interest) / 100) : '—'}</dd>
+              </div>
+            </dl>
+          </Card>
+
+      {ltvBlocked && (
+        <Card className="border-[#E3B54A] p-4">
+          <CardTitle>{t('valuation.override_title')}</CardTitle>
+          <p className="mt-1 text-sm text-zinc-600">
+            {t('valuation.override_help', {
+              eligible: ltvBlocked.eligibleAmount.toLocaleString('en-IN'),
+              cap: ltvBlocked.capPercent,
+            })}
+          </p>
+          <Field label={t('valuation.override_reason')} required className="mt-3">
+            <Input
+              value={overrideReason}
+              minLength={5}
+              maxLength={500}
+              onChange={(e) => setOverrideReason(e.target.value)}
+              placeholder={t('valuation.override_placeholder')}
+            />
+          </Field>
+        </Card>
+      )}
 
       {requirePin && (
         <Card className="p-4">
@@ -668,13 +875,16 @@ export function LoanForm({ initial, submitLabel, requirePin, onSubmit, onCancel 
         </Card>
       )}
 
-      <div className="flex justify-end gap-3">
-        <Button type="button" variant="secondary" onClick={onCancel}>
-          {t('common:actions.cancel')}
-        </Button>
-        <Button type="submit" disabled={saving}>
-          {saving ? t('saving') : submitLabel}
-        </Button>
+          <div className="flex flex-col gap-2">
+            <Button type="submit" disabled={saving} className="min-h-12 bg-gold text-navy hover:bg-[#d9a93c]" data-testid="save-loan">
+              {saving ? t('saving') : submitLabel}
+              {!saving && <kbd className="ml-2 rounded-[5px] bg-[#F3DDA6] px-1.5 text-[11px] font-semibold">F9</kbd>}
+            </Button>
+            <Button type="button" variant="secondary" onClick={onCancel}>
+              {t('common:actions.cancel')}
+            </Button>
+          </div>
+        </aside>
       </div>
     </form>
   );

@@ -7,13 +7,30 @@ const loanCustomerType = z.enum(['general', 'other']);
 export const GOLD_PURITY_IDS = [1, 2, 3] as const;
 export const SILVER_PURITY_ID = 4;
 
-export const loanItemSchema = z.object({
-  subCategoryId: z.coerce.number().int().positive(),
-  itemId: z.coerce.number().int().positive(),
-  purityId: z.coerce.number().int().min(0).max(4),
-  noOfItems: z.coerce.number().int().positive(),
-  netWeight: z.coerce.number().positive(),
-});
+const grams = z.coerce.number().min(0).max(100000);
+
+/**
+ * Weights in grams (3 decimals). The server computes Net = Gross - Stone - Wastage;
+ * a netWeight sent alone (older screens) is treated as the gross weight with no stone/wastage.
+ */
+export const loanItemSchema = z
+  .object({
+    subCategoryId: z.coerce.number().int().positive(),
+    itemId: z.coerce.number().int().positive(),
+    purityId: z.coerce.number().int().min(0).max(4),
+    noOfItems: z.coerce.number().int().positive(),
+    grossWeight: grams.optional(),
+    stoneWeight: grams.optional(),
+    wastageWeight: grams.optional(),
+    netWeight: grams.optional(),
+  })
+  .refine((i) => (i.grossWeight ?? i.netWeight ?? 0) > 0, {
+    message: 'Gross weight is required',
+    path: ['grossWeight'],
+  });
+
+/** Lending above the LTV cap: allowed only for users with loans.ltv_override, with a reason. */
+export const ltvOverrideSchema = z.object({ reason: z.string().trim().min(5).max(500) });
 
 function refineLoanItems(
   data: { commodityType: z.infer<typeof commodityType>; items: { purityId: number }[] },
@@ -43,6 +60,9 @@ export const createLoanSchema = z
     loanAmount: z.coerce.number().positive(),
     loanAmountWords: z.string().trim().min(1).max(150),
     items: z.array(loanItemSchema).min(1),
+    ltvOverride: ltvOverrideSchema.optional(),
+    /// Locker the sealed packet goes into (vault)
+    lockerNo: z.string().trim().max(60).optional(),
   })
   .superRefine((data, ctx) => {
     refineLoanItems(data, ctx);
@@ -77,6 +97,7 @@ export const updateLoanSchema = z
     interest: z.coerce.number().positive(),
     loanAmountWords: z.string().trim().min(1).max(150),
     items: z.array(loanItemSchema).min(1),
+    ltvOverride: ltvOverrideSchema.optional(),
   })
   .superRefine((data, ctx) => {
     refineLoanItems(data, ctx);
@@ -110,6 +131,10 @@ export const listLoansQuerySchema = z.object({
   search: z.string().trim().optional(),
   fatherHusbandName: z.string().trim().optional(),
   invoiceNo: z.coerce.number().int().positive().optional(),
+  /** Open pledges by renew-by state (all dates): due today, overdue, ready for auction, at bank */
+  due: z.enum(['due', 'overdue', 'auction', 'bank']).optional(),
+  /** One customer's pledges (all dates) */
+  customerId: z.coerce.number().int().positive().optional(),
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
@@ -120,6 +145,13 @@ export const calculateInterestQuerySchema = z.object({
   loanCustomerType: loanCustomerType,
 });
 
+export const valuationSchema = z.object({
+  loanDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  commodityType: commodityType,
+  loanAmount: z.coerce.number().min(0).optional(),
+  items: z.array(loanItemSchema).min(1),
+});
+
 export const checkInvoiceQuerySchema = z.object({
   excludeLoanId: z.coerce.number().int().positive().optional(),
 });
@@ -127,3 +159,4 @@ export const checkInvoiceQuerySchema = z.object({
 export type CreateLoanInput = z.infer<typeof createLoanSchema>;
 export type UpdateLoanInput = z.infer<typeof updateLoanSchema>;
 export type LoanItemInput = z.infer<typeof loanItemSchema>;
+export type ValuationInput = z.infer<typeof valuationSchema>;

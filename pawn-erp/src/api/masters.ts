@@ -5,6 +5,8 @@ export interface BilingualNameFields {
   nameTa: string;
   /** English name alias for backward compatibility */
   name: string;
+  /** Malayalam, Kannada, Telugu, Hindi */
+  names?: Record<string, string>;
 }
 
 export interface CommodityCategory extends BilingualNameFields {
@@ -42,9 +44,37 @@ export interface InterestSlab {
   maxAmount: number;
   taxPercentageGenCus: number;
   taxPercentageOtherShop: number;
+  interestMethod: 'flat' | 'reducing';
+  advanceInterestMonths: number;
+  penalRatePerMonth: number;
 }
 
-export type BilingualNameInput = { nameEn: string; nameTa?: string };
+/** Interest scheme options on a slab (copied onto each new loan). */
+export interface SchemeOptions {
+  interestMethod?: 'flat' | 'reducing';
+  advanceInterestMonths?: number;
+  penalRatePerMonth?: number;
+}
+
+export interface DayRates {
+  date: string;
+  rates: Array<{ purityId: number; purityName: string; purityNameTa: string; ratePerGram: number | null; scope: 'all' | 'branch' | null }>;
+  missingPurityIds: number[];
+  goldRateMissing?: boolean;
+}
+
+export const ratesApi = {
+  today: (branchId: number) => api.get<DayRates>(withBranch('/rates/today', branchId)),
+  forDate: (branchId: number, date: string) => api.get<DayRates>(withBranch(`/rates?date=${date}`, branchId)),
+  history: (branchId: number, from: string, to: string) =>
+    api.get<Array<{ id: number; effectiveDate: string; purityId: number; branchId: number | null; ratePerGram: number }>>(
+      withBranch(`/rates?from=${from}&to=${to}`, branchId)
+    ),
+  save: (data: { effectiveDate: string; branchId: number | null; rates: Array<{ purityId: number; ratePerGram: number }> }) =>
+    api.post<DayRates>('/rates', data),
+};
+
+export type BilingualNameInput = { nameEn: string; nameTa?: string; names?: Record<string, string> };
 
 export const mastersApi = {
   categories: {
@@ -104,12 +134,12 @@ export const mastersApi = {
         maxAmount: number;
         taxPercentageGenCus: number;
         taxPercentageOtherShop: number;
-      }
+      } & SchemeOptions
     ) => api.post<InterestSlab>('/masters/interest-declarations', { ...data, branchId }),
     update: (
       id: number,
       branchId: number,
-      data: { taxPercentageGenCus: number; taxPercentageOtherShop?: number }
+      data: { taxPercentageGenCus: number; taxPercentageOtherShop?: number } & SchemeOptions
     ) => api.put<InterestSlab>(withBranch(`/masters/interest-declarations/${id}`, branchId), data),
   },
   employees: {

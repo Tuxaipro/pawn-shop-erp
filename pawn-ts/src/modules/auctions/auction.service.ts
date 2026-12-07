@@ -1,10 +1,13 @@
+import { onLoanEvent as onVaultLoanEvent } from '../vault/vault.service.js';
 import { prisma } from '../../lib/prisma.js';
 import { assertLoanInBranch } from '../../lib/branch.js';
-import { buildInterestCalc, dec, sumPartPayments } from '../../lib/loan-helper.js';
+import { assertNotRepledged, buildLoanInterestCalc, dec } from '../../lib/loan-helper.js';
+import { notifyLoanEvent } from '../notifications/notification-events.js';
 import { postJournalEntry } from '../../lib/gl-posting.js';
-import { queueFromTemplate } from '../../lib/notifications.js';
 import { parseDateOnly } from '../../lib/loan-dates.js';
 import { AppError } from '../../shared/errors.js';
+import { requireApproval } from '../approvals/approval.service.js';
+import type { ApprovalCtx } from '../approvals/approval-rules.js';
 
 export async function listAuctionNotices(params: {
   branchId: number;
@@ -72,6 +75,8 @@ export async function listEligibleLoans(branchId: number) {
       isSettled: 0,
       renewalDate: { lt: today },
       auctionNotice: null,
+      // Gold pledged onward to a bank is not in the vault and cannot be auctioned.
+      bankDeposits: { none: { isBankSettled: false } },
     },
     include: { customer: { select: { name: true, mobileNo: true } } },
     orderBy: { renewalDate: 'asc' },
@@ -109,6 +114,7 @@ export async function createAuctionNotice(
   if (loan.auctionNotice) {
     throw new AppError(409, 'AUCTION_EXISTS', 'Auction notice already exists for this loan');
   }
+  await assertNotRepledged(loan.id);
 
   const auctionDate = input.auctionDate ? parseDateOnly(input.auctionDate) : null;
   const redemptionDate = auctionDate
@@ -125,27 +131,16 @@ export async function createAuctionNotice(
     },
   });
 
-  const customer = await prisma.customer.findUnique({ where: { id: loan.customerId } });
-  if (customer?.mobileNo) {
-    await queueFromTemplate(
-      'auction_notice',
-      {
-        recipient: customer.mobileNo,
-        customer_name: customer.name,
-        loan_id: String(loan.invoiceNo),
-        auction_date: auctionDate?.toISOString().slice(0, 10) ?? '',
-        branch_name: loan.branch?.name ?? 'Branch',
-        amount: String(dec(loan.loanAmount)),
-        redemption_date: redemptionDate?.toISOString().slice(0, 10) ?? '',
-      },
-      {
-        branchId: loan.branchId,
-        customerId: customer.id,
-        loanId: loan.id,
-        language: (customer.preferredLanguage as 'en' | 'ta') ?? 'en',
-      }
-    );
-  }
+  const owed = buildLoanInterestCalc(
+    { ...loan, partPayments: await prisma.loanPartPayment.findMany({ where: { loanId: loan.id } }) },
+    redemptionDate ?? new Date()
+  );
+  await onVaultLoanEvent(loan.id, 'auction_hold');
+  await notifyLoanEvent('auction_notice', loan.id, {
+    auction_date: auctionDate ? auctionDate.toISOString().slice(0, 10) : '',
+    redemption_date: redemptionDate ? redemptionDate.toISOString().slice(0, 10) : '',
+    amount: owed?.netPayable ?? dec(loan.loanAmount),
+  });
 
   return {
     id: Number(row.id),
@@ -201,16 +196,15 @@ export async function getAuctionSettlementPreview(auctionId: number, branchId?: 
   if (branchId !== undefined) assertLoanInBranch(auction.loan.branchId, branchId);
 
   const loan = auction.loan;
-  const partTotal = sumPartPayments(loan.partPayments);
-  const calc = buildInterestCalc(
-    dec(loan.loanAmount),
-    dec(loan.interest),
-    loan.loanDate,
-    partTotal
+  // What the customer owes today, after part payments and any advance interest.
+  const calc = buildLoanInterestCalc(loan);
+  const interestPaid = loan.partPayments.reduce((s, p) => s + dec(p.interestPart), 0);
+  const owed = calc?.netPayable ?? dec(loan.loanAmount);
+  const interestOwed = Math.min(
+    owed,
+    Math.max(0, (calc ? calc.interestAmount + calc.penalInterest - calc.advanceInterestCredit : 0) - interestPaid)
   );
-
-  const principal = dec(loan.loanAmount);
-  const interestOwed = calc?.interestAmount ?? 0;
+  const principal = owed - interestOwed;
   const penalty = dec(auction.penaltyAmount);
   const charges = dec(auction.auctionCharges);
   const saleAmount = auction.saleAmount ? dec(auction.saleAmount) : 0;
@@ -236,7 +230,8 @@ export async function getAuctionSettlementPreview(auctionId: number, branchId?: 
 export async function recordAuctionSale(
   auctionId: number,
   branchId: number,
-  input: { saleAmount: number; buyerName: string; auctionCharges?: number; penaltyAmount?: number }
+  input: { saleAmount: number; buyerName: string; auctionCharges?: number; penaltyAmount?: number },
+  ctx?: ApprovalCtx
 ) {
   const auction = await prisma.auctionNotice.findUnique({
     where: { id: BigInt(auctionId) },
@@ -247,6 +242,11 @@ export async function recordAuctionSale(
   if (auction.status === 'completed') {
     throw new AppError(409, 'AUCTION_COMPLETED', 'Auction already completed');
   }
+  await assertNotRepledged(auction.loanId);
+  await requireApproval(
+    [{ type: 'auction_sale', amount: input.saleAmount, reason: `Auction sale ₹${input.saleAmount.toLocaleString('en-IN')} to ${input.buyerName}` }],
+    ctx
+  );
 
   const row = await prisma.auctionNotice.update({
     where: { id: auction.id },
@@ -278,6 +278,7 @@ export async function completeAuction(auctionId: number, branchId: number, userI
   if (!auction.saleAmount) {
     throw new AppError(422, 'VALIDATION_ERROR', 'Record sale before completing auction');
   }
+  await assertNotRepledged(auction.loanId);
 
   const saleAmount = dec(auction.saleAmount);
   const surplus = preview.surplusRefund;
@@ -324,33 +325,14 @@ export async function completeAuction(auctionId: number, branchId: number, userI
     userId
   );
 
-  const customer = auction.loan.customer;
-  if (customer.mobileNo && surplus > 0) {
-    await queueFromTemplate(
-      'auction_refund',
-      {
-        recipient: customer.mobileNo,
-        customer_name: customer.name,
-        sale_amount: String(saleAmount),
-        refund_amount: String(surplus),
-        branch_name: auction.loan.branch?.name ?? 'Branch',
-      },
-      {
-        branchId: auction.loan.branchId,
-        customerId: customer.id,
-        loanId: auction.loanId,
-        language: (customer.preferredLanguage as 'en' | 'ta') ?? 'en',
-      }
-    );
-  }
+  await onVaultLoanEvent(auction.loanId, 'auctioned', userId);
 
-  return {
-    auctionId,
-    status: 'completed',
-    surplusRefund: surplus,
-    deficitAmount: deficit,
-    refundStatus: surplus > 0 ? 'pending' : 'none',
-  };
+  if (surplus > 0) {
+    await notifyLoanEvent('auction_refund', auction.loanId, {
+      sale_amount: saleAmount,
+      refund_amount: surplus,
+    });
+  }
 }
 
 export async function markRefundPaid(auctionId: number, branchId: number) {

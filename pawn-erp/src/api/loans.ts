@@ -9,7 +9,50 @@ export interface LoanItemInput {
   itemId: number;
   purityId: number;
   noOfItems: number;
+  /** Grams. Net = Gross - Stone - Wastage; the server recomputes it. */
+  grossWeight: number;
+  stoneWeight: number;
+  wastageWeight: number;
   netWeight: number;
+}
+
+export interface Valuation {
+  rateDate: string;
+  items: Array<{
+    grossWeight: number;
+    stoneWeight: number;
+    wastageWeight: number;
+    netWeight: number;
+    purityId: number;
+    rateApplied: number | null;
+    itemValue: number | null;
+  }>;
+  totalNetWeight: number;
+  marketValue: number | null;
+  missingPurityIds: number[];
+  ltv: {
+    marketValue: number;
+    capPercent: number;
+    eligibleAmount: number;
+    ltvPercent: number | null;
+    exceedsCap: boolean;
+  } | null;
+}
+
+export interface AtRiskLoans {
+  date: string;
+  rateAvailable: boolean;
+  threshold: number;
+  items: Array<{
+    loanId: number;
+    invoiceNo: number;
+    customerName: string;
+    mobileNo: string;
+    owed: number;
+    currentValue: number;
+    ltvPercent: number;
+    renewalDate: string;
+  }>;
 }
 
 export interface LoanFormData {
@@ -24,6 +67,8 @@ export interface LoanFormData {
   loanAmount: number;
   loanAmountWords: string;
   items: LoanItemInput[];
+  /** Lending above the LTV cap (owner / branch manager only), with the reason. */
+  ltvOverride?: { reason: string };
 }
 
 export interface LoanListItem {
@@ -41,6 +86,11 @@ export interface LoanListItem {
   settlementStatus: number;
   settlementStatusLabel: string;
   bankDepositStatus?: string | null;
+  /** Bank the gold is re-pledged to, if any. */
+  atBank?: string | null;
+  itemsSummary?: string;
+  interestDue?: number;
+  auctionStatus?: string | null;
   permissions?: {
     canEdit: boolean;
     canRenew: boolean;
@@ -51,6 +101,10 @@ export interface LoanListItem {
 }
 
 export interface LoanDetail extends LoanListItem {
+  /** cash | upi */
+  settlementMode?: string;
+  /** Closed by a UPI payment from the portal; gold not handed over yet */
+  awaitingRelease?: boolean;
   loanCondition: number;
   loanConditionLabel: string;
   loanConditionDeadlineMonth: number;
@@ -63,7 +117,22 @@ export interface LoanDetail extends LoanListItem {
   isBillSettled: number;
   settledAmount: number;
   loanSettledDate: string | null;
-  partPayments: Array<{ id: number; amount: number; payDate: string }>;
+  partPayments: Array<{ id: number; amount: number; principalPart: number; interestPart: number; payDate: string }>;
+  valuation: {
+    marketValue: number | null;
+    eligibleAmount: number | null;
+    ltvPercent: number | null;
+    ltvCapPercent: number | null;
+    ltvOverride: boolean;
+    ltvOverrideReason: string | null;
+  };
+  interestTerms: {
+    method: 'flat' | 'reducing' | string;
+    advanceInterestMonths: number;
+    advanceInterestAmount: number;
+    penalRatePerMonth: number;
+    amountPaidOut: number;
+  };
   items: Array<{
     id: number;
     subCategoryId: number;
@@ -72,15 +141,32 @@ export interface LoanDetail extends LoanListItem {
     itemId: number;
     itemName: string;
     itemNameTa: string;
+    subCategoryNames?: Record<string, string>;
+    itemNames?: Record<string, string>;
+    purityNames?: Record<string, string>;
     purityId: number;
     purityName: string;
     purityNameEn: string;
     purityNameTa: string;
     noOfItems: number;
+    grossWeight: number;
+    stoneWeight: number;
+    wastageWeight: number;
     netWeight: number;
+    rateApplied: number | null;
+    itemValue: number | null;
+    photoUrl: string | null;
   }>;
   qrCode?: string | null;
+  /** Sealed packet in the vault (opaque QR code) */
+  packet?: { code: string; status: 'in_vault' | 'at_bank' | 'release_pending' | 'released' | 'auction_hold' | 'auctioned'; lockerNo: string | null; sealNo: string | null } | null;
+  customerPhotoUrl?: string | null;
+  customerSignatureUrl?: string | null;
   interestCalculation: {
+    method?: string;
+    penalInterest?: number;
+    advanceInterestCredit?: number;
+    principalOutstanding?: number;
     interestAmount: number;
     totalPayable: number;
     netPayable: number;
@@ -116,6 +202,9 @@ export interface LoanDetail extends LoanListItem {
     landline: string;
     phone: string;
     whatsapp: string;
+    state?: 'TN' | 'KL' | 'KA' | 'AP' | null;
+    licenceNo?: string | null;
+    receiptLanguage?: string | null;
   };
   customer: {
     id: number;
@@ -162,6 +251,9 @@ export interface ReloanContext {
     purityId: number;
     noOfItems: number;
     netWeight: number;
+    grossWeight?: number;
+    stoneWeight?: number;
+    wastageWeight?: number;
   }>;
 }
 
@@ -201,10 +293,20 @@ export const loansApi = {
     );
   },
   create: (branchId: number, data: LoanFormData) =>
-    api.post<{ id: number; invoiceNo: number; interest: number; renewalDate: string }>(`/loans`, {
+    api.post<{ id: number; invoiceNo: number; interest: number; renewalDate: string; advanceInterestAmount: number; amountPaidOut: number }>(`/loans`, {
       ...data,
       branchId,
     }),
+  valuation: (
+    branchId: number,
+    data: { loanDate?: string; commodityType: CommodityType; loanAmount?: number; items: LoanItemInput[] }
+  ) => api.post<Valuation>(withBranch('/loans/valuation', branchId), data),
+  atRisk: (branchId: number) => api.get<AtRiskLoans>(withBranch('/loans/at-risk', branchId)),
+  uploadItemPhoto: (loanId: number, itemId: number, branchId: number, file: Blob) => {
+    const fd = new FormData();
+    fd.append('photo', file, 'item.jpg');
+    return api.upload<{ itemId: number; photoUrl: string }>(withBranch(`/loans/${loanId}/items/${itemId}/photo`, branchId), fd);
+  },
   update: (id: number, branchId: number, data: LoanFormData & { securityPin: string; interest: number }) =>
     api.put(`/loans/${id}`, { ...data, branchId }),
   delete: (id: number, branchId: number, securityPin: string) =>

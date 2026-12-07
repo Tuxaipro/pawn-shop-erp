@@ -1,8 +1,8 @@
-import { InputHTMLAttributes, SelectHTMLAttributes } from 'react';
+import { Children, cloneElement, isValidElement, useId, type InputHTMLAttributes, type ReactElement, type SelectHTMLAttributes } from 'react';
 import { cn } from '../../lib/cn';
 
 const fieldClass =
-  'block w-full rounded-lg border-0 bg-white px-3.5 py-2.5 text-sm/6 text-zinc-950 shadow-sm ring-1 ring-zinc-950/10 ring-inset placeholder:text-zinc-400 focus:ring-2 focus:ring-inset focus:ring-zinc-950 disabled:bg-zinc-50 disabled:text-zinc-500';
+  'block w-full min-h-11 rounded-[10px] border border-line-2 bg-white px-3 py-2 text-sm text-ink placeholder:text-[#6B7589] focus:border-navy focus:outline-none focus:ring-2 focus:ring-gold/60 disabled:bg-page disabled:text-ink-2';
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(fieldClass, className)} {...props} />;
@@ -22,7 +22,7 @@ export function Select({ className, children, ...props }: SelectHTMLAttributes<H
 
 export function Label({ className, children, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
   return (
-    <label className={cn('block text-sm/6 font-medium text-zinc-950', className)} {...props}>
+    <label className={cn('block text-[13px] font-semibold text-ink-2', className)} {...props}>
       {children}
     </label>
   );
@@ -31,7 +31,7 @@ export function Label({ className, children, ...props }: React.LabelHTMLAttribut
 /** Uniform required-field asterisk — use via Field `required` or RequiredLabel */
 export function RequiredMark() {
   return (
-    <span className="font-medium text-red-600" aria-hidden="true">
+    <span className="font-bold text-alert" aria-hidden="true">
       {' '}
       *
     </span>
@@ -64,12 +64,17 @@ export function Field({
   className?: string;
   required?: boolean;
 }) {
+  // Link the label to a single form control so screen readers announce it.
+  const autoId = useId();
+  const only = Children.count(children) === 1 && isValidElement(children) ? (children as ReactElement<{ id?: string }>) : null;
+  const isControl = only && typeof only.type !== 'string' ? true : only ? ['input', 'select', 'textarea'].includes(only.type as string) : false;
+  const id = only?.props.id ?? autoId;
   return (
     <div className={cn('space-y-1.5', className)}>
-      <Label>
+      <Label htmlFor={isControl ? id : undefined}>
         <RequiredLabel required={required}>{label}</RequiredLabel>
       </Label>
-      {children}
+      {isControl && only && !only.props.id ? cloneElement(only, { id }) : children}
     </div>
   );
 }

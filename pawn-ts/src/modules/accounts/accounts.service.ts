@@ -1,9 +1,15 @@
 import { prisma } from '../../lib/prisma.js';
+import { requireTenantId } from '../../lib/tenant-context.js';
 import { dec } from '../../lib/loan-helper.js';
 import { parseDateOnly, formatDateOnly } from '../../lib/loan-dates.js';
 import { sumDenominations, type DenominationInput } from '../../lib/cash-denominations.js';
 import { AppError } from '../../shared/errors.js';
 import type { Prisma } from '@prisma/client';
+
+/** Midnight in India for a UTC-midnight calendar date (for timestamp columns). */
+function istStart(d: Date) {
+  return new Date(d.getTime() - 330 * 60_000);
+}
 
 function dayRange(date: string) {
   const start = parseDateOnly(date);
@@ -20,11 +26,13 @@ function settlementCashAmount(loan: {
   return topUp ? dec(topUp.totPayAmt) : dec(loan.settledAmount);
 }
 
+/** Loans closed or renewed in the range and paid in cash (UPI closures go to the bank, not the cash book). */
 async function settledLoansInRange(branchId: number, start: Date, end: Date) {
   return prisma.loan.findMany({
     where: {
       branchId,
       isSettled: { in: [1, 2] },
+      settlementMode: 'cash',
       loanSettledDate: { gte: start, lt: end },
     },
     include: {
@@ -36,7 +44,7 @@ async function settledLoansInRange(branchId: number, start: Date, end: Date) {
 }
 
 async function getCashLimit(): Promise<number> {
-  const org = await prisma.organizationSettings.findUnique({ where: { id: 1 } });
+  const org = await prisma.organizationSettings.findUnique({ where: { tenantId: requireTenantId() } });
   return org?.cashLimit ? dec(org.cashLimit) : 0;
 }
 
@@ -254,16 +262,16 @@ export async function getDailySummary(date: string, branchId = 1) {
 async function getDayTransactions(date: string, branchId: number) {
   const { start, end } = dayRange(date);
 
-  const [partPayments, settledLoans, newLoans, transfersIn, transfersOut, shopDeposits] =
+  const [partPayments, settledLoans, newLoans, transfersIn, transfersOut, shopDeposits, upi] =
     await Promise.all([
     prisma.loanPartPayment.aggregate({
-      where: { payDate: { gte: start, lt: end }, loan: { branchId } },
+      where: { payDate: { gte: start, lt: end }, loan: { branchId }, paymentMode: 'cash' },
       _sum: { amount: true },
     }),
     settledLoansInRange(branchId, start, end),
     prisma.loan.aggregate({
       where: { branchId, loanDate: { gte: start, lt: end } },
-      _sum: { loanAmount: true },
+      _sum: { loanAmount: true, advanceInterestAmount: true },
       _count: true,
     }),
     prisma.cashTransfer.aggregate({
@@ -278,6 +286,11 @@ async function getDayTransactions(date: string, branchId: number) {
       where: { branchId, depositDate: { gte: start, lt: end } },
       _sum: { amount: true },
     }),
+    prisma.paymentIntent.aggregate({
+      where: { branchId, status: 'confirmed', confirmedAt: { gte: istStart(start), lt: istStart(end) } },
+      _sum: { amount: true },
+      _count: true,
+    }),
   ]);
 
   const partPaymentTotal = dec(partPayments._sum.amount ?? 0);
@@ -291,11 +304,15 @@ async function getDayTransactions(date: string, branchId: number) {
     partPayments: partPaymentTotal,
     loanSettlements,
     loanSettlementCount: settledLoans.length,
-    disbursements: dec(newLoans._sum.loanAmount ?? 0),
+    // Cash paid out = loan amount minus interest taken in advance.
+    disbursements: dec(newLoans._sum.loanAmount ?? 0) - dec(newLoans._sum.advanceInterestAmount ?? 0),
     newLoanCount: newLoans._count,
     transfersIn: dec(transfersIn._sum.amount ?? 0),
     transfersOut: dec(transfersOut._sum.amount ?? 0),
     shopBankDeposits: dec(shopDeposits._sum.amount ?? 0),
+    // Shown for information: UPI money is in the bank, not in the cash drawer.
+    upiCollections: dec(upi._sum.amount ?? 0),
+    upiCollectionCount: upi._count,
   };
 }
 
@@ -654,7 +671,7 @@ export async function getUnifiedLedger(date: string, branchId: number) {
       where: { branchId, entryDate: { gte: start, lt: end } },
     }),
     prisma.loanPartPayment.findMany({
-      where: { payDate: { gte: start, lt: end }, loan: { branchId } },
+      where: { payDate: { gte: start, lt: end }, loan: { branchId }, paymentMode: 'cash' },
       include: {
         loan: {
           select: { invoiceNo: true, customer: { select: { name: true } } },
@@ -711,7 +728,7 @@ export async function getUnifiedLedger(date: string, branchId: number) {
         sortAt: l.createdOn,
         type: 'disbursement',
         description: `New loan — ${l.customer.name} (#${l.invoiceNo})`,
-        amount: dec(l.loanAmount),
+        amount: dec(l.loanAmount) - dec(l.advanceInterestAmount),
         direction: 'out',
         ref: `LN-${l.id}`,
       })

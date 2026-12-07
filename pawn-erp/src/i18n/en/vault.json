@@ -1,0 +1,126 @@
+{
+  "title": "Vault",
+  "subtitle": "Every packet, where it is, and today's stock check",
+  "stats": {
+    "gold": "Gold packets",
+    "silver": "Silver packets",
+    "at_bank": "Out at banks",
+    "last_check": "Last stock check",
+    "net": "{{g}} g net",
+    "batches_one": "In {{count}} bank batch",
+    "batches_other": "In {{count}} bank batches",
+    "all_found": "All {{count}} packets found",
+    "missing_one": "{{count}} packet missing",
+    "missing_other": "{{count}} packets missing",
+    "never": "Not done yet"
+  },
+  "find": {
+    "title": "Find a packet"
+  },
+  "scan": {
+    "label": "Scan or type packet",
+    "placeholder": "Scan the packet QR, or type the code or receipt no.",
+    "find": "Find",
+    "camera": "Use camera",
+    "camera_stop": "Stop camera",
+    "camera_denied": "Camera not available. Type the code or use a USB scanner."
+  },
+  "filter": {
+    "label": "Show",
+    "all_in": "All in the shop",
+    "search": "Customer, locker or receipt no."
+  },
+  "col": {
+    "packet": "Packet",
+    "receipt": "Receipt",
+    "customer": "Customer",
+    "net": "Net g",
+    "locker": "Locker",
+    "status": "Status",
+    "moved": "Moved"
+  },
+  "empty": "No packets here.",
+  "status": {
+    "in_vault": "In vault",
+    "at_bank": "At bank",
+    "release_pending": "Release pending",
+    "released": "Released",
+    "auction_hold": "Auction hold",
+    "auctioned": "Auctioned",
+    "unknown": "Not in this branch"
+  },
+  "move": {
+    "labelled": "Label made",
+    "locker": "Moved to locker",
+    "out_to_bank": "Sent to bank",
+    "back_from_bank": "Back from bank",
+    "release_requested": "Release asked",
+    "released": "Released",
+    "to_auction": "Held for auction",
+    "audit_seen": "Seen in stock check",
+    "renewed": "Renewed to new receipt"
+  },
+  "packet": {
+    "title": "Sealed packet",
+    "receipt": "Receipt {{no}}",
+    "locker": "Locker",
+    "seal": "Seal no.",
+    "save": "Save",
+    "saved": "Packet updated",
+    "history": "History",
+    "open_loan": "Open loan",
+    "close": "Close"
+  },
+  "labels": {
+    "print": "Print labels",
+    "print_one": "Print label",
+    "title": "Packet labels",
+    "hint_one": "{{count}} label · 50 × 25 mm · set the label printer to this size",
+    "hint_other": "{{count}} labels · 50 × 25 mm · set the label printer to this size",
+    "print_now": "Print",
+    "back": "Back to vault"
+  },
+  "release": {
+    "title": "Release needs owner OK",
+    "hint": "Simple mode: when staff release a packet, the owner gets a WhatsApp message and approves from the phone.",
+    "none": "Nothing waiting.",
+    "start": "Scan to release",
+    "id_checked": "Customer ID checked",
+    "id_checked_aadhaar": "Customer ID checked (Aadhaar ending {{last4}})",
+    "scan_placeholder": "Scan packet {{code}}",
+    "check_id_first": "Check the customer's ID first.",
+    "done": "Packet {{code}} released",
+    "sent_to_owner": "Sent to the owner for OK",
+    "waiting_owner": "Sent to owner {{time}} · waiting",
+    "waiting_scan": "Loan closed · scan the packet to release",
+    "open_approvals": "Open approvals"
+  },
+  "check": {
+    "start": "Start stock check",
+    "continue": "Continue stock check",
+    "title": "Stock check",
+    "result_title": "Stock check result",
+    "progress": "{{scanned}} of {{expected}} packets scanned",
+    "result": "{{found}} of {{expected}} packets found",
+    "locker": "Locker being checked",
+    "finish": "Finish check",
+    "later": "Continue later",
+    "close": "Close",
+    "missing": "Missing",
+    "extra": "Should not be here",
+    "wrong_locker": "Wrong locker",
+    "none": "None",
+    "unknown": "Unknown packet",
+    "r_ok": "OK",
+    "r_wrong_locker": "Wrong locker (should be {{locker}})",
+    "r_should_not_be_here": "Should not be in the vault",
+    "r_unknown": "Not a packet of this branch"
+  },
+  "lockers": {
+    "title": "Locker map",
+    "locker": "Locker {{name}}",
+    "none": "No locker set",
+    "packets_one": "{{count}} packet",
+    "packets_other": "{{count}} packets"
+  }
+}

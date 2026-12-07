@@ -1,3 +1,4 @@
+import { onLoanEvent as onVaultLoanEvent } from '../vault/vault.service.js';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma.js';
 import { dec, getOpenLoanOrThrow } from '../../lib/loan-helper.js';
@@ -73,6 +74,8 @@ export async function listBankDeposits(params: {
         depositDate: r.depositDate?.toISOString().slice(0, 10) ?? null,
         closingDate: r.closingDate?.toISOString().slice(0, 10) ?? null,
         isBankSettled: r.isBankSettled,
+        batchId: r.batchId,
+        releasedAmount: dec(r.releasedAmount),
       };
     }),
     pagination: {
@@ -116,6 +119,8 @@ export async function createBankDeposit(input: {
     },
   });
 
+  await onVaultLoanEvent(loan.id, 'to_bank', userId);
+
   return {
     id: Number(row.id),
     loanId: input.loanId,
@@ -146,13 +151,20 @@ export async function settleBankDeposit(
     throw new AppError(409, 'ALREADY_SETTLED', 'Bank deposit is already settled');
   }
 
-  const updated = await prisma.bankDeposit.update({
-    where: { id: row.id },
-    data: {
-      isBankSettled: true,
-      closingDate: parseDateOnly(closingDate),
-    },
+  const updated = await prisma.$transaction(async (tx) => {
+    const u = await tx.bankDeposit.update({
+      where: { id: row.id },
+      data: {
+        isBankSettled: true,
+        closingDate: parseDateOnly(closingDate),
+        releasedAmount: row.depositAmount,
+      },
+    });
+    if (row.batchId) await reduceBatch(tx, row.batchId, dec(row.depositAmount), parseDateOnly(closingDate));
+    return u;
   });
+
+  await onVaultLoanEvent(updated.loanId, 'from_bank', userId);
 
   return {
     id: Number(updated.id),
@@ -222,6 +234,7 @@ export async function createBankDepositBatch(
     bankName: string;
     receiptNo?: string;
     depositDate: string;
+    ratePercent?: number;
     items: Array<{ loanId: number; depositAmount: number }>;
   },
   branchId: number,
@@ -229,8 +242,23 @@ export async function createBankDepositBatch(
 ) {
   const created: Array<{ id: number; loanId: number; depositAmount: number }> = [];
   const errors: Array<{ loanId: number; message: string }> = [];
+  let batchId: number | null = null;
 
   await prisma.$transaction(async (tx) => {
+    // One bank loan covering all the pledges in this batch; its balance falls as gold is released.
+    const batch = await tx.bankPledgeBatch.create({
+      data: {
+        branchId,
+        bankName: input.bankName,
+        bankLoanNo: input.receiptNo ?? '',
+        amount: 0,
+        balance: 0,
+        ratePercent: input.ratePercent ?? 0,
+        pledgeDate: parseDateOnly(input.depositDate),
+        createdBy: userId,
+      },
+    });
+    batchId = batch.id;
     for (const item of input.items) {
       try {
         const loan = await tx.loan.findUnique({
@@ -258,6 +286,7 @@ export async function createBankDepositBatch(
             receiptNo: input.receiptNo ?? '',
             depositAmount: item.depositAmount,
             depositDate: parseDateOnly(input.depositDate),
+            batchId: batch.id,
             createdBy: BigInt(userId),
           },
         });
@@ -270,11 +299,133 @@ export async function createBankDepositBatch(
         errors.push({ loanId: item.loanId, message: 'Failed to create deposit' });
       }
     }
+    const total = created.reduce((sum, c) => sum + c.depositAmount, 0);
+    await tx.bankPledgeBatch.update({ where: { id: batch.id }, data: { amount: total, balance: total } });
   });
 
   if (created.length === 0) {
     throw new AppError(422, 'BATCH_FAILED', 'No deposits were created', { errors });
   }
+  for (const c of created) await onVaultLoanEvent(BigInt(c.loanId), 'to_bank', userId);
 
-  return { created, errors, successCount: created.length, errorCount: errors.length };
+  return { batchId, created, errors, successCount: created.length, errorCount: errors.length };
+}
+
+// ─── Bank pledge batches (one bank loan, many customer loans) ───────────────
+
+type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+/** Lowers the batch balance after a repayment; closes it when every pledge is released. */
+async function reduceBatch(tx: Tx, batchId: number, repaid: number, date: Date) {
+  const batch = await tx.bankPledgeBatch.findUnique({ where: { id: batchId } });
+  if (!batch) return;
+  const open = await tx.bankDeposit.count({ where: { batchId, isBankSettled: false } });
+  const balance = Math.max(0, dec(batch.balance) - repaid);
+  await tx.bankPledgeBatch.update({
+    where: { id: batchId },
+    data: {
+      balance: open === 0 ? 0 : balance,
+      ...(open === 0 ? { status: 'closed', closedDate: date } : {}),
+    },
+  });
+}
+
+export async function listBatches(branchId: number, status?: 'open' | 'closed') {
+  const rows = await prisma.bankPledgeBatch.findMany({
+    where: { branchId, ...(status ? { status } : {}) },
+    include: { deposits: { select: { id: true, isBankSettled: true } } },
+    orderBy: { pledgeDate: 'desc' },
+    take: 200,
+  });
+  return rows.map((b) => ({
+    id: b.id,
+    bankName: b.bankName,
+    bankLoanNo: b.bankLoanNo,
+    amount: dec(b.amount),
+    balance: dec(b.balance),
+    ratePercent: dec(b.ratePercent),
+    pledgeDate: b.pledgeDate.toISOString().slice(0, 10),
+    closedDate: b.closedDate?.toISOString().slice(0, 10) ?? null,
+    status: b.status,
+    pledges: b.deposits.length,
+    openPledges: b.deposits.filter((d) => !d.isBankSettled).length,
+  }));
+}
+
+export async function getBatch(id: number, branchId: number) {
+  const b = await prisma.bankPledgeBatch.findUnique({
+    where: { id },
+    include: {
+      deposits: {
+        include: { loan: { include: { customer: { select: { name: true, mobileNo: true } } } } },
+        orderBy: { id: 'asc' },
+      },
+    },
+  });
+  if (!b) throw new AppError(404, 'BATCH_NOT_FOUND', 'Bank batch not found');
+  if (b.branchId !== branchId) throw new AppError(403, 'BRANCH_FORBIDDEN', 'Batch does not belong to the selected branch');
+  return {
+    ...(await listBatches(branchId)).find((x) => x.id === id),
+    deposits: b.deposits.map((d) => ({
+      id: Number(d.id),
+      loanId: Number(d.loanId),
+      invoiceNo: Number(d.loan.invoiceNo),
+      customerName: d.loan.customer.name,
+      depositAmount: dec(d.depositAmount),
+      releasedAmount: dec(d.releasedAmount),
+      isBankSettled: d.isBankSettled,
+      closingDate: d.closingDate?.toISOString().slice(0, 10) ?? null,
+    })),
+  };
+}
+
+/**
+ * Partial release: repay the bank for some of the pledges in a batch and take that gold back.
+ * The amount repaid is recorded on each released pledge (in proportion to its deposit) and
+ * comes off the batch balance.
+ */
+export async function releaseFromBatch(
+  batchId: number,
+  branchId: number,
+  input: { depositIds: number[]; amountRepaid: number; releaseDate: string; securityPin: string }
+) {
+  assertSecurityPin(input.securityPin);
+  const batch = await prisma.bankPledgeBatch.findUnique({ where: { id: batchId } });
+  if (!batch) throw new AppError(404, 'BATCH_NOT_FOUND', 'Bank batch not found');
+  if (batch.branchId !== branchId) throw new AppError(403, 'BRANCH_FORBIDDEN', 'Batch does not belong to the selected branch');
+  if (batch.status !== 'open') throw new AppError(409, 'BATCH_CLOSED', 'This bank batch is already closed');
+
+  const ids = [...new Set(input.depositIds)].map((id) => BigInt(id));
+  const deposits = await prisma.bankDeposit.findMany({ where: { id: { in: ids }, batchId } });
+  if (deposits.length !== ids.length) {
+    throw new AppError(422, 'VALIDATION_ERROR', 'Some pledges are not part of this batch');
+  }
+  if (deposits.some((d) => d.isBankSettled)) {
+    throw new AppError(409, 'ALREADY_SETTLED', 'Some selected pledges are already released');
+  }
+  if (input.amountRepaid > dec(batch.balance)) {
+    throw new AppError(422, 'VALIDATION_ERROR', 'Amount repaid is more than the batch balance', {
+      balance: dec(batch.balance),
+    });
+  }
+
+  const date = parseDateOnly(input.releaseDate);
+  const selectedTotal = deposits.reduce((s, d) => s + dec(d.depositAmount), 0);
+  await prisma.$transaction(async (tx) => {
+    let remaining = input.amountRepaid;
+    for (const [i, d] of deposits.entries()) {
+      const share =
+        i === deposits.length - 1
+          ? remaining
+          : Math.round(((input.amountRepaid * dec(d.depositAmount)) / (selectedTotal || 1)) * 100) / 100;
+      remaining -= share;
+      await tx.bankDeposit.update({
+        where: { id: d.id },
+        data: { isBankSettled: true, closingDate: date, releasedAmount: share },
+      });
+    }
+    await reduceBatch(tx, batchId, input.amountRepaid, date);
+  });
+  for (const d of deposits) await onVaultLoanEvent(d.loanId, 'from_bank');
+  return getBatch(batchId, branchId);
 }

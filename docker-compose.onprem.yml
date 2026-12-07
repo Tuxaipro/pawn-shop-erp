@@ -1,0 +1,67 @@
+# On-premise install: database + API + web UI on one machine.
+#   cp deploy/onprem.env.example .env   (or run deploy/install-onprem.sh, which does it for you)
+#   docker compose -f docker-compose.onprem.yml up -d --build
+# Open http://<this-machine>:${WEB_PORT:-8080}
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pawn
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: pawn_erp
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pawn -d pawn_erp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./pawn-ts
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://pawn:${POSTGRES_PASSWORD}@postgres:5432/pawn_erp?schema=public
+      DEPLOYMENT_MODE: onprem
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      FILE_URL_SECRET: ${FILE_URL_SECRET:-}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?set DATA_ENCRYPTION_KEY in .env}
+      WA_APP_SECRET: ${WA_APP_SECRET:-}
+      WA_WEBHOOK_VERIFY_TOKEN: ${WA_WEBHOOK_VERIFY_TOKEN:-}
+      ADMIN_SECURITY_PIN: ${ADMIN_SECURITY_PIN:?set ADMIN_SECURITY_PIN in .env}
+      CORS_ORIGIN: ${PUBLIC_URL:-http://localhost:8080}
+      STORAGE_DRIVER: local
+      LICENCE_FILE: /app/licence/licence.json
+      LICENCE_PUBLIC_KEY: ${LICENCE_PUBLIC_KEY:-}
+    volumes:
+      - file_storage:/app/storage
+      - ./licence:/app/licence:ro
+
+  worker:
+    build: ./pawn-ts
+    restart: unless-stopped
+    depends_on:
+      - api
+    command: ["node", "dist/worker.js"]
+    environment:
+      DATABASE_URL: postgresql://pawn:${POSTGRES_PASSWORD}@postgres:5432/pawn_erp?schema=public
+      DEPLOYMENT_MODE: onprem
+      JWT_SECRET: ${JWT_SECRET}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY}
+      RUN_MIGRATIONS: "false"
+
+  web:
+    build: ./pawn-erp
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${WEB_PORT:-8080}:80"
+
+volumes:
+  pg_data:
+  file_storage:

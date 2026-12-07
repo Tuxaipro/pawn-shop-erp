@@ -70,15 +70,18 @@ export async function getReloanContext(customerId: number, branchId: number) {
       purityName: i.purity.nameEng,
       noOfItems: i.noOfItems,
       netWeight: dec(i.netWeight),
+      grossWeight: dec(i.grossWeight) || dec(i.netWeight),
+      stoneWeight: dec(i.stoneWeight),
+      wastageWeight: dec(i.wastageWeight),
     })),
   };
 }
 
-export async function createReloan(input: CreateLoanInput, branchId: number, userId = 1) {
+export async function createReloan(input: CreateLoanInput, branchId: number, actor?: loanService.LoanActor | number) {
   const context = await getReloanContext(input.customerId, branchId);
   if (!context.hasHistory) {
     throw new AppError(422, 'NO_HISTORY', 'No previous loan found for easy reloan');
   }
 
-  return loanService.createLoan(input, branchId, userId);
+  return loanService.createLoan(input, branchId, actor);
 }

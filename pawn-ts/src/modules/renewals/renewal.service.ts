@@ -1,11 +1,30 @@
+import { ensurePacket, onLoanEvent as onVaultLoanEvent } from '../vault/vault.service.js';
 import { prisma } from '../../lib/prisma.js';
 import {
   assertNoOpenBankDeposit,
-  buildInterestCalc,
+  buildLoanInterestCalc,
   dec,
   getOpenLoanOrThrow,
   sumPartPayments,
 } from '../../lib/loan-helper.js';
+import { advanceInterestFor } from '../../lib/interest-engine.js';
+import { commodityFromId } from '../../lib/interest.js';
+import { notifyLoanEvent } from '../notifications/notification-events.js';
+import {
+  enforceLendingRules,
+  itemValuationColumns,
+  loanApprovalChecks,
+  loanValuationColumns,
+  valueLoan,
+} from '../loans/loan-valuation.js';
+import { assertPinUnlessApproved, requireApproval } from '../approvals/approval.service.js';
+import type { ApprovalCheck, ApprovalCtx } from '../approvals/approval-rules.js';
+
+function waiverChecks(amount: number, invoiceNo: number): ApprovalCheck[] {
+  return amount > 0
+    ? [{ type: 'interest_waiver', amount, reason: `Interest discount ₹${amount.toLocaleString('en-IN')} on receipt ${invoiceNo}` }]
+    : [];
+}
 import { computeRenewalDate, formatDateOnly, parseDateOnly } from '../../lib/loan-dates.js';
 import { assertSecurityPin } from '../../lib/security.js';
 import { AppError } from '../../shared/errors.js';
@@ -19,13 +38,7 @@ export async function getSettlementPreview(loanId: number, branchId: number, asO
 
   const partTotal = sumPartPayments(loan.partPayments);
   const asOfDate = asOf ? parseDateOnly(asOf) : new Date();
-  const calc = buildInterestCalc(
-    dec(loan.loanAmount),
-    dec(loan.interest),
-    loan.loanDate,
-    partTotal,
-    asOfDate
-  );
+  const calc = buildLoanInterestCalc(loan, asOfDate);
 
   const openBank = loan.bankDeposits.length > 0;
 
@@ -48,26 +61,22 @@ export async function closeLoan(
   branchId: number,
   settledAmount: number,
   loanSettledDate: string,
-  securityPin: string,
+  securityPin: string | undefined,
   interestDisAmt = 0,
-  userId = 1
+  userId = 1,
+  ctx?: ApprovalCtx,
+  opts: { settlementMode?: 'cash' | 'upi'; awaitingRelease?: boolean } = {}
 ) {
-  assertSecurityPin(securityPin);
+  assertPinUnlessApproved(securityPin, ctx);
   const loan = await getOpenLoanOrThrow(loanId, branchId);
   if (loan.isSettled !== 0) {
     throw new AppError(409, 'LOAN_CLOSED', 'Loan is already settled');
   }
   await assertNoOpenBankDeposit(loan.id);
+  await requireApproval(waiverChecks(interestDisAmt, Number(loan.invoiceNo)), ctx);
 
-  const partTotal = sumPartPayments(loan.partPayments);
   const settledDate = parseDateOnly(loanSettledDate);
-  const calc = buildInterestCalc(
-    dec(loan.loanAmount),
-    dec(loan.interest),
-    loan.loanDate,
-    partTotal,
-    settledDate
-  );
+  const calc = buildLoanInterestCalc(loan, settledDate);
   const expectedNet = calc ? calc.netPayable - interestDisAmt : settledAmount;
 
   await prisma.$transaction(async (tx) => {
@@ -88,10 +97,15 @@ export async function closeLoan(
         isBillSettled: 1,
         settledAmount,
         loanSettledDate: settledDate,
+        settlementMode: opts.settlementMode ?? 'cash',
+        awaitingRelease: opts.awaitingRelease ?? false,
         updatedBy: BigInt(userId),
       },
     });
   });
+
+  await onVaultLoanEvent(loan.id, 'closed', userId);
+  await notifyLoanEvent('loan_closed', loan.id, { date: formatDateOnly(settledDate) });
 
   return {
     loanId,
@@ -111,11 +125,13 @@ export async function renewLoan(
     loanAmountWords: string;
     loanDate: string;
     interestDisAmt?: number;
+    ltvOverride?: { reason: string };
   },
-  securityPin: string,
-  userId = 1
+  securityPin: string | undefined,
+  userId = 1,
+  ctx?: ApprovalCtx
 ) {
-  assertSecurityPin(securityPin);
+  assertPinUnlessApproved(securityPin, ctx);
   const loan = await getOpenLoanOrThrow(loanId, branchId);
   if (loan.isSettled !== 0) {
     throw new AppError(409, 'LOAN_CLOSED', 'Loan is already settled');
@@ -129,14 +145,32 @@ export async function renewLoan(
     throw new AppError(409, 'DUPLICATE_INVOICE', 'New receipt number already exists');
   }
 
-  const partTotal = sumPartPayments(loan.partPayments);
   const loanDate = parseDateOnly(input.loanDate);
-  const calc = buildInterestCalc(
-    dec(loan.loanAmount),
-    dec(loan.interest),
-    loan.loanDate,
-    partTotal,
-    loanDate
+  const calc = buildLoanInterestCalc(loan, loanDate);
+
+  // The renewed loan is a new loan on the same gold: value it at the renewal date's rate.
+  const commodityType = commodityFromId(loan.commodityTypeId);
+  const valuation = await valueLoan({
+    branchId: loan.branchId,
+    date: input.loanDate,
+    commodityType,
+    loanAmount: input.newLoanAmount,
+    items: loan.items.map((i) => ({
+      purityId: i.purityId,
+      grossWeight: dec(i.grossWeight) || dec(i.netWeight),
+      stoneWeight: dec(i.stoneWeight),
+      wastageWeight: dec(i.wastageWeight),
+    })),
+  });
+  const override = await enforceLendingRules(valuation, { override: input.ltvOverride });
+  await requireApproval(
+    [
+      ...waiverChecks(input.interestDisAmt ?? 0, Number(loan.invoiceNo)),
+      ...loanApprovalChecks(input.newLoanAmount, 0, override).filter(
+        (c) => c.type !== 'cash_over_limit' && (c.type !== 'loan_large' || input.newLoanAmount > dec(loan.loanAmount))
+      ),
+    ],
+    ctx
   );
   const interestDisAmt = input.interestDisAmt ?? 0;
 
@@ -189,6 +223,15 @@ export async function renewLoan(
         loanAmount: input.newLoanAmount,
         loanAmountWords: input.loanAmountWords,
         interest: loan.interest,
+        interestMethod: loan.interestMethod,
+        advanceInterestMonths: loan.advanceInterestMonths,
+        advanceInterestAmount: advanceInterestFor(
+          input.newLoanAmount,
+          dec(loan.interest),
+          loan.advanceInterestMonths
+        ),
+        penalRatePerMonth: loan.penalRatePerMonth,
+        ...loanValuationColumns(valuation, override, userId),
         deadLineMonth,
         renewalDate,
         oldLoanId: newOldLoanId,
@@ -196,19 +239,33 @@ export async function renewLoan(
         createdBy: BigInt(userId),
         updatedBy: BigInt(userId),
         items: {
-          create: loan.items.map((item) => ({
+          create: loan.items.map((item, idx) => ({
             itemId: item.itemId,
             subCategoryId: item.subCategoryId,
             purityId: item.purityId,
             noOfItems: item.noOfItems,
-            netWeight: item.netWeight,
+            ...itemValuationColumns(valuation.items[idx]),
           })),
         },
       },
     });
 
+    // Same gold, new receipt: the packet (and its printed label) moves to the new loan.
+    const packet = await tx.vaultPacket.findUnique({ where: { loanId: loan.id } });
+    if (packet) {
+      await tx.vaultPacket.update({
+        where: { id: packet.id },
+        data: { loanId: newLoan.id, movements: { create: { action: 'renewed', userId, note: `Receipt ${loan.invoiceNo} → ${newLoan.invoiceNo}` } } },
+      });
+      await tx.loan.update({ where: { id: newLoan.id }, data: { qrCode: packet.code } });
+    } else {
+      await ensurePacket(tx, newLoan.id, userId);
+    }
+
     return newLoan;
   });
+
+  await notifyLoanEvent('loan_created', result.id);
 
   return {
     oldLoanId: loanId,

@@ -7,6 +7,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithHandoff: (code: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -58,6 +59,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser({ ...u, sessionTimeoutMinutes });
   };
 
+  const loginWithHandoff = async (code: string) => {
+    const { user: u, sessionTimeoutMinutes } = await authApi.handoff(code);
+    setUser({ ...u, sessionTimeoutMinutes });
+  };
+
   const logout = () => {
     authApi.logout();
     setUser(null);
@@ -70,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useSessionTimeout(sessionMinutes, logout, !!user && !loading);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, loginWithHandoff, logout }}>
       {children}
     </AuthContext.Provider>
   );

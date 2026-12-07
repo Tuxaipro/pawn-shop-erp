@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from './prisma.js';
-import { calculateInterestAmount } from './interest-engine.js';
+import { calculateInterestAmount, computeLoanInterest } from './interest-engine.js';
 import { assertLoanInBranch } from './branch.js';
 import { AppError } from '../shared/errors.js';
 
@@ -23,6 +23,21 @@ export async function getOpenLoanOrThrow(loanId: number, branchId?: number) {
   if (!loan) throw new AppError(404, 'LOAN_NOT_FOUND', 'Loan not found');
   if (branchId !== undefined) assertLoanInBranch(loan.branchId, branchId);
   return loan;
+}
+
+/** Gold still pledged to a bank cannot be auctioned. Release it from the bank first. */
+export async function assertNotRepledged(loanId: bigint) {
+  const open = await prisma.bankDeposit.findFirst({
+    where: { loanId, isBankSettled: false },
+    select: { id: true },
+  });
+  if (open) {
+    throw new AppError(
+      409,
+      'LOAN_REPLEDGED',
+      'This gold is still pledged to a bank. Settle the bank deposit before auctioning it.'
+    );
+  }
 }
 
 export async function assertNoOpenBankDeposit(loanId: bigint) {
@@ -69,4 +84,33 @@ export function buildInterestCalc(
     dateBreakdown: calc.dateBreakdown,
     halfMonthInterest: calc.halfMonthInterest,
   };
+}
+
+/** Interest for a stored loan (uses the terms fixed on the loan at creation). */
+export function buildLoanInterestCalc(
+  loan: {
+    loanAmount: Prisma.Decimal;
+    interest: Prisma.Decimal;
+    loanDate: Date;
+    renewalDate: Date;
+    interestMethod: string;
+    penalRatePerMonth: Prisma.Decimal;
+    advanceInterestAmount: Prisma.Decimal;
+    partPayments: { amount: Prisma.Decimal; payDate: Date }[];
+  },
+  asOf: Date = new Date()
+) {
+  return computeLoanInterest(
+    {
+      loanAmount: dec(loan.loanAmount),
+      ratePerMonth: dec(loan.interest),
+      loanDate: loan.loanDate,
+      method: loan.interestMethod === 'reducing' ? 'reducing' : 'flat',
+      maturityDate: loan.renewalDate,
+      penalRatePerMonth: dec(loan.penalRatePerMonth),
+      advanceInterestAmount: dec(loan.advanceInterestAmount),
+      partPayments: loan.partPayments.map((p) => ({ amount: dec(p.amount), payDate: p.payDate })),
+    },
+    asOf
+  );
 }

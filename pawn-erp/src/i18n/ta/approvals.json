@@ -1,0 +1,75 @@
+{
+  "title": "ஒப்புதல்கள்",
+  "subtitle": "உரிமையாளர் அல்லது மேலாளர் ஒப்புதலுக்குக் காத்திருக்கும் செயல்கள். நாள் முடிவுக்குள் முடிவு செய்யாதவை காலாவதியாகும்.",
+  "sent": "ஒப்புதலுக்கு அனுப்பப்பட்டது (கோரிக்கை #{{id}}). ஒப்புதல் கிடைத்ததும் செய்யப்படும்.",
+  "pending_count": "{{count}} காத்திருக்கின்றன",
+  "tabs": {
+    "pending": "காத்திருப்பவை",
+    "approved": "ஒப்புதல் பெற்றவை",
+    "rejected": "நிராகரிக்கப்பட்டவை",
+    "expired": "காலாவதியானவை",
+    "failed": "தோல்வி",
+    "all": "அனைத்தும்"
+  },
+  "cols": {
+    "request": "கோரிக்கை",
+    "by": "கேட்டவர்",
+    "when": "நேரம்",
+    "amount": "தொகை",
+    "status": "நிலை",
+    "decision": "முடிவு"
+  },
+  "status": {
+    "pending": "காத்திருக்கிறது",
+    "processing": "நடைபெறுகிறது",
+    "approved": "ஒப்புதல்",
+    "rejected": "நிராகரிப்பு",
+    "expired": "காலாவதி",
+    "failed": "தோல்வி"
+  },
+  "types": {
+    "loan_ltv_override": "LTV வரம்புக்கு மேல்",
+    "loan_large": "பெரிய கடன்",
+    "loan_edit": "பழைய கடன் திருத்தம்",
+    "loan_delete": "கடன் நீக்கம்",
+    "interest_waiver": "வட்டி தள்ளுபடி",
+    "auction_sale": "ஏல விற்பனை",
+    "cash_over_limit": "பண வரம்புக்கு மேல்",
+    "vault_release": "பெட்டக விடுவிப்பு"
+  },
+  "needs": "தேவை: {{roles}}",
+  "approve": "ஒப்புதல்",
+  "reject": "நிராகரி",
+  "reject_reason": "நிராகரிப்பதற்கான காரணம்",
+  "reject_reason_required": "நிராகரிப்பதற்கான காரணத்தை எழுதவும்.",
+  "approved_done": "ஒப்புதல் அளிக்கப்பட்டு செய்யப்பட்டது.",
+  "approve_failed": "ஒப்புதல் அளிக்கப்பட்டது, ஆனால் செயலைச் செய்ய முடியவில்லை: {{error}}",
+  "rejected_done": "நிராகரிக்கப்பட்டது.",
+  "own_request": "உங்கள் கோரிக்கை",
+  "not_your_role": "{{roles}} ஒப்புதலுக்குக் காத்திருக்கிறது",
+  "empty": "எதுவும் இல்லை.",
+  "expires": "{{time}} வரை",
+  "decided_by": "{{name}} · {{time}}",
+  "roles": {
+    "SUPER_ADMIN": "உரிமையாளர்",
+    "BRANCH_MANAGER": "கிளை மேலாளர்",
+    "CASHIER": "காசாளர்",
+    "APPRAISER": "மதிப்பீட்டாளர்",
+    "ACCOUNTANT": "கணக்காளர்",
+    "AUDITOR": "தணிக்கையாளர்"
+  },
+  "rules": {
+    "title": "ஒப்புதல் விதிகள்",
+    "help": "எந்தச் செயல்களுக்கு இரண்டாவது நபரின் ஒப்புதல் தேவை. ஒப்புதல் அளிக்கும் பதவியில் உள்ளவர் நேரடியாகச் செய்யலாம். PIN எந்தக் கோரிக்கையுடனும் சேமிக்கப்படாது.",
+    "type": "செயல்",
+    "threshold": "இதற்கு மேல் (₹)",
+    "threshold_always": "எப்போதும்",
+    "threshold_cash": "கடையின் பண வரம்பு",
+    "approvers": "ஒப்புதல் அளிப்பவர்",
+    "enabled": "இயக்கம்",
+    "saved": "விதி சேமிக்கப்பட்டது."
+  },
+  "requested_by": "Requested by {{name}} · {{time}}",
+  "view_loan": "View loan",
+  "rules_hint": "Rules are set in Users & roles → Approval rules. Pending requests expire at day close."
+}

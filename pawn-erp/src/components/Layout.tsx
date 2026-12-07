@@ -1,28 +1,61 @@
 import { useEffect, useState } from 'react';
-import { Outlet } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { Outlet, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { APPROVAL_EVENT, type ApprovalPendingError } from '../api/client';
+import { useToast } from '../context/ToastContext';
+import { useModuleSettings } from '../context/ModuleSettingsContext';
+import { Link } from 'react-router-dom';
 import { HelpProvider } from '../context/HelpContext';
 import { cn } from '../lib/cn';
-import { BranchSelector } from './BranchSelector';
-import { HelpPanel, HelpToolbarButton } from './help/HelpPanel';
-import { LanguageSwitcher } from './LanguageSwitcher';
-import { OrgBranchHighlight } from './OrgBranchHighlight';
+import { HelpPanel } from './help/HelpPanel';
 import { Sidebar } from './Sidebar';
+import { TopBar } from './TopBar';
 
 const STORAGE_KEY = 'pawn-erp-sidebar-collapsed';
 
-function TopToolbar() {
+/** Any action answered with "sent for approval": tell the user and open Approvals. */
+function useApprovalNotice() {
+  const { t } = useTranslation('approvals');
+  const toast = useToast();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const onRequested = (e: Event) => {
+      const err = (e as CustomEvent<ApprovalPendingError>).detail;
+      toast(t('sent', { id: err.approvalRequestId }), 'success');
+      queryClient.invalidateQueries({ queryKey: ['approvals'] });
+      navigate('/approvals');
+    };
+    window.addEventListener(APPROVAL_EVENT, onRequested);
+    return () => window.removeEventListener(APPROVAL_EVENT, onRequested);
+  }, [t, toast, navigate, queryClient]);
+}
+
+/** Read-only shop (subscription overdue) or a logged Cyberzio support session. */
+function AccountBanners() {
+  const { t } = useTranslation('subscription');
+  const { entitlements } = useModuleSettings();
+  if (!entitlements) return null;
   return (
-    <div className="flex items-center gap-2 sm:gap-3">
-      <HelpToolbarButton />
-      <BranchSelector />
-      <LanguageSwitcher />
-    </div>
+    <>
+      {entitlements.support && (
+        <div className="bg-[#FBF3DF] px-4 py-2 text-center text-sm font-semibold text-[#6B4800]" role="status">
+          {t('support_banner', { name: entitlements.support })}
+        </div>
+      )}
+      {entitlements.readOnly && (
+        <div className="bg-[#FBE4DF] px-4 py-2 text-center text-sm font-semibold text-[#8F2D1F]" role="status">
+          {t('read_only_banner')} <Link to="/settings/subscription">{t('read_only_link')}</Link>
+        </div>
+      )}
+    </>
   );
 }
 
 export function Layout() {
-  const { user } = useAuth();
+
+  useApprovalNotice();
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem(STORAGE_KEY) === 'true';
@@ -50,67 +83,32 @@ export function Layout() {
   }, [mobileOpen]);
 
   const closeMobile = () => setMobileOpen(false);
-  const userInitial = user?.name?.charAt(0)?.toUpperCase() ?? 'U';
 
   return (
     <HelpProvider>
-    <div className="flex min-h-screen bg-zinc-100/80">
-      <Sidebar
-        collapsed={collapsed}
-        onToggle={() => setCollapsed((c) => !c)}
-        className="sticky top-0 hidden h-screen shrink-0 lg:flex"
-      />
+    <div className="flex min-h-screen bg-page">
+      <div className="no-print hidden shrink-0 bg-navy lg:block">
+        <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} className="sticky top-0 h-screen" />
+      </div>
 
       {mobileOpen && (
-        <button
-          type="button"
-          aria-label="Close menu"
-          className="fixed inset-0 z-40 bg-zinc-950/30 lg:hidden"
-          onClick={closeMobile}
-        />
+        <button type="button" aria-label="Close menu" className="fixed inset-0 z-40 bg-navy/40 lg:hidden" onClick={closeMobile} />
       )}
       <Sidebar
         collapsed={false}
         onToggle={() => setCollapsed((c) => !c)}
         onNavigate={closeMobile}
         className={cn(
-          'fixed inset-y-0 left-0 z-50 h-screen shadow-xl transition-transform duration-300 lg:hidden',
+          'no-print fixed inset-y-0 left-0 z-50 h-screen shadow-xl transition-transform duration-300 lg:hidden',
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         )}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center justify-between border-b border-zinc-200/80 bg-white px-4 lg:hidden">
-          <button
-            type="button"
-            onClick={() => setMobileOpen(true)}
-            className="rounded-lg p-2 text-zinc-700 hover:bg-zinc-50"
-            aria-label="Open menu"
-          >
-            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-            </svg>
-          </button>
-          <span className="text-sm font-semibold text-zinc-950">Pawn ERP</span>
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-200 text-xs font-semibold text-zinc-600">
-            {userInitial}
-          </div>
-        </header>
-
-        <main className="flex min-h-0 flex-1 flex-col bg-white lg:min-h-screen lg:rounded-tl-2xl lg:shadow-sm">
-          <div className="sticky top-0 z-20 hidden border-b border-zinc-100 bg-white/95 backdrop-blur-sm lg:flex lg:h-14 lg:items-center lg:justify-between lg:gap-4 lg:px-10">
-            <OrgBranchHighlight />
-            <TopToolbar />
-          </div>
-
-          <div className="flex flex-col gap-3 border-b border-zinc-100 px-4 py-3 lg:hidden">
-            <OrgBranchHighlight />
-            <TopToolbar />
-          </div>
-
-          <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
-            <Outlet />
-          </div>
+        <TopBar onOpenMenu={() => setMobileOpen(true)} />
+        <AccountBanners />
+        <main className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col p-4 sm:p-6">
+          <Outlet />
         </main>
       </div>
       <HelpPanel />

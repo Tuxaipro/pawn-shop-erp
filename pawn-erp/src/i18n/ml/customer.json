@@ -1,0 +1,142 @@
+{
+  "title_new": "പുതിയ ഉപഭോക്താവ്",
+  "title_edit": "ഉപഭോക്താവിനെ മാറ്റുക",
+  "subtitle": "KYC, ബന്ധപ്പെടാനുള്ള വിവരങ്ങളോടെ ഉപഭോക്തൃ പ്രൊഫൈൽ",
+  "sections": {
+    "identity": "തിരിച്ചറിയൽ",
+    "contact": "ബന്ധപ്പെടാൻ",
+    "address": "വിലാസം",
+    "kyc": "KYC & ഐഡികൾ",
+    "nominee": "നോമിനി",
+    "reference": "റഫറൻസ്",
+    "relations": "നോമിനിയും റഫറൻസും",
+    "status": "നില"
+  },
+  "fields": {
+    "customer_id": "ഉപഭോക്തൃ ID",
+    "name": "ഉപഭോക്താവിന്റെ പേര്",
+    "father_husband": "അച്ഛന്റെ / ഭർത്താവിന്റെ പേര്",
+    "photo": "ഫോട്ടോ",
+    "occupation": "തൊഴിൽ",
+    "mobile": "മൊബൈൽ നമ്പർ",
+    "whatsapp": "WhatsApp നമ്പർ",
+    "email": "ഇമെയിൽ",
+    "address1": "വിലാസം വരി 1",
+    "address2": "വിലാസം വരി 2",
+    "city": "നഗരം",
+    "state": "സംസ്ഥാനം",
+    "postal_code": "പിൻ കോഡ്",
+    "country": "രാജ്യം",
+    "aadhaar": "ആധാർ നമ്പർ",
+    "pan": "PAN നമ്പർ",
+    "nominee_name": "നോമിനിയുടെ പേര്",
+    "nominee_relation": "ബന്ധം",
+    "nominee_mobile": "നോമിനിയുടെ മൊബൈൽ",
+    "reference_name": "റഫറൻസ് പേര്",
+    "reference_relation": "ബന്ധം",
+    "reference_mobile": "റഫറൻസ് മൊബൈൽ",
+    "blacklisted": "ഉപഭോക്താവിനെ ബ്ലാക്ക്‌ലിസ്റ്റ് ചെയ്യുക",
+    "blacklisted_status": "ബ്ലാക്ക്‌ലിസ്റ്റിൽ",
+    "blacklist_reason": "ബ്ലാക്ക്‌ലിസ്റ്റ് കാരണം",
+    "blacklist_reason_placeholder": "ബ്ലാക്ക്‌ലിസ്റ്റ് ചെയ്യാനുള്ള കാരണം നൽകുക…",
+    "blacklisted_at": "ബ്ലാക്ക്‌ലിസ്റ്റ് ചെയ്ത തീയതി",
+    "preferred_language": "WhatsApp, പോർട്ടൽ ഭാഷ"
+  },
+  "photo": {
+    "upload": "ഫയൽ അപ്‌ലോഡ് ചെയ്യുക",
+    "camera": "ഫോട്ടോ എടുക്കുക",
+    "capture": "പകർത്തുക",
+    "cancel_camera": "റദ്ദാക്കുക",
+    "preview": "ഫോട്ടോ പ്രിവ്യൂ",
+    "no_photo": "ഇതുവരെ ഫോട്ടോ ഇല്ല"
+  },
+  "kyc": {
+    "title": "KYC രേഖകൾ",
+    "type": "രേഖയുടെ തരം",
+    "upload": "രേഖ അപ്‌ലോഡ് ചെയ്യുക",
+    "types": {
+      "aadhaar": "ആധാർ",
+      "pan": "PAN കാർഡ്",
+      "address_proof": "വിലാസ തെളിവ്",
+      "photo_id": "ഫോട്ടോ ഐഡി",
+      "other": "മറ്റുള്ളവ",
+      "signature": "ഒപ്പ്"
+    },
+    "no_documents": "രേഖകളൊന്നും അപ്‌ലോഡ് ചെയ്തിട്ടില്ല",
+    "confirm_delete": "ഈ KYC രേഖ നീക്കം ചെയ്യണോ?"
+  },
+  "confirm": {
+    "delete": "ഉപഭോക്താവ് {{name}} ഇല്ലാതാക്കണോ? ഇത് തിരിച്ചെടുക്കാൻ കഴിയില്ല."
+  },
+  "blacklist_warning": "ബ്ലാക്ക്‌ലിസ്റ്റിലുള്ളവർക്ക് പുതിയ വായ്പ നൽകാനാവില്ല.",
+  "blacklist_reason_required": "ബ്ലാക്ക്‌ലിസ്റ്റ് ചെയ്യുമ്പോൾ കാരണം നൽകുക.",
+  "activity": {
+    "title": "പ്രവർത്തന ലോഗ്",
+    "loading": "പ്രവർത്തനം ലോഡ് ചെയ്യുന്നു…",
+    "empty": "ഇതുവരെ പ്രവർത്തനമൊന്നും രേഖപ്പെടുത്തിയിട്ടില്ല.",
+    "actions": {
+      "created": "പ്രൊഫൈൽ സൃഷ്ടിച്ചു",
+      "updated": "പ്രൊഫൈൽ മാറ്റി",
+      "blacklisted": "ബ്ലാക്ക്‌ലിസ്റ്റ് ചെയ്തു",
+      "unblacklisted": "ബ്ലാക്ക്‌ലിസ്റ്റിൽ നിന്ന് നീക്കി",
+      "blacklist_updated": "ബ്ലാക്ക്‌ലിസ്റ്റ് കാരണം മാറ്റി",
+      "photo_uploaded": "ഫോട്ടോ അപ്‌ലോഡ് ചെയ്തു",
+      "kyc_uploaded": "KYC രേഖ അപ്‌ലോഡ് ചെയ്തു",
+      "kyc_deleted": "KYC രേഖ ഇല്ലാതാക്കി",
+      "deleted": "പ്രൊഫൈൽ ഇല്ലാതാക്കി"
+    }
+  },
+  "save": "ഉപഭോക്താവിനെ സേവ് ചെയ്യുക",
+  "saving": "സേവ് ചെയ്യുന്നു…",
+  "change": "മാറ്റുക",
+  "list": {
+    "title": "എല്ലാ ഉപഭോക്താക്കളും",
+    "search_name": "പേര് കൊണ്ട് തിരയുക…",
+    "search_mobile": "മൊബൈൽ…",
+    "loading": "ഉപഭോക്താക്കളെ ലോഡ് ചെയ്യുന്നു…",
+    "columns": {
+      "id": "ID",
+      "name": "പേര്",
+      "father_husband": "അച്ഛൻ/ഭർത്താവ്",
+      "status": "നില",
+      "town": "Town",
+      "open_loans": "Open loans",
+      "kyc": "KYC",
+      "last_visit": "Last visit"
+    },
+    "status": {
+      "active": "സജീവം"
+    },
+    "chip_all": "All",
+    "chip_open_loans": "With open loans",
+    "chip_kyc_incomplete": "KYC incomplete",
+    "chip_watchlist": "Watch-list",
+    "chip_no_whatsapp": "WhatsApp not opted in",
+    "kyc_done": "Done",
+    "kyc_missing": "Incomplete"
+  },
+  "aadhaar": {
+    "replace": "മാറ്റുക",
+    "remove": "നീക്കുക",
+    "will_remove": "സേവ് ചെയ്യുമ്പോൾ ആധാർ നമ്പർ നീക്കം ചെയ്യും.",
+    "undo": "പഴയപടിയാക്കുക",
+    "new_number": "പുതിയ 12 അക്ക നമ്പർ",
+    "stored_encrypted": "എൻക്രിപ്റ്റ് ചെയ്ത് സൂക്ഷിക്കുന്നു; അവസാന 4 അക്കങ്ങൾ മാത്രം കാണിക്കും.",
+    "twelve_digits": "ആധാർ 12 അക്കമായിരിക്കണം.",
+    "show_full": "പൂർണ്ണ നമ്പർ കാണിക്കുക",
+    "reveal_reason": "പൂർണ്ണ ആധാർ നമ്പർ കാണാനുള്ള കാരണം (ഓഡിറ്റ് ലോഗിൽ രേഖപ്പെടുത്തും):"
+  },
+  "whatsapp": {
+    "opt_in": "WhatsApp-ൽ അറിയിപ്പുകൾ ലഭിക്കാൻ ഉപഭോക്താവ് സമ്മതിക്കുന്നു",
+    "opt_in_hint": "വായ്പ, അടവ്, കാലാവധി സന്ദേശങ്ങൾ. ആദ്യം ഉപഭോക്താവിനോട് ചോദിക്കുക; എപ്പോൾ വേണമെങ്കിലും STOP അയയ്ക്കാം.",
+    "opted_in": "WhatsApp അറിയിപ്പുകൾ ഓൺ",
+    "not_opted_in": "WhatsApp അറിയിപ്പുകൾ ഇല്ല"
+  },
+  "signature": {
+    "capture": "ഒപ്പ് എടുക്കുക",
+    "instructions": "ബോക്സിൽ വിരൽ കൊണ്ടോ സ്റ്റൈലസ് കൊണ്ടോ ഒപ്പിടാൻ ഉപഭോക്താവിനോട് പറയുക.",
+    "use": "ഈ ഒപ്പ് ഉപയോഗിക്കുക",
+    "clear": "മായ്ക്കുക",
+    "cancel": "റദ്ദാക്കുക"
+  }
+}

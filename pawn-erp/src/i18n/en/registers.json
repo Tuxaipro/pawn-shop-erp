@@ -1,0 +1,51 @@
+{
+  "title": "State registers",
+  "subtitle": "Registers and forms under your state's pawnbroker law, in English and the state language",
+  "state": "State",
+  "from": "From",
+  "to": "To",
+  "placeholder_note": "Form numbers are shown as \"to confirm\" until checked against each state's rules with a local practitioner.",
+  "other_state": "This branch is set to {{state}}.",
+  "col": {
+    "register": "Register / form",
+    "holds": "What it holds",
+    "period": "Period"
+  },
+  "form_unconfirmed": "Form no. to confirm",
+  "holds": {
+    "pledge_register": "Every pledge with items, weights and amount",
+    "pawn_ticket": "Format printed for the customer",
+    "notice_of_sale": "Notice before auction",
+    "account_of_sale": "Sale amount and surplus or shortfall",
+    "licence": "Licence number and renewal date"
+  },
+  "period": {
+    "daily": "Daily",
+    "per_loan": "Per loan",
+    "per_auction": "Per auction",
+    "yearly": "Yearly"
+  },
+  "print": "Print",
+  "excel": "Excel",
+  "preview_ticket": "Open a loan to print",
+  "licence_line": "{{no}} · renews {{date}}",
+  "licence_days_one": "Renew in {{count}} day",
+  "licence_days_other": "Renew in {{count}} days",
+  "licence_expired": "Licence expired",
+  "licence_reminder": "Reminder 60 days before",
+  "licence_add": "Add licence",
+  "cap_set": "Interest cap for this branch: {{cap}}% a month. Slabs above it are refused.",
+  "cap_unset": "No legal interest cap is set for this branch.",
+  "cap_edit": "Change in Branches",
+  "back": "Back to registers",
+  "print_now": "Print",
+  "licence_no": "Licence",
+  "no_rows": "Nothing in this period.",
+  "total": "Total",
+  "prepared_by": "Prepared by",
+  "signature": "Signature of pawnbroker",
+  "reminder_one": "{{branch}}: pawnbroker licence {{no}} expires on {{date}} ({{count}} day left).",
+  "reminder_other": "{{branch}}: pawnbroker licence {{no}} expires on {{date}} ({{count}} days left).",
+  "reminder_expired": "{{branch}}: pawnbroker licence {{no}} expired on {{date}}.",
+  "reminder_update": "Update licence"
+}

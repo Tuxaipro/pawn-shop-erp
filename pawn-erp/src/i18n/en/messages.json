@@ -1,0 +1,48 @@
+{
+  "title": "WhatsApp messages",
+  "subtitle": "Loan, payment and reminder messages to customers who opted in",
+  "send_now": "Send due messages now",
+  "processed": "Sent {{sent}}, failed {{failed}}, held for quiet hours {{deferred}}",
+  "tabs": {
+    "log": "Message log",
+    "templates": "Templates"
+  },
+  "month_count": "Messages sent in {{month}}",
+  "no_branch": "No branch",
+  "all_statuses": "All statuses",
+  "empty": "No messages yet.",
+  "when": "When",
+  "to": "To",
+  "message": "Message",
+  "status_col": "Status",
+  "loan_link": "Open loan",
+  "retry": "Retry",
+  "status": {
+    "pending": "Waiting",
+    "sent": "Sent",
+    "delivered": "Delivered",
+    "read": "Read",
+    "failed": "Failed",
+    "skipped": "Not sent"
+  },
+  "templates_help": "Each template must be created in WhatsApp Manager with the same name and variables, and approved by Meta. Mark it Approved here once Meta approves it; until then those messages are logged as not sent.",
+  "meta_status": "Meta approval",
+  "wa_status": {
+    "draft": "Draft",
+    "submitted": "Submitted",
+    "approved": "Approved",
+    "rejected": "Rejected"
+  },
+  "test_number": "Mobile number",
+  "test_send": "Send test",
+  "test_sent": "Test message sent",
+  "templates": {
+    "loan_created": "New loan",
+    "interest_due": "Interest due reminder",
+    "payment_received": "Payment received",
+    "loan_closed": "Loan closed",
+    "margin_alert": "Gold value alert",
+    "auction_notice": "Auction notice",
+    "auction_refund": "Auction refund"
+  }
+}

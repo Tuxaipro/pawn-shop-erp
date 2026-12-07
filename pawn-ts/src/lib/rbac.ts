@@ -26,7 +26,14 @@ export type Permission =
   | 'notifications.write'
   | 'pay_advance.write'
   | 'masters.read'
-  | 'masters.write';
+  | 'masters.write'
+  | 'rates.write'
+  | 'loans.ltv_override'
+  | 'customers.aadhaar_view'
+  | 'approvals.decide'
+  | 'imports.write'
+  | 'vault.write'
+  | 'gst.write';
 
 const ROLE_PERMISSIONS: Record<AppUserRole, Permission[] | ['*']> = {
   SUPER_ADMIN: ['*'],
@@ -49,6 +56,12 @@ const ROLE_PERMISSIONS: Record<AppUserRole, Permission[] | ['*']> = {
     'pay_advance.write',
     'masters.read',
     'masters.write',
+    'rates.write',
+    'loans.ltv_override',
+    'customers.aadhaar_view',
+    'approvals.decide',
+    'vault.write',
+    'gst.write',
   ],
   CASHIER: [
     'dashboard.read',
@@ -63,6 +76,8 @@ const ROLE_PERMISSIONS: Record<AppUserRole, Permission[] | ['*']> = {
     'reports.read',
     'notifications.write',
     'masters.read',
+    'vault.write',
+    'gst.write',
   ],
   APPRAISER: [
     'dashboard.read',
@@ -71,6 +86,8 @@ const ROLE_PERMISSIONS: Record<AppUserRole, Permission[] | ['*']> = {
     'loans.write',
     'inventory.read',
     'masters.read',
+    'rates.write',
+    'vault.write',
   ],
   ACCOUNTANT: [
     'dashboard.read',
@@ -82,6 +99,7 @@ const ROLE_PERMISSIONS: Record<AppUserRole, Permission[] | ['*']> = {
     'gl.write',
     'pay_advance.write',
     'notifications.write',
+    'gst.write',
   ],
   AUDITOR: [
     'dashboard.read',
@@ -121,6 +139,13 @@ export const ALL_PERMISSIONS: Permission[] = [
   'pay_advance.write',
   'masters.read',
   'masters.write',
+  'rates.write',
+  'loans.ltv_override',
+  'customers.aadhaar_view',
+  'approvals.decide',
+  'imports.write',
+  'vault.write',
+  'gst.write',
 ];
 
 export const ROLE_LABELS: Record<AppUserRole, string> = {

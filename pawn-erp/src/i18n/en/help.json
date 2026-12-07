@@ -1,6 +1,6 @@
 {
   "panel_title": "Help",
-  "support_menu": "Help",
+  "support_menu": "Help & guides",
   "help_button": "Help",
   "close": "Close",
   "tab_this_page": "This page",
@@ -67,7 +67,7 @@
       "example_title": "First-time pawner",
       "example": "New customer Lakshmi, mobile 9876543210, address Nadar New Street Usilampatti — save as ID 5821, then go to Loans → New Pawn Loan.",
       "tips": [
-        "Double-check mobile number — used for SMS reminders when notifications are enabled.",
+        "Double-check the mobile number — WhatsApp reminders go to it when notifications are on.",
         "Photo can be added later from the customer detail page."
       ]
     },
@@ -94,8 +94,10 @@
         "Save — changes apply to future receipts; past printed receipts are unchanged."
       ],
       "example_title": "Mobile number change",
-      "example": "Customer changed from 8056371451 to 9123456780 — update mobile here so renewal SMS reaches the right number.",
-      "tips": ["Customer ID cannot be changed after creation — create a new profile only if truly a different person."]
+      "example": "Customer changed from 8056371451 to 9123456780 — update the mobile here so WhatsApp reminders reach the right number.",
+      "tips": [
+        "Customer ID cannot be changed after creation — create a new profile only if truly a different person."
+      ]
     },
     "loans-list": {
       "title": "Pawn Loans",
@@ -123,22 +125,22 @@
         "Step 5: Enter loan amount — amount in words fills automatically.",
         "Step 6: Confirm interest rate and renewal date, then click Save.",
         "Step 7: Open the loan detail page and print the receipt.",
-        "Step 8: If QR codes are enabled (Settings → Application), one QR code is created automatically for this receipt."
+        "Step 8: A sealed-packet number and its QR code are created automatically for this receipt (see Vault)."
       ],
       "example_title": "Gold chain pawn",
       "example": "Customer #4242 pledges one gold chain (செயின்), 8.500 g, KDM 916, loan ₹23,000, receipt #92289, renewal 12 months from today.",
       "tips": [
         "Interest % comes from Masters → Interest declarations for the amount slab.",
         "Add multiple collateral lines for items pledged together on one receipt.",
-        "QR code (when enabled) shows customer name, ID, mobile, and receipt number — one per receipt, not per item."
+        "The packet QR holds only the packet number — never customer details. There is one per receipt, not one per item."
       ]
     },
     "loans-detail": {
       "title": "Loan Detail",
-      "purpose": "Full view of one pawn: customer, collateral, payments, renewal chain, bank status, and receipt QR code.",
+      "purpose": "Full view of one pawn: customer, collateral, payments, renewal chain, bank status, and the vault packet.",
       "steps": [
         "Step 1: Check the receipt header — receipt number, customer name, and status badge.",
-        "Step 2: If QR codes are enabled, one QR appears next to the receipt title. Scanning shows: customer name, customer ID, mobile, and receipt number.",
+        "Step 2: The Vault packet card shows the packet number, its QR code and where the packet is kept. Scanning the QR shows only the packet number.",
         "Step 3: Review the Loan card — date, amount, interest, commodity, and net weight.",
         "Step 4: Review the Customer card — name, ID, mobile, and address.",
         "Step 5: Check Interest (as of today) for amount due if the loan is still open.",
@@ -146,9 +148,9 @@
         "Step 7: Use the action icons (top right): Print, Renew, Close, or Part payment as needed."
       ],
       "example_title": "Open loan with QR",
-      "example": "Receipt #50002 — QR next to the title shows customer நாகலட்சுமி, ID 1001, mobile 9751843753, receipt 50002. Staff can scan the QR to verify identity at the counter.",
+      "example": "Receipt #50002 — the packet card shows PKT-MAIN-000123 in locker A-12. Staff scan the packet QR at the vault to open this loan.",
       "tips": [
-        "One QR code per receipt — not one per collateral line.",
+        "One packet QR per receipt — not one per collateral line.",
         "Part-payment history appears on this page.",
         "Bank deposit badge shows if the loan is pledged with a bank.",
         "Edit is only available for open loans with no active bank deposit."
@@ -187,20 +189,20 @@
     },
     "loans-print": {
       "title": "Print Receipt",
-      "purpose": "Print-friendly pawn receipt for the customer or shop copy, including QR code when enabled.",
+      "purpose": "Print-friendly pawn receipt for the customer or shop copy, including the packet QR when enabled.",
       "steps": [
         "Step 1: Open from loan detail → Print icon, or go to /loans/:id/print.",
         "Step 2: Review customer copy and company copy on screen.",
-        "Step 3: If QR codes are enabled, one QR appears in the receipt header (top right) — not on each item line.",
+        "Step 3: If the packet QR is enabled, it appears in the receipt header (top right) — not on each item line.",
         "Step 4: Press Ctrl+P (or the Print button) and choose your printer.",
         "Step 5: Hand the customer copy to the customer; keep the company copy in your files."
       ],
       "example_title": "Customer copy at pledge",
-      "example": "After saving new loan #92289, print two copies — customer copy with QR for easy lookup, shop copy for the file. QR encodes name, ID, mobile, and receipt #92289.",
+      "example": "After saving new loan #92289, print two copies — the customer copy with the packet QR for quick lookup, the shop copy for the file. The QR holds only the packet number.",
       "tips": [
         "Update branch address under Settings → Branches if receipts show old details.",
         "Tamil item names come from Master Data sub-items.",
-        "Enable QR codes under Settings → Application → Loan item QR codes."
+        "Turn the QR on the ticket on or off under Settings → Application → Packet QR on pawn ticket."
       ]
     },
     "part-payments-list": {
@@ -321,7 +323,7 @@
       "example": "Loan overdue 18 months, legal notice sent — schedule auction 30 days out, publish list, after sale record proceeds and any surplus owed to customer.",
       "tips": [
         "Enable module in Application preferences.",
-        "SMS auction template available under Notifications."
+        "The WhatsApp auction template is under Notifications."
       ]
     },
     "inventory": {
@@ -341,8 +343,8 @@
       "tips": [
         "This screen tracks live pawn collateral — not retail sale stock.",
         "Weights display with 2 decimal places (e.g. 8.60 g).",
-        "QR scan is not in search — use receipt number or customer details to find loans.",
-        "QR on the manage panel is the same one QR for the entire receipt."
+        "To find a loan by scanning its packet QR, use the Vault page.",
+        "QR on the manage panel is the same packet QR for the entire receipt."
       ]
     },
     "accounts": {
@@ -379,7 +381,10 @@
       ],
       "example_title": "Fixed deposit",
       "example": "Shop FD ₹5,00,000 at 7% for 1 year — record start date, mark matured when principal returns to vault.",
-      "tips": ["Enable under Application preferences.", "Separate from pawn loan principal."]
+      "tips": [
+        "Enable under Application preferences.",
+        "Separate from pawn loan principal."
+      ]
     },
     "gl": {
       "title": "General Ledger",
@@ -391,21 +396,24 @@
       ],
       "example_title": "Month-end GL review",
       "example": "Filter March entries — verify interest income credits match part-payment and renewal collections from reports.",
-      "tips": ["Enable under Application preferences.", "Posting rules depend on configured chart of accounts."]
+      "tips": [
+        "Enable under Application preferences.",
+        "Posting rules depend on configured chart of accounts."
+      ]
     },
     "notifications": {
       "title": "Notifications",
-      "purpose": "SMS templates and renewal or auction notices.",
+      "purpose": "WhatsApp message templates and the log of messages sent to customers.",
       "steps": [
-        "Edit template text for renewal_due and auction_notice.",
-        "Use placeholders: {customer_name}, {loan_id}, {due_date}, {amount}, {branch_name}.",
-        "Send or schedule notices from loan workflows where integrated."
+        "Check each template (new loan, due reminder, payment, closure, auction) and whether Meta has approved it.",
+        "Placeholders: {shop_name}, {receipt_no}, {due_date}, {amount}.",
+        "Messages go out automatically from loan events; failed ones can be retried from the log."
       ],
-      "example_title": "Renewal SMS",
-      "example": "Template: \"Hi {customer_name}, loan {loan_id} due {due_date}. Amount ₹{amount}. Visit {branch_name}.\" — sends before renewal date for open loans.",
+      "example_title": "Due reminder",
+      "example": "Template: \"{shop_name}: Loan {receipt_no} is due on {due_date}. Amount payable today: ₹{amount}.\" — sent 7 days and 1 day before the renewal date.",
       "tips": [
-        "Tamil body (bodyTa) used when customer language is Tamil.",
-        "Requires SMS gateway configuration in production."
+        "Customers get messages in their preferred language: English, Tamil, Malayalam, Kannada, Telugu or Hindi.",
+        "Meta must approve a template before it is sent. Customers with an email address also get an email copy when email is on."
       ]
     },
     "pay-advances": {
@@ -418,7 +426,10 @@
       ],
       "example_title": "Staff advance",
       "example": "Employee Kumar requests ₹5,000 advance — record today, deduct ₹1,000/month for 5 months in recovery entries.",
-      "tips": ["Employees must exist under Masters → Employees.", "Link to daily book for cash outflow."]
+      "tips": [
+        "Employees must exist under Masters → Employees.",
+        "Link to daily book for cash outflow."
+      ]
     },
     "reports": {
       "title": "Reports",
@@ -461,22 +472,25 @@
         "Each branch has separate receipt number sequences."
       ],
       "example_title": "Main branch contact",
-      "example": "Main — 12 Bazaar Street, Your Town, landline 0XXXX-XXXXXX, mobile 9XXXXXXXXX — appears on printed receipts and SMS.",
-      "tips": ["Use branch selector in toolbar when working multi-branch.", "Inactive branches hidden from selectors."]
+      "example": "Main — 12 Bazaar Street, Your Town, landline 0XXXX-XXXXXX, mobile 9XXXXXXXXX — appears on printed receipts and WhatsApp messages.",
+      "tips": [
+        "Use branch selector in toolbar when working multi-branch.",
+        "Inactive branches hidden from selectors."
+      ]
     },
     "settings-preferences": {
       "title": "Application Preferences",
-      "purpose": "Set receipt print language, cash limit, QR codes, session timeout, dashboard refresh, and optional modules.",
+      "purpose": "Set receipt print language, cash limit, packet QR, session timeout, dashboard refresh, and optional modules.",
       "steps": [
         "Step 1: Open Settings → Application (Super Admin only).",
         "Step 2: Set Dashboard auto-refresh interval (minimum 30 seconds).",
         "Step 3: Set Session timeout — users are logged out after this many minutes of inactivity.",
         "Step 4: Set the cash limit used to flag excess cash at day close.",
-        "Step 5: Choose the Receipt print language (Tamil or English) — loan receipts print in this language no matter which language is shown on screen.",
-        "Step 6: Toggle Loan item QR codes — when ON, each receipt gets one QR showing customer name, ID, mobile, and receipt number.",
+        "Step 5: Choose the Receipt print language — loan receipts print in this language no matter which language is shown on screen.",
+        "Step 6: Toggle Packet QR on pawn ticket — when ON, the ticket shows the packet QR (packet number only).",
         "Step 7: Enable optional modules — shown on the right: Bank Loans, Auctions, Investments, GL, Notifications.",
         "Step 8: Click Save — sidebar and features update immediately for all users.",
-        "Step 9: When you turn QR codes ON, open loans are backfilled automatically."
+        "Step 9: Packets for open loans were created automatically when the system was updated."
       ],
       "example_title": "Tamil receipts, English app",
       "example": "Set Receipt print language to Tamil while staff use English on screen → loan printouts (labels, sub-category, item, purity, commodity) come out in Tamil, but the app stays in English for the user.",
@@ -484,7 +498,7 @@
         "Receipt print language affects printed receipts only, not the on-screen app language.",
         "Optional modules are on the right of the page; the rest of the preferences are on the left.",
         "Disabled modules are hidden from menu and blocked by URL.",
-        "QR is one per receipt — not per collateral item.",
+        "One packet QR per receipt — not per collateral item.",
         "Super Admin only."
       ]
     },
@@ -498,7 +512,10 @@
       ],
       "example_title": "New cashier account",
       "example": "cashier@pawn.local, role Cashier — can create loans and part payments but cannot change roles or organization settings.",
-      "tips": ["Use strong passwords in production.", "Deactivate users who leave instead of sharing admin login."]
+      "tips": [
+        "Use strong passwords in production.",
+        "Deactivate users who leave instead of sharing admin login."
+      ]
     },
     "settings-roles": {
       "title": "Roles & Permissions",
@@ -510,7 +527,10 @@
       ],
       "example_title": "Restrict auction access",
       "example": "Cashier role: Loans ✓, Renewals ✓, Auctions ✗ — only Manager and Super Admin can open Auction screen.",
-      "tips": ["Super Admin bypasses all checks.", "Review after adding new modules."]
+      "tips": [
+        "Super Admin bypasses all checks.",
+        "Review after adding new modules."
+      ]
     },
     "settings-audit": {
       "title": "Audit Log",
@@ -540,7 +560,10 @@
       ],
       "example_title": "Gold vs Silver",
       "example": "All gold pawns use category Gold (தங்கம்) — interest slabs and tax declarations are configured per category.",
-      "tips": ["Changes affect new loans only.", "Sub-categories are configured on the next screen."]
+      "tips": [
+        "Changes affect new loans only.",
+        "Sub-categories are configured on the next screen."
+      ]
     },
     "masters-sub-categories": {
       "title": "Sub Categories",
@@ -552,7 +575,10 @@
       ],
       "example_title": "Chain under gold",
       "example": "செயின் (Chain) under Gold — when pawning a chain, staff pick Gold → Chain → specific item name on loan form.",
-      "tips": ["25 sub-categories imported from legacy.", "Inactive sub-categories hidden from loan form pickers."]
+      "tips": [
+        "25 sub-categories imported from legacy.",
+        "Inactive sub-categories hidden from loan form pickers."
+      ]
     },
     "masters-sub-items": {
       "title": "Sub Items",
@@ -564,7 +590,10 @@
       ],
       "example_title": "Receipt line item",
       "example": "லேடீஸ்மோதிரம் under Gold → Ring — appears as collateral description on printed receipt.",
-      "tips": ["185 items imported from legacy pawnshop26.", "Duplicate names under same sub-category are prevented."]
+      "tips": [
+        "185 items imported from legacy pawnshop26.",
+        "Duplicate names under same sub-category are prevented."
+      ]
     },
     "masters-interest": {
       "title": "Interest Declarations",
@@ -576,7 +605,10 @@
       ],
       "example_title": "Gold slab",
       "example": "Gold ₹10,000–₹50,000 at 2.00% per month for general customers — a ₹23,000 loan gets 2.00% automatically.",
-      "tips": ["Other shop rate applies when loan customer type is Other shop.", "Overlapping slabs should be avoided."]
+      "tips": [
+        "Other shop rate applies when loan customer type is Other shop.",
+        "Overlapping slabs should be avoided."
+      ]
     },
     "masters-employees": {
       "title": "Employees",
@@ -588,7 +620,10 @@
       ],
       "example_title": "Link to advances",
       "example": "Add employee \"Ramesh - Counter\" — when recording ₹3,000 advance, select Ramesh from dropdown.",
-      "tips": ["Separate from system login users.", "Optional for shops that track advances by name only."]
+      "tips": [
+        "Separate from system login users.",
+        "Optional for shops that track advances by name only."
+      ]
     }
   }
 }

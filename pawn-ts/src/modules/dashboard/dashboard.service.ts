@@ -8,6 +8,7 @@ import {
   localTimestampDayRange,
   addCalendarDays,
 } from '../../lib/loan-dates.js';
+import { commodityToId, ensureCommodityIdCache } from '../../lib/interest.js';
 import * as accountsService from '../accounts/accounts.service.js';
 
 function startOfMonth(d = new Date()) {
@@ -109,6 +110,7 @@ async function expensesInRange(branchId: number, start: Date, end: Date) {
 }
 
 async function branchEnterpriseMetrics(branchId: number, refDate = new Date()) {
+  await ensureCommodityIdCache();
   const todayStr = localCalendarDate(refDate);
   const yesterdayStr = addCalendarDays(todayStr, -1);
   const { start: dateStart, end: dateEnd } = utcDayRangeFromCalendarDate(todayStr);
@@ -210,12 +212,12 @@ async function branchEnterpriseMetrics(branchId: number, refDate = new Date()) {
     }),
     prisma.loan.aggregate({ where: openWhere, _sum: { loanAmount: true } }),
     prisma.loan.aggregate({
-      where: { ...openWhere, commodityTypeId: 1 },
+      where: { ...openWhere, commodityTypeId: commodityToId('gold') },
       _sum: { netWeightGold: true },
       _count: true,
     }),
     prisma.loan.aggregate({
-      where: { ...openWhere, commodityTypeId: 2 },
+      where: { ...openWhere, commodityTypeId: commodityToId('silver') },
       _sum: { netWeightSilver: true },
       _count: true,
     }),
@@ -709,5 +711,233 @@ export async function getDashboardSummary(
       },
       branchMap,
     },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Counter dashboard (redesign): drawer, today's numbers, vault & bank, and the
+// "Needs attention today" tabs.
+// ---------------------------------------------------------------------------
+
+/** Days past the renew-by date after which a pledge counts as ready for auction. */
+export const AUCTION_READY_DAYS = 90;
+
+export type AttentionTab = 'due' | 'overdue' | 'auction' | 'bank';
+
+export function attentionWheres(branchId: number, refDate = new Date()) {
+  const todayStr = localCalendarDate(refDate);
+  const { start, end } = utcDayRangeFromCalendarDate(todayStr);
+  const { start: auctionCut } = utcDayRangeFromCalendarDate(addCalendarDays(todayStr, -AUCTION_READY_DAYS));
+  const open = { branchId, isSettled: 0 };
+  return {
+    start,
+    due: { ...open, renewalDate: { gte: start, lt: end } },
+    overdue: { ...open, renewalDate: { lt: start, gte: auctionCut } },
+    auction: { ...open, renewalDate: { lt: auctionCut } },
+    bank: { ...open, bankDeposits: { some: { isBankSettled: false } } },
+  } as const;
+}
+
+export async function getAttention(branchId: number, tab: AttentionTab, limit = 5) {
+  const w = attentionWheres(branchId);
+  const [due, overdue, auction, bank] = await Promise.all([
+    prisma.loan.count({ where: w.due }),
+    prisma.loan.count({ where: w.overdue }),
+    prisma.loan.count({ where: w.auction }),
+    prisma.loan.count({ where: w.bank }),
+  ]);
+  const rows = await prisma.loan.findMany({
+    where: w[tab],
+    orderBy: tab === 'due' ? { loanAmount: 'desc' } : { renewalDate: 'asc' },
+    take: Math.min(Math.max(limit, 1), 50),
+    select: {
+      id: true,
+      invoiceNo: true,
+      loanAmount: true,
+      renewalDate: true,
+      customer: { select: { id: true, name: true, mobileNo: true } },
+      bankDeposits: { where: { isBankSettled: false }, select: { bankName: true }, take: 1 },
+    },
+  });
+  const dayMs = 86_400_000;
+  return {
+    counts: { due, overdue, auction, bank },
+    rows: rows.map((r) => ({
+      loanId: Number(r.id),
+      invoiceNo: Number(r.invoiceNo),
+      customerId: Number(r.customer.id),
+      customerName: r.customer.name,
+      mobile: r.customer.mobileNo,
+      loanAmount: dec(r.loanAmount),
+      renewalDate: formatDateOnly(r.renewalDate),
+      daysOverdue: Math.max(0, Math.round((w.start.getTime() - r.renewalDate.getTime()) / dayMs)),
+      bankName: r.bankDeposits[0]?.bankName ?? null,
+    })),
+  };
+}
+
+export async function getCounterToday(branchId: number, refDate = new Date()) {
+  await ensureCommodityIdCache();
+  const todayStr = localCalendarDate(refDate);
+  const { start, end } = utcDayRangeFromCalendarDate(todayStr);
+  const open = { branchId, isSettled: 0 };
+  const [bal, loansToday, interest, partial, gold, silver, goldPackets, silverPackets, bankAgg, bankLoans, outstanding, firstTxn] =
+    await Promise.all([
+      accountsService.getDailyBalance(todayStr, branchId),
+      prisma.loan.aggregate({
+        where: { branchId, loanDate: { gte: start, lt: end } },
+        _sum: { loanAmount: true, netWeightGold: true },
+        _count: true,
+      }),
+      interestCollectedInRange(branchId, start, end),
+      partPaymentsInRange(branchId, start, end),
+      prisma.loan.aggregate({ where: { ...open, commodityTypeId: commodityToId('gold') }, _sum: { netWeightGold: true }, _count: true }),
+      prisma.loan.aggregate({ where: { ...open, commodityTypeId: commodityToId('silver') }, _sum: { netWeightSilver: true }, _count: true }),
+      prisma.vaultPacket.count({ where: { branchId, status: 'in_vault', loan: { commodityTypeId: commodityToId('gold') } } }),
+      prisma.vaultPacket.count({ where: { branchId, status: 'in_vault', loan: { commodityTypeId: commodityToId('silver') } } }),
+      prisma.bankDeposit.aggregate({ where: { isBankSettled: false, loan: { branchId } }, _sum: { depositAmount: true } }),
+      prisma.loan.count({ where: { ...open, bankDeposits: { some: { isBankSettled: false } } } }),
+      prisma.loan.aggregate({ where: open, _sum: { loanAmount: true }, _count: true }),
+      prisma.loan.findFirst({
+        where: { branchId, createdOn: { gte: localTimestampDayRange(refDate).start } },
+        orderBy: { createdOn: 'asc' },
+        select: { createdOn: true },
+      }),
+    ]);
+  const b = bal as unknown as Record<string, number>;
+  const n = (k: string) => Number(b[k] ?? 0);
+  const received = n('income') + n('topUp') + n('collections') + n('transfersIn');
+  const paidOut = n('expense') + n('pettyCash') + n('disbursements') + n('transfersOut') + n('shopBankDeposits');
+  return {
+    date: todayStr,
+    dayOpenedAt: firstTxn?.createdOn?.toISOString() ?? null,
+    drawer: {
+      opening: bal.openingBalance,
+      received,
+      paidOut,
+      inHand: bal.cashInHand,
+      limit: bal.cashLimit,
+      overLimit: bal.cashOverLimit,
+      isClosed: bal.isClosed,
+    },
+    loansToday: {
+      count: loansToday._count,
+      amount: dec(loansToday._sum.loanAmount ?? 0),
+      goldWeight: dec(loansToday._sum.netWeightGold ?? 0),
+    },
+    collectedToday: {
+      interest: interest.amount,
+      partPayments: Math.max(0, Math.max(n('collections'), partial.amount) - interest.amount),
+      total: Math.max(n('collections'), partial.amount, interest.amount),
+    },
+    outstanding: { amount: dec(outstanding._sum.loanAmount ?? 0), loans: outstanding._count },
+    vault: {
+      goldWeight: dec(gold._sum.netWeightGold ?? 0),
+      goldPackets: goldPackets || gold._count,
+      silverWeight: dec(silver._sum.netWeightSilver ?? 0),
+      silverPackets: silverPackets || silver._count,
+      bankAmount: dec(bankAgg._sum.depositAmount ?? 0),
+      bankLoans,
+    },
+  };
+}
+
+/**
+ * "Remind on WhatsApp" from the attention card: queues interest_due for one loan or for every
+ * loan in a tab (bank tab excluded). Skips loans already reminded today.
+ */
+export async function remindAttention(branchId: number, opts: { tab?: AttentionTab; loanId?: number }) {
+  const { notifyLoanEvent } = await import('../notifications/notification-events.js');
+  const { buildLoanInterestCalc } = await import('../../lib/loan-helper.js');
+  const w = attentionWheres(branchId);
+  const where = opts.loanId
+    ? { id: BigInt(opts.loanId), branchId, isSettled: 0 }
+    : opts.tab && opts.tab !== 'bank'
+      ? w[opts.tab]
+      : null;
+  if (!where) return { queued: 0, skipped: 0 };
+  const loans = await prisma.loan.findMany({ where, include: { partPayments: true }, take: 500 });
+  let queued = 0;
+  let skipped = 0;
+  for (const loan of loans) {
+    const already = await prisma.notification.findFirst({
+      where: { loanId: loan.id, templateKey: { in: ['interest_due', 'interest_due_link'] }, createdOn: { gte: w.start } },
+      select: { id: true },
+    });
+    if (already) {
+      skipped++;
+      continue;
+    }
+    const calc = buildLoanInterestCalc(loan, w.start);
+    const r = await notifyLoanEvent('interest_due', loan.id, {
+      due_date: formatDateOnly(loan.renewalDate),
+      amount: calc?.netPayable ?? dec(loan.loanAmount),
+    });
+    if (r) queued++;
+    else skipped++;
+  }
+  return { queued, skipped };
+}
+
+/** Reports & charts page: last 6 months of new loans and interest, loan status, pledged items. */
+export async function getReportCharts(branchId: number, refDate = new Date()) {
+  const todayStr = localCalendarDate(refDate);
+  const [y, m] = todayStr.split('-').map(Number);
+  const months: { label: string; start: Date; end: Date }[] = [];
+  const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(Date.UTC(y, m - 1 - i, 1));
+    const e = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
+    months.push({ label: names[d.getUTCMonth()], start: d, end: e });
+  }
+  const newLoans = await Promise.all(
+    months.map(async (mo) => {
+      const agg = await prisma.loan.aggregate({
+        where: { branchId, loanDate: { gte: mo.start, lt: mo.end } },
+        _sum: { loanAmount: true },
+        _count: true,
+      });
+      return { label: mo.label, amount: dec(agg._sum.loanAmount ?? 0), count: agg._count };
+    })
+  );
+  const interest = await Promise.all(
+    months.map(async (mo) => ({ label: mo.label, amount: (await interestCollectedInRange(branchId, mo.start, mo.end)).amount }))
+  );
+  const w = attentionWheres(branchId, refDate);
+  const { start: weekEnd } = utcDayRangeFromCalendarDate(addCalendarDays(todayStr, 7));
+  const open = { branchId, isSettled: 0 };
+  const [openN, dueWeek, overdue, bank, auction] = await Promise.all([
+    prisma.loan.count({ where: open }),
+    prisma.loan.count({ where: { ...open, renewalDate: { gte: w.start, lt: weekEnd } } }),
+    prisma.loan.count({ where: w.overdue }),
+    prisma.loan.count({ where: w.bank }),
+    prisma.loan.count({ where: w.auction }),
+  ]);
+  const items = await prisma.loanItem.groupBy({
+    by: ['subCategoryId'],
+    where: { loan: open },
+    _count: { _all: true },
+  });
+  const subs = await prisma.commoditySubCategory.findMany({
+    where: { id: { in: items.map((i) => i.subCategoryId) } },
+    select: { id: true, nameEn: true },
+  });
+  const named = items
+    .map((i) => ({ label: subs.find((s) => s.id === i.subCategoryId)?.nameEn ?? '—', count: i._count._all }))
+    .sort((a, b) => b.count - a.count);
+  const byItem = named.slice(0, 3);
+  const other = named.slice(3).reduce((a, i) => a + i.count, 0);
+  if (other) byItem.push({ label: 'Other', count: other });
+  return {
+    newLoans,
+    interest,
+    status: [
+      { key: 'open', count: openN },
+      { key: 'due_week', count: dueWeek },
+      { key: 'overdue', count: overdue },
+      { key: 'bank', count: bank },
+      { key: 'auction', count: auction },
+    ],
+    byItem,
   };
 }

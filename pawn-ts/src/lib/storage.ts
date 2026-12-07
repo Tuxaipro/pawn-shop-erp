@@ -1,7 +1,13 @@
 import { mkdir, writeFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
-import { PutObjectCommand, DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { AppError } from '../shared/errors.js';
 
 export type StorageDriver = 'local' | 's3';
@@ -58,16 +64,58 @@ export function getStorageDriver(): StorageDriver {
   return DRIVER;
 }
 
-export function toPublicUrl(storageKey: string): string {
+/** How long a file link stays valid (seconds). */
+const URL_TTL_SECONDS = Number(process.env.STORAGE_URL_TTL_SECONDS ?? 900);
+
+function fileUrlSecret(): string {
+  const secret = process.env.FILE_URL_SECRET ?? process.env.JWT_SECRET;
+  if (!secret && process.env.NODE_ENV === 'production') {
+    throw new Error('FILE_URL_SECRET (or JWT_SECRET) must be set in production');
+  }
+  return secret ?? 'dev-file-secret-change-in-production';
+}
+
+export function signLocalKey(storageKey: string, expiresAt: number): string {
+  return createHmac('sha256', fileUrlSecret()).update(`${storageKey}:${expiresAt}`).digest('hex');
+}
+
+/** Checks a signed local file link. Returns false for bad, tampered or expired links. */
+export function verifyLocalSignature(
+  storageKey: string,
+  expiresAt: number,
+  signature: string,
+  now = Math.floor(Date.now() / 1000)
+): boolean {
+  if (!Number.isFinite(expiresAt) || expiresAt < now) return false;
+  const expected = Buffer.from(signLocalKey(storageKey, expiresAt), 'hex');
+  const given = Buffer.from(String(signature), 'hex');
+  return expected.length === given.length && timingSafeEqual(expected, given);
+}
+
+/**
+ * Short-lived link to a stored file. Files are never public:
+ * - S3: a presigned GET URL (bucket must block all public access).
+ * - Local: /api/v1/files/<key>?exp=&sig= checked by the files route.
+ */
+export async function getFileUrl(storageKey: string, ttlSeconds = URL_TTL_SECONDS): Promise<string> {
   if (DRIVER === 's3') {
     const bucket = process.env.AWS_S3_BUCKET;
-    const region = process.env.AWS_REGION ?? 'ap-south-1';
-    if (process.env.AWS_S3_PUBLIC_URL) {
-      return `${process.env.AWS_S3_PUBLIC_URL.replace(/\/$/, '')}/${storageKey}`;
-    }
-    return `https://${bucket}.s3.${region}.amazonaws.com/${storageKey}`;
+    if (!bucket) throw new AppError(500, 'S3_NOT_CONFIGURED', 'AWS_S3_BUCKET is required for S3 storage');
+    return getSignedUrl(getS3Client(), new GetObjectCommand({ Bucket: bucket, Key: storageKey }), {
+      expiresIn: ttlSeconds,
+    });
   }
-  return `${PUBLIC_BASE}/${storageKey.replace(/\\/g, '/')}`;
+  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const sig = signLocalKey(storageKey, exp);
+  const encoded = storageKey.replace(/\\/g, '/').split('/').map(encodeURIComponent).join('/');
+  return `${PUBLIC_BASE}/${encoded}?exp=${exp}&sig=${sig}`;
+}
+
+/** Resolve a key to a path inside the local storage root, refusing anything outside it. */
+export function resolveLocalPath(storageKey: string): string | null {
+  const full = path.resolve(LOCAL_ROOT, storageKey);
+  if (full !== LOCAL_ROOT && !full.startsWith(LOCAL_ROOT + path.sep)) return null;
+  return full;
 }
 
 export async function saveFile(
@@ -117,15 +165,28 @@ export async function deleteFile(storageKey: string): Promise<void> {
   }
 }
 
-export function buildCustomerPhotoKey(customerId: number, mimeType: string): string {
-  return `customers/${customerId}/photo${extFromMime(mimeType)}`;
+function tenantPrefix(tenantId?: number): string {
+  return tenantId ? `tenants/${tenantId}/` : '';
 }
 
-export function buildKycKey(customerId: number, documentType: string, mimeType: string): string {
+export function buildCustomerPhotoKey(customerId: number, mimeType: string, tenantId?: number): string {
+  return `${tenantPrefix(tenantId)}customers/${customerId}/photo-${randomUUID()}${extFromMime(mimeType)}`;
+}
+
+export function buildKycKey(
+  customerId: number,
+  documentType: string,
+  mimeType: string,
+  tenantId?: number
+): string {
   const safeType = documentType.replace(/[^a-z0-9_-]/gi, '_').toLowerCase();
-  return `customers/${customerId}/kyc/${safeType}-${randomUUID()}${extFromMime(mimeType)}`;
+  return `${tenantPrefix(tenantId)}customers/${customerId}/kyc/${safeType}-${randomUUID()}${extFromMime(mimeType)}`;
 }
 
 export function getLocalStorageRoot(): string {
   return LOCAL_ROOT;
+}
+
+export function buildLoanItemPhotoKey(loanId: number, itemId: number, mimeType: string, tenantId?: number): string {
+  return `${tenantPrefix(tenantId)}loans/${loanId}/items/${itemId}-${randomUUID()}${extFromMime(mimeType)}`;
 }

@@ -1,79 +1,80 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
-import en from './en/common.json';
-import enCustomer from './en/customer.json';
-import enLoan from './en/loan.json';
-import enMasters from './en/masters.json';
-import enSettings from './en/settings.json';
-import enPartPayment from './en/partPayment.json';
-import enBankLoan from './en/bankLoan.json';
-import enRenewal from './en/renewal.json';
-import enInventory from './en/inventory.json';
-import enHelp from './en/help.json';
-import enAccounts from './en/accounts.json';
-import enReports from './en/reports.json';
-import enGl from './en/gl.json';
-import ta from './ta/common.json';
-import taCustomer from './ta/customer.json';
-import taLoan from './ta/loan.json';
-import taMasters from './ta/masters.json';
-import taSettings from './ta/settings.json';
-import taPartPayment from './ta/partPayment.json';
-import taBankLoan from './ta/bankLoan.json';
-import taRenewal from './ta/renewal.json';
-import taInventory from './ta/inventory.json';
-import taHelp from './ta/help.json';
-import taAccounts from './ta/accounts.json';
-import taReports from './ta/reports.json';
-import taGl from './ta/gl.json';
+import { LANGUAGE_CODES } from '../lib/languages';
+
+/**
+ * One JSON file per namespace per language (i18n/<lang>/<namespace>.json).
+ * English and Tamil are bundled; Malayalam, Kannada, Telugu and Hindi load when chosen.
+ * A missing key falls back to English.
+ */
+const bundled = import.meta.glob<{ default: Record<string, unknown> }>(['./en/*.json', './ta/*.json'], { eager: true });
+const lazy = import.meta.glob<{ default: Record<string, unknown> }>(['./ml/*.json', './kn/*.json', './te/*.json', './hi/*.json']);
+
+const parse = (path: string) => {
+  const m = /\.\/(\w+)\/(\w+)\.json$/.exec(path)!;
+  return { lang: m[1]!, ns: m[2]! };
+};
+
+const resources: Record<string, Record<string, Record<string, unknown>>> = {};
+for (const [path, mod] of Object.entries(bundled)) {
+  const { lang, ns } = parse(path);
+  (resources[lang] ??= {})[ns] = mod.default;
+}
+
+export const NAMESPACES = Object.keys(resources.en ?? {});
+
+const loaded = new Set(['en', 'ta']);
+async function loadLanguage(lng: string) {
+  const lang = lng.slice(0, 2);
+  if (loaded.has(lang)) return;
+  const files = Object.entries(lazy).filter(([p]) => p.startsWith(`./${lang}/`));
+  await Promise.all(
+    files.map(async ([path, load]) => {
+      const { ns } = parse(path);
+      i18n.addResourceBundle(lang, ns, (await load()).default, true, true);
+    })
+  );
+  loaded.add(lang);
+}
+
+function applyDocumentLanguage(lng: string) {
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = lng.slice(0, 2);
+}
+
+i18n.on('languageChanged', (lng) => {
+  applyDocumentLanguage(lng);
+  void loadLanguage(lng).then(() => i18n.emit('loaded', { [lng]: NAMESPACES }));
+});
 
 i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
-    resources: {
-      en: {
-        common: en,
-        customer: enCustomer,
-        loan: enLoan,
-        masters: enMasters,
-        settings: enSettings,
-        partPayment: enPartPayment,
-        bankLoan: enBankLoan,
-        renewal: enRenewal,
-        inventory: enInventory,
-        help: enHelp,
-        accounts: enAccounts,
-        reports: enReports,
-        gl: enGl,
-      },
-      ta: {
-        common: ta,
-        customer: taCustomer,
-        loan: taLoan,
-        masters: taMasters,
-        settings: taSettings,
-        partPayment: taPartPayment,
-        bankLoan: taBankLoan,
-        renewal: taRenewal,
-        inventory: taInventory,
-        help: taHelp,
-        accounts: taAccounts,
-        reports: taReports,
-        gl: taGl,
-      },
-    },
-    ns: ['common', 'customer', 'loan', 'masters', 'settings', 'partPayment', 'bankLoan', 'renewal', 'inventory', 'help', 'accounts', 'reports', 'gl'],
+    resources,
+    partialBundledLanguages: true,
+    ns: NAMESPACES,
     defaultNS: 'common',
     fallbackLng: 'en',
-    supportedLngs: ['en', 'ta'],
+    supportedLngs: LANGUAGE_CODES,
+    nonExplicitSupportedLngs: true,
     detection: {
       order: ['localStorage', 'navigator'],
       lookupLocalStorage: 'language',
       caches: ['localStorage'],
     },
     interpolation: { escapeValue: false },
+    react: { bindI18nStore: 'added' },
   });
+
+/** Switch language, loading its text first so the screen never flashes English. */
+export async function changeLanguage(lng: string) {
+  await loadLanguage(lng);
+  await i18n.changeLanguage(lng);
+}
+
+void loadLanguage(i18n.language ?? 'en');
+applyDocumentLanguage(i18n.language ?? 'en');
 
 export default i18n;

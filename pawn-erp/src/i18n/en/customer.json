@@ -39,7 +39,8 @@
     "blacklisted_status": "Blacklisted",
     "blacklist_reason": "Blacklist reason",
     "blacklist_reason_placeholder": "Enter reason for blacklisting…",
-    "blacklisted_at": "Blacklisted on"
+    "blacklisted_at": "Blacklisted on",
+    "preferred_language": "Language for WhatsApp and portal"
   },
   "photo": {
     "upload": "Upload file",
@@ -58,7 +59,8 @@
       "pan": "PAN card",
       "address_proof": "Address proof",
       "photo_id": "Photo ID",
-      "other": "Other"
+      "other": "Other",
+      "signature": "Signature"
     },
     "no_documents": "No documents uploaded",
     "confirm_delete": "Remove this KYC document?"
@@ -96,10 +98,67 @@
       "id": "ID",
       "name": "Name",
       "father_husband": "Father/Husband",
-      "status": "Status"
+      "status": "Status",
+      "town": "Town",
+      "open_loans": "Open loans",
+      "kyc": "KYC",
+      "last_visit": "Last visit"
     },
     "status": {
       "active": "Active"
-    }
+    },
+    "chip_all": "All",
+    "chip_open_loans": "With open loans",
+    "chip_kyc_incomplete": "KYC incomplete",
+    "chip_watchlist": "Watch-list",
+    "chip_no_whatsapp": "WhatsApp not opted in",
+    "kyc_done": "Done",
+    "kyc_missing": "Incomplete"
+  },
+  "aadhaar": {
+    "replace": "Replace",
+    "remove": "Remove",
+    "will_remove": "The Aadhaar number will be removed when you save.",
+    "undo": "Undo",
+    "new_number": "New 12-digit number",
+    "stored_encrypted": "Stored encrypted; only the last 4 digits are shown.",
+    "twelve_digits": "Aadhaar must be 12 digits.",
+    "show_full": "Show full number",
+    "reveal_reason": "Reason for viewing the full Aadhaar number (recorded in the audit log):"
+  },
+  "whatsapp": {
+    "opt_in": "Customer agrees to receive updates on WhatsApp",
+    "opt_in_hint": "Loan, payment and due-date messages. Ask the customer first; they can reply STOP anytime.",
+    "opted_in": "WhatsApp updates on",
+    "not_opted_in": "No WhatsApp updates"
+  },
+  "signature": {
+    "capture": "Capture signature",
+    "instructions": "Ask the customer to sign in the box with a finger or stylus.",
+    "use": "Use this signature",
+    "clear": "Clear",
+    "cancel": "Cancel"
+  },
+  "profile": {
+    "since": "Customer since {{date}} · ID {{id}}",
+    "edit": "Edit",
+    "loans": "Loans",
+    "net_g": "Net g",
+    "no_loans": "No pledges yet.",
+    "kyc_documents": "KYC documents",
+    "document": "Document",
+    "detail": "Detail",
+    "verified": "Verified",
+    "missing": "Missing",
+    "not_given": "Not given",
+    "on_file": "On file",
+    "not_captured": "Not captured",
+    "summary": "Summary",
+    "open_loans": "Open loans",
+    "gold_pledged": "Gold pledged",
+    "all_loans": "All pledges",
+    "watch_list": "Watch-list",
+    "yes": "Yes",
+    "no": "No"
   }
 }

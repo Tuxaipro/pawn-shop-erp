@@ -24,11 +24,15 @@ export default defineConfig({
   },
   server: {
     port: 5174,
+    // Shop sub-domains in development: http://<shop>.localhost:5174 (browsers resolve *.localhost).
+    allowedHosts: ['.localhost'],
     watch: isWindows ? { usePolling: true, interval: 1000 } : undefined,
     proxy: {
       '/api': {
         target: 'http://localhost:3002',
         changeOrigin: true,
+        // Passes the browser's host on as X-Forwarded-Host (the API reads it when TRUST_PROXY is set).
+        xfwd: true,
       },
     },
   },

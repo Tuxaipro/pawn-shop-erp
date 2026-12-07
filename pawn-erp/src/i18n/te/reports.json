@@ -1,0 +1,23 @@
+{
+  "title": "నివేదికలు",
+  "subtitle": "రోజువారీ, నెలవారీ మరియు కార్యకలాప నివేదికలు",
+  "categories": {
+    "daily": "రోజువారీ",
+    "monthly": "నెలవారీ"
+  },
+  "types": {
+    "daily_book": "రోజు పుస్తకం",
+    "collections": "వసూళ్లు",
+    "loan_register": "రుణ రిజిస్టర్",
+    "renewals": "పునరుద్ధరణలు",
+    "interest": "వడ్డీ వసూళ్లు",
+    "auctions": "వేలాలు",
+    "overdue": "గడువు మీరిన రుణాలు",
+    "monthly_profit": "నెల లాభం",
+    "investment_ledger": "పెట్టుబడి లెడ్జర్",
+    "customer_growth": "కస్టమర్ వృద్ధి",
+    "bank_deposits": "బ్యాంక్ జమలు",
+    "pay_advance": "జీతం అడ్వాన్సులు"
+  },
+  "report_types": "నివేదిక రకాలు"
+}

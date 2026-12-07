@@ -1,4 +1,7 @@
-import { copyInterestSlabs } from '../../lib/interest-slabs.js';
+import { assertWithinLimit } from '../../lib/entitlements.js';
+import { copyInterestSlabs, seedInterestSlabsForBranch } from '../../lib/interest-slabs.js';
+import { invalidateTenantBranches } from '../../lib/tenant-cache.js';
+import { requireTenantId } from '../../lib/tenant-context.js';
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../shared/errors.js';
 import type { z } from 'zod';
@@ -13,8 +16,20 @@ function serializeBranch(b: {
   phone: string;
   whatsapp: string;
   isActive: boolean;
+  state?: string | null;
+  licenceNo?: string | null;
+  licenceExpiry?: Date | null;
+  interestCapMonthly?: { toString(): string } | null;
+  receiptLanguage?: string | null;
+  gstin?: string | null;
 }) {
   return {
+    state: b.state ?? null,
+    licenceNo: b.licenceNo ?? null,
+    licenceExpiry: b.licenceExpiry ? b.licenceExpiry.toISOString().slice(0, 10) : null,
+    interestCapMonthly: b.interestCapMonthly == null ? null : Number(b.interestCapMonthly.toString()),
+    receiptLanguage: b.receiptLanguage ?? null,
+    gstin: b.gstin ?? null,
     id: b.id,
     code: b.code,
     name: b.name,
@@ -35,8 +50,9 @@ export async function listBranches(activeOnly = true) {
 }
 
 export async function createBranch(input: z.infer<typeof createBranchSchema>) {
-  const existing = await prisma.branch.findUnique({ where: { code: input.code } });
+  const existing = await prisma.branch.findFirst({ where: { code: input.code } });
   if (existing) throw new AppError(409, 'DUPLICATE_CODE', 'Branch code already exists');
+  await assertWithinLimit(requireTenantId(), 'branches', await prisma.branch.count({ where: { isActive: true } }));
 
   const branch = await prisma.branch.create({
     data: {
@@ -46,10 +62,23 @@ export async function createBranch(input: z.infer<typeof createBranchSchema>) {
       landline: input.landline ?? '',
       phone: input.phone ?? '',
       whatsapp: input.whatsapp ?? '',
+      state: input.state ?? null,
+      licenceNo: input.licenceNo || null,
+      licenceExpiry: input.licenceExpiry ? new Date(`${input.licenceExpiry}T00:00:00Z`) : null,
+      interestCapMonthly: input.interestCapMonthly ?? null,
+      receiptLanguage: input.receiptLanguage ?? null,
     },
   });
 
-  await copyInterestSlabs(1, branch.id);
+  // New branches start with the interest slabs of the shop's first branch (or the defaults).
+  const source = await prisma.branch.findFirst({
+    where: { id: { not: branch.id } },
+    orderBy: { id: 'asc' },
+    select: { id: true },
+  });
+  if (source) await copyInterestSlabs(source.id, branch.id);
+  else await seedInterestSlabsForBranch(branch.id);
+  invalidateTenantBranches(requireTenantId());
 
   return serializeBranch(branch);
 }
@@ -67,6 +96,11 @@ export async function updateBranch(id: number, input: z.infer<typeof updateBranc
       ...(input.phone !== undefined ? { phone: input.phone } : {}),
       ...(input.whatsapp !== undefined ? { whatsapp: input.whatsapp } : {}),
       ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+      ...(input.state !== undefined ? { state: input.state } : {}),
+      ...(input.licenceNo !== undefined ? { licenceNo: input.licenceNo || null } : {}),
+      ...(input.licenceExpiry !== undefined ? { licenceExpiry: input.licenceExpiry ? new Date(`${input.licenceExpiry}T00:00:00Z`) : null } : {}),
+      ...(input.interestCapMonthly !== undefined ? { interestCapMonthly: input.interestCapMonthly } : {}),
+      ...(input.receiptLanguage !== undefined ? { receiptLanguage: input.receiptLanguage } : {}),
     },
   });
 

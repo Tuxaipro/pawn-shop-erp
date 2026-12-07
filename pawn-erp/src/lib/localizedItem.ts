@@ -30,7 +30,16 @@ function localizedPurity(item: LoanItem, ta: boolean): string {
  * when not entered.
  */
 export function localizedItemNames(item: LoanItem, language: string | undefined) {
-  const ta = Boolean(language?.startsWith('ta'));
+  const l = (language ?? 'en').slice(0, 2);
+  if (l !== 'en' && l !== 'ta') {
+    const pick = (names: Record<string, string> | undefined, en: string) => names?.[l]?.trim() || en;
+    return {
+      subCategory: pick(item.subCategoryNames, item.subCategoryName),
+      item: pick(item.itemNames, item.itemName),
+      purity: pick(item.purityNames, item.purityNameEn),
+    };
+  }
+  const ta = l === 'ta';
   return {
     subCategory: ta && item.subCategoryNameTa ? item.subCategoryNameTa : item.subCategoryName,
     item: ta && item.itemNameTa ? item.itemNameTa : item.itemName,
@@ -44,6 +53,13 @@ const COMMODITY_TA: Record<string, string> = {
   silver: 'வெள்ளி',
 };
 
+const COMMODITY_OTHER: Record<string, Record<string, string>> = {
+  ml: { gold: 'സ്വർണം', silver: 'വെള്ളി' },
+  kn: { gold: 'ಚಿನ್ನ', silver: 'ಬೆಳ್ಳಿ' },
+  te: { gold: 'బంగారం', silver: 'వెండి' },
+  hi: { gold: 'सोना', silver: 'चाँदी' },
+};
+
 /**
  * Localized commodity-type label. `code` is the loan's commodityTypeCode
  * ('gold' | 'silver'); falls back to the English label from the API.
@@ -53,7 +69,8 @@ export function localizedCommodity(
   fallbackLabel: string,
   language: string | undefined
 ): string {
-  const ta = Boolean(language?.startsWith('ta'));
-  if (ta && code && COMMODITY_TA[code]) return COMMODITY_TA[code];
+  const l = (language ?? 'en').slice(0, 2);
+  if (l === 'ta' && code && COMMODITY_TA[code]) return COMMODITY_TA[code];
+  if (code && COMMODITY_OTHER[l]?.[code]) return COMMODITY_OTHER[l][code];
   return fallbackLabel;
 }

@@ -1,6 +1,6 @@
 {
-  "title": "Reports",
-  "subtitle": "Daily, monthly & operational reports",
+  "title": "Reports & charts",
+  "subtitle": "Charts for the last six months, and every report to view or print",
   "categories": {
     "daily": "Daily",
     "monthly": "Monthly"
@@ -19,5 +19,17 @@
     "bank_deposits": "Bank deposits",
     "pay_advance": "Pay advances"
   },
-  "report_types": "Report types"
+  "report_types": "Report types",
+  "charts": {
+    "new_loans": "New loans, last 6 months (₹ lakh)",
+    "loan_status": "Loan status (count)",
+    "interest": "Interest earned (₹ thousand)",
+    "by_item": "Pledged by item (count)",
+    "reports": "Reports",
+    "status_open": "Open",
+    "status_due_week": "Due wk",
+    "status_overdue": "Overdue",
+    "status_bank": "At bank",
+    "status_auction": "Auction"
+  }
 }

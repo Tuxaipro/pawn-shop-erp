@@ -1,3 +1,4 @@
+import { todayInIndia } from '../../lib/todayIndia';
 import { FormEvent, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +20,7 @@ export function LoanBankLoanPage() {
   const loanId = Number(id);
   const [bankName, setBankName] = useState('');
   const [depositAmount, setDepositAmount] = useState('');
-  const [depositDate, setDepositDate] = useState(new Date().toISOString().slice(0, 10));
+  const [depositDate, setDepositDate] = useState(todayInIndia());
   const [receiptNo, setReceiptNo] = useState('');
   const [error, setError] = useState('');
 

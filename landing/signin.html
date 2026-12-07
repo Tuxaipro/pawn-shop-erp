@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sign in — Pawn ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/site.css" />
+</head>
+<body>
+  <div class="auth-wrap">
+  <aside class="auth-side">
+    <a class="brand" href="/" style="color:#fff"><span class="mark" aria-hidden="true">P</span><span>Pawn ERP</span></a>
+    <h2>Welcome back</h2>
+    <p>Sign in to open your shop's dashboard: pledges, collections, cash and reports.</p>
+  </aside>
+  <main class="auth-main">
+    <form id="f" novalidate>
+      <h1 style="font-size:30px">Sign in</h1>
+      <p class="muted">Enter your mobile number or email; we take you to your shop's sign-in page.</p>
+      <div class="field" style="margin-top:16px"><label for="id">Mobile or email</label><input id="id" autocomplete="username" required /></div>
+      <p class="error" id="err" role="alert"></p>
+      <button class="btn primary wide" type="submit">Continue</button>
+      <p class="hint" style="margin-top:12px">Tip: bookmark your shop's address to skip this step. New here? <a href="/signup.html">Sign up</a></p>
+    </form>
+  </main>
+  </div>
+  <script src="/assets/site.js"></script>
+  <script>
+    $('#f').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('#err').textContent = '';
+      try {
+        const r = await call('/signin', { identifier: $('#id').value });
+        if (r.found) location.href = r.url;
+        else if (r.resumeUrl) $('#err').innerHTML = 'Your signup is not finished. <a href="' + r.resumeUrl + '">Continue signing up</a>';
+        else $('#err').textContent = 'No shop found for this number or email. Check it, or sign up.';
+      } catch (ex) { $('#err').textContent = ex.message; }
+    });
+  </script>
+</body>
+</html>

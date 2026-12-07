@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { runWithApproval } from '../approvals/with-approval.js';
 import { resolveBranchId } from '../../middleware/auth.js';
 import { sendSuccess } from '../../shared/response.js';
 import { closeLoanSchema, markDefaultSchema, renewLoanSchema } from './renewal.schema.js';
@@ -44,15 +45,31 @@ renewalRouter.post('/:loanId/close', async (req, res, next) => {
     const loanId = Number(req.params.loanId);
     const branchId = branchFromQuery(req);
     const body = closeLoanSchema.parse(req.body);
-    const data = await renewalService.closeLoan(
-      loanId,
-      branchId,
-      body.settledAmount,
-      body.loanSettledDate,
-      body.securityPin,
-      body.interestDisAmt
+    const { securityPin: _pin, ...input } = body;
+    await runWithApproval(
+      req,
+      res,
+      {
+        action: 'loan.close',
+        entity: 'loan',
+        entityId: loanId,
+        branchId,
+        summary: `Close loan ${loanId}, discount ₹${(body.interestDisAmt ?? 0).toLocaleString('en-IN')}`,
+        amount: body.interestDisAmt ?? 0,
+        payload: { loanId, branchId, input },
+      },
+      (ctx) =>
+        renewalService.closeLoan(
+          loanId,
+          branchId,
+          body.settledAmount,
+          body.loanSettledDate,
+          body.securityPin,
+          body.interestDisAmt,
+          req.user?.sub,
+          ctx
+        )
     );
-    sendSuccess(res, data);
   } catch (e) {
     next(e);
   }
@@ -63,8 +80,22 @@ renewalRouter.post('/:loanId/renew', async (req, res, next) => {
     const loanId = Number(req.params.loanId);
     const branchId = branchFromQuery(req);
     const body = renewLoanSchema.parse(req.body);
-    const data = await renewalService.renewLoan(loanId, branchId, body, body.securityPin);
-    sendSuccess(res, data, 201);
+    const { securityPin: _pin, ...input } = body;
+    await runWithApproval(
+      req,
+      res,
+      {
+        action: 'loan.renew',
+        entity: 'loan',
+        entityId: loanId,
+        branchId,
+        summary: `Renew loan ${loanId} as receipt ${body.newInvoiceNo} for ₹${body.newLoanAmount.toLocaleString('en-IN')}`,
+        amount: body.newLoanAmount,
+        payload: { loanId, branchId, input },
+        successStatus: 201,
+      },
+      (ctx) => renewalService.renewLoan(loanId, branchId, body, body.securityPin, req.user?.sub, ctx)
+    );
   } catch (e) {
     next(e);
   }

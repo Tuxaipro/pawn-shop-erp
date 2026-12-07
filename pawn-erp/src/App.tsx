@@ -37,6 +37,21 @@ import {
   LoanPrintPage,
   LoginPage,
   MastersIndexRedirect,
+  MetalRatesPage,
+  AtRiskLoansPage,
+  BankBatchesPage,
+  LendingSettingsPage,
+  WhatsappSettingsPage,
+  ApprovalsPage,
+  UpiPage,
+  UpiSettingsPage,
+  SubscriptionPage,
+  PortalLayout,
+  PortalLoginPage,
+  PortalLoansPage,
+  PortalPayPage,
+  ApprovalRulesPage,
+  DataImportPage,
   MastersLayout,
   NotificationsPage,
   OrganizationSettingsPage,
@@ -55,6 +70,12 @@ import {
   SettingsIndexRedirect,
   SettingsLayout,
   UsersSettingsPage,
+  VaultPage,
+  LabelsPrintPage,
+  RegistersPage,
+  RegisterPrintPage,
+  GstPage,
+  InvoicePrintPage,
 } from './lazyPages';
 
 export default function App() {
@@ -62,6 +83,18 @@ export default function App() {
     <Suspense fallback={<PageLoader />}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        {/* Customer portal: separate sign-in (WhatsApp code), no staff menu */}
+        {/* On a shop's own sub-domain the portal is at /p (the shop comes from the host). */}
+        <Route path="/p" element={<PortalLayout />}>
+          <Route index element={<PortalLoginPage />} />
+          <Route path="loans" element={<PortalLoansPage />} />
+          <Route path="pay/:intentId" element={<PortalPayPage />} />
+        </Route>
+        <Route path="/p/:shop" element={<PortalLayout />}>
+          <Route index element={<PortalLoginPage />} />
+          <Route path="loans" element={<PortalLoansPage />} />
+          <Route path="pay/:intentId" element={<PortalPayPage />} />
+        </Route>
         <Route element={<ProtectedRoute />}>
           <Route
             element={
@@ -72,6 +105,36 @@ export default function App() {
               </BranchProvider>
             }
             path="loans/:id/print"
+          />
+          <Route
+            element={
+              <BranchProvider>
+                <ModuleSettingsProvider>
+                  <LabelsPrintPage />
+                </ModuleSettingsProvider>
+              </BranchProvider>
+            }
+            path="vault/labels"
+          />
+          <Route
+            element={
+              <BranchProvider>
+                <ModuleSettingsProvider>
+                  <RegisterPrintPage />
+                </ModuleSettingsProvider>
+              </BranchProvider>
+            }
+            path="registers/:code/print"
+          />
+          <Route
+            element={
+              <BranchProvider>
+                <ModuleSettingsProvider>
+                  <InvoicePrintPage />
+                </ModuleSettingsProvider>
+              </BranchProvider>
+            }
+            path="gst/invoices/:id/print"
           />
           <Route
             element={
@@ -89,6 +152,7 @@ export default function App() {
             <Route path="customers/:id" element={<CustomerDetailPage />} />
             <Route path="loans" element={<LoanListPage />} />
             <Route path="loans/new" element={<LoanCreatePage />} />
+            <Route path="loans/at-risk" element={<AtRiskLoansPage />} />
             <Route path="loans/:id/edit" element={<LoanEditPage />} />
             <Route
               path="loans/:id/bank-loan"
@@ -113,9 +177,11 @@ export default function App() {
                 </OptionalModuleRoute>
               }
             >
-              <Route index element={<BankLoanListPage />} />
+              <Route index element={<BankBatchesPage />} />
+              <Route path="deposits" element={<BankLoanListPage />} />
               <Route path="record" element={<BankLoanRecordPage />} />
               <Route path="batch" element={<BankLoanBatchPage />} />
+              <Route path="batches" element={<Navigate to="/bank-loans" replace />} />
             </Route>
             <Route path="renewals" element={<RenewalLayout />}>
               <Route index element={<RenewalListPage />} />
@@ -165,12 +231,24 @@ export default function App() {
             />
             <Route path="pay-advances" element={<PayAdvancesPage />} />
             <Route path="reports" element={<ReportsPage />} />
+            <Route path="approvals" element={<ApprovalsPage />} />
+            <Route path="upi" element={<UpiPage />} />
+            <Route path="vault" element={<VaultPage />} />
+            <Route path="registers" element={<RegistersPage />} />
+            <Route path="gst" element={<GstPage />} />
             <Route path="branches" element={<Navigate to="/settings/branches" replace />} />
             <Route path="settings" element={<SettingsLayout />}>
               <Route index element={<SettingsIndexRedirect />} />
               <Route path="organization" element={<OrganizationSettingsPage />} />
               <Route path="branches" element={<SettingsBranchesPage />} />
               <Route path="preferences" element={<ApplicationSettingsPage />} />
+              <Route path="lending" element={<LendingSettingsPage />} />
+              <Route path="whatsapp" element={<WhatsappSettingsPage />} />
+              <Route path="approvals" element={<ApprovalRulesPage />} />
+              <Route path="upi" element={<UpiSettingsPage />} />
+              <Route path="subscription" element={<SubscriptionPage />} />
+              <Route path="import" element={<DataImportPage />} />
+              <Route path="users" element={<UsersSettingsPage />} />
               <Route path="security" element={<SecurityLayout />}>
                 <Route index element={<SecurityIndexRedirect />} />
                 <Route path="users" element={<UsersSettingsPage />} />
@@ -180,6 +258,7 @@ export default function App() {
             </Route>
             <Route path="masters" element={<MastersLayout />}>
               <Route index element={<MastersIndexRedirect />} />
+              <Route path="rates" element={<MetalRatesPage />} />
               <Route path="categories" element={<CommodityCategoryPage />} />
               <Route path="sub-categories" element={<CommoditySubCategoryPage />} />
               <Route path="sub-items" element={<CommoditySubItemPage />} />

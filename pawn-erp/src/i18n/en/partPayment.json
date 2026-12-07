@@ -1,6 +1,6 @@
 {
-  "title": "Part Payment",
-  "subtitle": "View part payment register and record new payments",
+  "title": "Collections",
+  "subtitle": "Interest and part payments received",
   "nav": {
     "list": "Payment list",
     "record": "Record payment"
@@ -51,5 +51,31 @@
   "actions": {
     "save": "Save payment",
     "view_loan": "View loan"
+  },
+  "collect": {
+    "title": "Collect payment",
+    "what": "What is the customer paying?",
+    "interest_only": "Interest only",
+    "interest_hint": "{{amount}} · loan continues",
+    "part": "Part payment",
+    "part_hint": "Any amount · reduces balance",
+    "close": "Close & release",
+    "close_hint": "{{amount}} · release gold",
+    "close_note": "Closing settles the loan and releases the gold after the packet is checked.",
+    "open_close": "Go to close & release",
+    "how": "How are they paying?",
+    "method_cash": "Cash",
+    "method_upi": "UPI QR",
+    "cash_note": "Count the cash before saving.",
+    "show_qr": "Show UPI QR for {{amount}}",
+    "summary": "Summary",
+    "interest_due": "Interest due ({{months}} months)",
+    "to_close": "To close today",
+    "method": "Method",
+    "receiving": "Receiving now",
+    "whatsapp_note": "The customer gets the receipt on WhatsApp when messages are switched on.",
+    "confirm": "Confirm {{amount}} received",
+    "saved": "Payment saved.",
+    "back_to_loan": "Back to loan"
   }
 }

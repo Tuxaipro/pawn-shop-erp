@@ -1,16 +1,16 @@
 {
-  "title": "Pawn Loans",
+  "title": "Pledges",
   "subtitle": "Open and closed pawn loan receipts",
-  "title_new": "New Pawn Loan",
+  "title_new": "New pledge",
   "title_edit": "Edit Loan",
-  "subtitle_new": "Create a loan with collateral items",
+  "subtitle_new": "Customer, items and loan on one screen",
   "subtitle_reloan": "Previous renewals: {{count}} · Suggested ₹{{amount}}",
   "subtitle_edit_receipt": "Receipt #{{invoiceNo}}",
   "list_title": "Recent loans",
   "loading": "Loading loans…",
   "not_found": "Not found",
   "only_open_editable": "Only open loans can be edited.",
-  "create": "Create Loan",
+  "create": "Save pledge",
   "save_changes": "Save Changes",
   "saving": "Saving…",
   "search_customer": "Search customer…",
@@ -18,7 +18,10 @@
     "customer": "Customer",
     "loan_details": "Loan Details",
     "collateral": "Collateral Items",
-    "security": "Security"
+    "security": "Security",
+    "items_pledged": "Items pledged",
+    "pledge_details": "Receipt & terms",
+    "loan": "Loan"
   },
   "fields": {
     "receipt_no": "Receipt No",
@@ -43,9 +46,15 @@
     "purity": "Purity",
     "purity_na": "—",
     "qty": "Qty",
-    "net_wt": "Net Wt (g)",
+    "net_wt": "Net (g)",
     "add_row": "Add row",
-    "remove": "Remove"
+    "remove": "Remove",
+    "gross_wt": "Gross (g)",
+    "stone_wt": "Stone (g)",
+    "wastage_wt": "Wastage (g)",
+    "value": "Value",
+    "add_item": "Add item",
+    "net_hint": "Net weight fills in automatically: Net = Gross − Stone − Wastage. Values use today's rate for each purity."
   },
   "commodity": {
     "gold": "Gold",
@@ -120,8 +129,8 @@
     "pay_date": "Date",
     "sl_no": "Sl.no",
     "qr_code": "QR code",
-    "qr_code_hint": "Customer name, ID, mobile, and receipt number",
-    "print": "Print",
+    "qr_code_hint": "Packet code only — no customer details",
+    "print": "Print ticket",
     "loan_history": "Loan history / renewal chain",
     "history_paid": "Paid amount",
     "history_topup": "Top-up amount",
@@ -131,7 +140,35 @@
     "bill_settled": "Bill settled",
     "bill_with_receipt": "Closed with receipt",
     "bill_without_receipt": "Closed without receipt",
-    "renewal_topup": "Renewal top-up amount"
+    "renewal_topup": "Renewal top-up amount",
+    "at_bank": "At bank: {{bank}}",
+    "above_limit": "Above LTV limit",
+    "method_flat": "flat",
+    "method_reducing": "reducing balance",
+    "advance_interest": "Advance interest ({{n}} mo)",
+    "paid_out": "Paid out {{amount}}",
+    "penal_rate": "Penal interest after due date",
+    "month": "month",
+    "override_reason": "Lent above the limit: {{reason}}",
+    "penal_interest": "Penal interest",
+    "advance_credit": "Advance interest already paid",
+    "principal_outstanding": "Principal outstanding",
+    "value": "Value",
+    "photo": "Photo",
+    "photo_add": "Add photo",
+    "photo_replace": "Replace",
+    "photo_saved": "Photo saved",
+    "photo_failed": "Could not save the photo",
+    "amount_due_today": "Amount due today",
+    "open_profile": "Open profile",
+    "bank": "Bank",
+    "bank_at": "Re-pledged at {{bank}}. While a loan is at a bank it cannot be closed, renewed or auctioned.",
+    "bank_none": "Not re-pledged.",
+    "pledged_on": "Pledged {{date}}",
+    "act_collect": "Collect",
+    "act_renew": "Renew",
+    "act_close": "Close & release",
+    "act_repledge": "Re-pledge to bank"
   },
   "print": {
     "title": "Receipt",
@@ -163,7 +200,13 @@
     "landline": "Land-line",
     "cell": "Cell",
     "whatsapp": "WhatsApp",
-    "close": "Close"
+    "close": "Close",
+    "gross_weight": "Gross Wt",
+    "stone_weight": "Stone",
+    "wastage_weight": "Wastage",
+    "valuation": "Value / LTV",
+    "valuation_line": "₹{{value}} at ₹{{rate}}/g · LTV {{ltv}}%",
+    "licence_no": "Licence"
   },
   "list_actions": {
     "view": "View loan",
@@ -179,18 +222,90 @@
     "deposit_date": "Deposit date",
     "receipt_no": "Bank receipt no",
     "submit": "Record bank deposit",
-    "errors": { "required": "Bank name and amount are required" }
+    "errors": {
+      "required": "Bank name and amount are required"
+    }
   },
   "close_loan": {
     "title": "Close loan",
     "settled_amount": "Settled amount",
     "settled_date": "Settled date",
     "submit": "Close loan",
-    "errors": { "required": "Settled amount and security PIN are required" }
+    "errors": {
+      "required": "Settled amount and security PIN are required"
+    }
   },
   "errors": {
     "select_customer": "Select a customer",
     "complete_collateral_row": "Complete the current collateral row before adding another.",
-    "pin_interest_required": "PIN and interest required"
+    "pin_interest_required": "PIN and interest required",
+    "weight_invalid": "Check the weights: stone + wastage must be less than the gross weight.",
+    "weight_too_much": "Stone + wastage ≥ gross",
+    "weight_negative": "Cannot be negative"
+  },
+  "valuation": {
+    "title": "Valuation",
+    "enter_weights": "Enter item weights to see the value at today's rate.",
+    "rate_missing": "No gold/silver rate entered for {{date}}.",
+    "rate_missing_submit": "Enter today's gold/silver rate before creating a loan.",
+    "enter_rate": "Enter today's rate",
+    "rate_of": "Rate of {{date}}",
+    "market_value": "Market value",
+    "eligible": "Eligible ({{cap}}%)",
+    "ltv": "Loan to value",
+    "over_cap": "Above the {{cap}}% limit",
+    "cap_marker": "Limit {{cap}}% (line)",
+    "item_line": "Item {{n}}: {{net}} g × ₹{{rate}} = {{value}}",
+    "exceeded": "The amount is above the {{cap}}% limit (eligible ₹{{eligible}}). Lower the amount or ask the owner or branch manager.",
+    "exceeded_can_override": "The amount is above the {{cap}}% limit (eligible ₹{{eligible}}). Lower the amount, or give a reason below to lend above the limit.",
+    "override_title": "Lend above the limit",
+    "override_help": "Eligible amount is ₹{{eligible}} ({{cap}}%). This will be recorded with your name and reason.",
+    "override_reason": "Reason",
+    "override_placeholder": "e.g. Long-time customer, extra security held",
+    "override_reason_required": "Give a reason (at least 5 characters) to lend above the limit.",
+    "exceeded_request": "The amount is above the {{cap}}% limit (eligible ₹{{eligible}}). Lower the amount, or give a reason below and send it for approval."
+  },
+  "at_risk": {
+    "title": "Loans at risk",
+    "subtitle": "Open loans where principal plus interest so far is above {{pct}}% of the gold value at today's rate.",
+    "no_rate": "Enter today's rate to check loans at risk.",
+    "none": "No loans are at risk today.",
+    "owed": "Owed today",
+    "value_today": "Gold value today"
+  },
+  "list": {
+    "subtitle": "{{count}} open · {{amount}} outstanding",
+    "export": "Export Excel",
+    "chip_open": "Open",
+    "chip_due": "Due today",
+    "chip_overdue": "Overdue",
+    "chip_auction": "Ready for auction",
+    "chip_bank": "At bank",
+    "chip_closed": "Closed",
+    "col_date": "Date",
+    "col_items": "Items",
+    "col_loan": "Loan",
+    "col_interest_due": "Interest due",
+    "col_renew_by": "Renew by",
+    "at_bank": "At {{bank}}",
+    "notice_sent": "Notice sent",
+    "due_today": "Due today",
+    "days_overdue_one": "{{count}} day overdue",
+    "days_overdue_other": "{{count}} days overdue",
+    "due_in_one": "Due in {{count}} day",
+    "due_in_other": "Due in {{count}} days",
+    "empty": "No pledges here.",
+    "showing": "Showing {{from}}–{{to}} of {{total}}",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "summary": {
+    "gold_value": "Gold value ({{weight}} g net)",
+    "silver_value": "Silver value ({{weight}} g net)",
+    "eligible": "Eligible at {{cap}}%",
+    "ltv_of_limit": "{{pct}}% of {{cap}}% limit",
+    "scheme": "Interest scheme",
+    "month": "month",
+    "interest_per_month": "Interest per month"
   }
 }

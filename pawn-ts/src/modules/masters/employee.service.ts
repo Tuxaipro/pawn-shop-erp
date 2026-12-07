@@ -40,7 +40,7 @@ export async function createEmployee(input: {
   userId?: number | null;
   joiningDate?: string | null;
 }) {
-  const existing = await prisma.employee.findUnique({
+  const existing = await prisma.employee.findFirst({
     where: { employeeCode: input.employeeCode.toUpperCase() },
   });
   if (existing && !existing.isDeleted) {

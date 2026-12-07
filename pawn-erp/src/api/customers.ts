@@ -1,6 +1,6 @@
 import { api } from './client';
 
-export type KycDocumentType = 'aadhaar' | 'pan' | 'address_proof' | 'photo_id' | 'other';
+export type KycDocumentType = 'signature' | 'aadhaar' | 'pan' | 'address_proof' | 'photo_id' | 'other';
 
 export interface KycDocument {
   id: number;
@@ -28,7 +28,12 @@ export interface Customer {
   state: string;
   country: string;
   pinCode: string;
+  /** Always '' from the API; the full number is never sent (see revealAadhaar). */
   aadhaarNo: string;
+  aadhaarMasked: string;
+  hasAadhaar: boolean;
+  whatsappOptIn: boolean;
+  whatsappOptInAt: string | null;
   panNo: string;
   occupation: string;
   nomineeName: string;
@@ -48,7 +53,7 @@ export interface Customer {
 }
 
 export interface CustomerListResponse {
-  items: Customer[];
+  items: (Customer & { openLoans?: number; openAmount?: number; lastVisit?: string | null; kycComplete?: boolean })[];
   pagination: {
     page: number;
     limit: number;
@@ -70,7 +75,12 @@ export interface CustomerFormData {
   state: string;
   country?: string;
   pinCode: string;
+  /** Only when entering or replacing the number. */
   aadhaarNo?: string;
+  clearAadhaar?: boolean;
+  whatsappOptIn?: boolean;
+  /** WhatsApp and portal language */
+  preferredLanguage?: string;
   panNo?: string;
   occupation?: string;
   nomineeName?: string;
@@ -92,6 +102,8 @@ export interface CustomerActivity {
   createdOn: string;
 }
 
+export type CustomerFilter = 'open_loans' | 'kyc_incomplete' | 'watchlist' | 'no_whatsapp';
+
 export const customersApi = {
   list: (params: {
     page?: number;
@@ -99,8 +111,10 @@ export const customersApi = {
     search?: string;
     mobile?: string;
     blacklisted?: boolean;
+    filter?: CustomerFilter;
   }) => {
     const q = new URLSearchParams();
+    if (params.filter) q.set('filter', params.filter);
     if (params.page) q.set('page', String(params.page));
     if (params.limit) q.set('limit', String(params.limit));
     if (params.search) q.set('search', params.search);
@@ -110,6 +124,9 @@ export const customersApi = {
     return api.get<CustomerListResponse>(`/customers${qs ? `?${qs}` : ''}`);
   },
   get: (id: number) => api.get<Customer>(`/customers/${id}`),
+  /** Full Aadhaar number (owner/manager only; every view is audit-logged). */
+  revealAadhaar: (id: number, reason: string) =>
+    api.get<{ aadhaarNo: string }>(`/customers/${id}/aadhaar?reason=${encodeURIComponent(reason)}`),
   nextId: () => api.get<{ customerId: number }>('/customers/next-id'),
   search: (q: string) =>
     api.get<

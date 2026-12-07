@@ -49,7 +49,7 @@ export function formatDateOnly(d: Date): string {
 /** Parse YYYY-MM-DD as a calendar date (UTC midnight — safe for @db.Date columns). */
 export function parseDateOnly(s: string): Date {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.trim());
-  if (!match) throw new Error('Invalid date');
+  if (!match) throw new Error(`Invalid date "${s}" (expected YYYY-MM-DD)`);
   const y = Number(match[1]);
   const m = Number(match[2]);
   const day = Number(match[3]);
@@ -87,4 +87,11 @@ export function addCalendarDays(dateStr: string, days: number): string {
   const start = parseDateOnly(dateStr);
   start.setUTCDate(start.getUTCDate() + days);
   return formatDateOnly(start);
+}
+
+/** Today's date in India (YYYY-MM-DD), independent of the server's time zone. */
+export function todayInIndia(now: Date = new Date()): string {
+  // India is UTC+5:30 all year (no daylight saving). Not using Intl: some Node/ICU builds
+  // format 'en-CA' as MM/DD/YYYY, which broke date parsing.
+  return new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10);
 }

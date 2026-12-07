@@ -1,0 +1,58 @@
+{
+  "title": "സ്റ്റോക്ക് / സ്റ്റോക്ക് പരിശോധന",
+  "subtitle": "രസീത്, ഉപഭോക്താവ്, തൂക്കം, നില എന്നിവ കൊണ്ട് ആഭരണങ്ങൾ തിരയുക",
+  "search": {
+    "receipt": "രസീത് നമ്പർ",
+    "customer": "ഉപഭോക്താവ് / ഫോൺ / ID",
+    "customer_hint": "പേര്, ഫോൺ അല്ലെങ്കിൽ ഉപഭോക്തൃ ID",
+    "status": "നില",
+    "commodity": "വസ്തു",
+    "min_weight": "കുറഞ്ഞ തൂക്കം (ഗ്രാം)",
+    "max_weight": "കൂടിയ തൂക്കം (ഗ്രാം)",
+    "all_statuses": "എല്ലാ നിലകളും",
+    "all_commodities": "എല്ലാം",
+    "submit": "തിരയുക",
+    "searching": "തിരയുന്നു…"
+  },
+  "status": {
+    "available": "ലഭ്യം",
+    "released": "തിരിച്ചെടുത്തു",
+    "auctioned": "ലേലം ചെയ്തു",
+    "bank_pledged": "ബാങ്കിൽ പണയം",
+    "renewed": "പുതുക്കി",
+    "lost": "നഷ്ടപ്പെട്ടു",
+    "damaged": "കേടായി",
+    "transferred": "മാറ്റി"
+  },
+  "columns": {
+    "receipt": "രസീത്",
+    "customer": "ഉപഭോക്താവ്",
+    "status": "നില",
+    "commodity": "വസ്തു",
+    "weight": "തൂക്കം (ഗ്രാം)",
+    "amount": "വായ്പ തുക",
+    "renewal": "പുതുക്കൽ തീയതി"
+  },
+  "summary": {
+    "available": "ലഭ്യം",
+    "bank_pledged": "ബാങ്കിൽ പണയം",
+    "released": "തിരിച്ചെടുത്തു",
+    "renewed": "പുതുക്കി",
+    "auctioned": "ലേലം ചെയ്തു",
+    "lost": "നഷ്ടപ്പെട്ടു",
+    "damaged": "കേടായി",
+    "transferred": "മാറ്റി"
+  },
+  "manage": "നിയന്ത്രിക്കുക",
+  "empty": "പൊരുത്തപ്പെടുന്ന സ്റ്റോക്ക് കണ്ടെത്തിയില്ല.",
+  "detail": {
+    "items": "ഇനങ്ങൾ",
+    "editing": "ഇനം മാറ്റുന്നു",
+    "weight": "തൂക്കം",
+    "locker": "ലോക്കർ",
+    "location": "സ്ഥലം",
+    "status": "നില",
+    "notes": "കുറിപ്പുകൾ",
+    "save_meta": "സേവ് ചെയ്യുക"
+  }
+}

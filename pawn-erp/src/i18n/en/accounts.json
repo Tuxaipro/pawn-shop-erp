@@ -1,9 +1,9 @@
 {
-  "title": "Daily Book & Cash",
-  "subtitle": "Single cash register — daily ledger, note counts at close, bank deposits",
+  "title": "Cash & close day",
+  "subtitle": "Today's cash, expenses and the day-end note count",
   "tabs": {
-    "book": "Daily book",
-    "close": "Day close",
+    "book": "Day book",
+    "close": "Close day",
     "transfers": "Transfers"
   },
   "fields": {
@@ -114,5 +114,27 @@
     "to": "To",
     "amount": "Amount",
     "dir": "Dir"
+  },
+  "close": {
+    "count_title": "Count the drawer",
+    "note": "Note",
+    "count": "Count",
+    "amount": "Amount",
+    "expenses_title": "Expenses today",
+    "item": "Item",
+    "no_expenses": "No expenses entered today.",
+    "add_expense": "Add expense",
+    "today": "Today",
+    "received": "Received",
+    "paid_out": "Paid out (loans + expenses)",
+    "expected": "Expected in drawer",
+    "counted": "Counted",
+    "difference": "Difference",
+    "balanced": "Balanced",
+    "extra": "Extra cash in the drawer — add a note",
+    "short": "Cash short — add a note",
+    "close_button": "Close day & send summary to owner",
+    "close_hint": "The owner gets the day summary on WhatsApp. A difference needs a note before closing.",
+    "limit": "Cash limit {{limit}}"
   }
 }

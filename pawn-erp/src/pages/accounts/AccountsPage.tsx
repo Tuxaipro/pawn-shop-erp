@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { accountsApi } from '../../api/modules';
+import { cn } from '../../lib/cn';
 import { useAuth } from '../../context/AuthContext';
 import { useBranch } from '../../context/BranchContext';
 import {
@@ -98,7 +99,7 @@ export function AccountsPage() {
   const { branchId, branches } = useBranch();
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<Tab>('book');
+  const [tab, setTab] = useState<Tab>('close');
   const [date, setDate] = useState(todayISOLocal);
   const showTransfers = branches.length > 1;
 
@@ -139,7 +140,7 @@ export function AccountsPage() {
   const { data: ledger, isLoading } = useQuery({
     queryKey: ['accounts', 'ledger', branchId, date],
     queryFn: () => accountsApi.ledger(date, branchId),
-    enabled: tab === 'book',
+    enabled: tab === 'book' || tab === 'close',
   });
 
   const { data: transfers } = useQuery({
@@ -277,16 +278,14 @@ export function AccountsPage() {
   }
 
   const tabs: { id: Tab; label: string }[] = [
+    { id: 'close', label: t('accounts:tabs.close') },
     { id: 'book', label: t('accounts:tabs.book') },
     ...(showTransfers ? [{ id: 'transfers' as const, label: t('accounts:tabs.transfers') }] : []),
-    { id: 'close', label: t('accounts:tabs.close') },
   ];
 
   const closingDisplay = pos?.isClosed
     ? Number(pos?.closingBalance ?? 0)
-    : tab === 'close'
-      ? bookClosingBalance
-      : Number(pos?.cashInHand ?? 0);
+    : Number(pos?.cashInHand ?? 0);
 
   return (
     <div>
@@ -320,28 +319,20 @@ export function AccountsPage() {
         </div>
       )}
 
-      <div className={`mb-6 grid gap-4 sm:grid-cols-2 ${tab === 'close' ? 'lg:grid-cols-6' : 'lg:grid-cols-5'}`}>
+      {tab !== 'close' && (
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Card>
           <CardTitle>{t('cards.opening')}</CardTitle>
           <p className="mt-2 text-xl font-semibold">{formatMoney(Number(pos?.openingBalance ?? 0))}</p>
         </Card>
-        {tab !== 'close' && (
           <Card>
             <CardTitle>{t('cards.cash_in_hand')}</CardTitle>
             <p className="mt-2 text-xl font-semibold">{formatMoney(Number(pos?.cashInHand ?? 0))}</p>
           </Card>
-        )}
         <Card>
           <CardTitle>{t('cards.collections')}</CardTitle>
           <p className="mt-2 text-xl font-semibold">{formatMoney(Number(pos?.collections ?? 0))}</p>
         </Card>
-        {tab === 'close' && (
-          <Card>
-            <CardTitle>{t('cards.disbursements')}</CardTitle>
-            <p className="mt-2 text-xl font-semibold">{formatMoney(Number(pos?.disbursements ?? 0))}</p>
-            <p className="mt-1 text-xs text-zinc-500">{t('hints.disbursements')}</p>
-          </Card>
-        )}
         <Card>
           <CardTitle>{t('cards.entries')}</CardTitle>
           <p className="mt-2 text-sm">
@@ -350,40 +341,17 @@ export function AccountsPage() {
           </p>
           <p className="mt-1 text-xs text-zinc-500">{t('hints.entries')}</p>
         </Card>
-        {tab === 'close' && (
-          <Card>
-            <CardTitle>{t('cards.transfers')}</CardTitle>
-            {showTransfers ? (
-              <>
-                <p className="mt-2 text-sm">
-                  {formatMoney(Number(pos?.shopBankDeposits ?? 0))} /{' '}
-                  {formatMoney(Number(pos?.transfersIn ?? 0))} /{' '}
-                  {formatMoney(Number(pos?.transfersOut ?? 0))}
-                </p>
-                <p className="mt-1 text-xs text-zinc-500">{t('hints.transfers')}</p>
-              </>
-            ) : (
-              <>
-                <p className="mt-2 text-xl font-semibold">
-                  {formatMoney(Number(pos?.shopBankDeposits ?? 0))}
-                </p>
-                <p className="mt-1 text-xs text-zinc-500">{t('hints.transfers_bank')}</p>
-              </>
-            )}
-          </Card>
-        )}
         <Card>
           <CardTitle>{t('cards.closing_balance')}</CardTitle>
           <p className="mt-2 text-xl font-semibold">{formatMoney(closingDisplay)}</p>
           <p className="mt-1 text-xs text-zinc-500">
             {pos?.isClosed
               ? t('hints.day_closed')
-              : tab === 'close'
-                ? t('hints.closing_formula')
-                : t('hints.closing_calculated')}
+              : t('hints.closing_calculated')}
           </p>
         </Card>
       </div>
+      )}
 
       {tab === 'book' && (
         <>
@@ -512,59 +480,12 @@ export function AccountsPage() {
       )}
 
       {tab === 'close' && (
-        <div className="grid gap-6 lg:grid-cols-12">
-          <Card className="lg:col-span-4">
-            <CardTitle>{t('sections.deposit_to_bank')}</CardTitle>
-            <p className="mt-1 text-sm text-zinc-500">{t('hints.deposit_help')}</p>
-            <div className="mt-4 grid gap-3">
-              <Field label={t('fields.bank_name')}>
-                <Input
-                  value={depositForm.bankName}
-                  onChange={(e) => setDepositForm((f) => ({ ...f, bankName: e.target.value }))}
-                  placeholder={t('placeholders.bank_example')}
-                />
-              </Field>
-              <Field label={t('fields.amount')}>
-                <Input
-                  type="number"
-                  min="0"
-                  value={depositForm.amount}
-                  onChange={(e) => setDepositForm((f) => ({ ...f, amount: e.target.value }))}
-                  placeholder={pos?.recommendedBankDeposit ? String(pos.recommendedBankDeposit) : ''}
-                />
-              </Field>
-              <Field label={t('fields.reference')}>
-                <Input
-                  value={depositForm.reference}
-                  onChange={(e) => setDepositForm((f) => ({ ...f, reference: e.target.value }))}
-                />
-              </Field>
-              <Field label={t('fields.notes')}>
-                <Input
-                  value={depositForm.notes}
-                  onChange={(e) => setDepositForm((f) => ({ ...f, notes: e.target.value }))}
-                />
-              </Field>
-              <Button
-                type="button"
-                onClick={() => createDeposit.mutate()}
-                disabled={
-                  createDeposit.isPending ||
-                  Boolean(pos?.isClosed) ||
-                  !depositForm.bankName ||
-                  !depositForm.amount
-                }
-              >
-                {t('buttons.record_deposit')}
-              </Button>
-            </div>
-          </Card>
-
-          <Card className="lg:col-span-8">
-            <CardTitle>{t('sections.close_count')}</CardTitle>
-            <p className="mt-1 text-sm text-zinc-500">{t('hints.count_help')}</p>
-
-            {pos?.isClosed ? (
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
+          <div className="min-w-0 space-y-5">
+            <Card className="p-0" data-testid="count-drawer">
+              <h2 className="m-0 px-5 pt-[18px] text-lg font-bold text-ink">{t('close.count_title')}</h2>
+              {pos?.isClosed ? (
+                <div className="px-5 pb-5">
               <div className="mt-4">
                 <p className="text-sm font-medium text-emerald-800">{t('hints.day_closed')}</p>
                 <div className="mt-3 grid gap-3 sm:grid-cols-3">
@@ -604,68 +525,131 @@ export function AccountsPage() {
                   <DenominationCountGrid readOnlyItems={pos.denominations ?? []} />
                 </div>
               </div>
-            ) : (
-              <div className="mt-4">
-                <DenominationCountGrid
-                  denomCounts={denomCounts}
-                  onCountChange={(denomination, value) =>
-                    setDenomCounts((prev) => ({ ...prev, [denomination]: value }))
-                  }
-                />
-
-                <div className="mt-4 grid gap-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4 lg:grid-cols-3">
-                  <Field label={t('fields.system_closing')}>
-                    <Input
-                      type="text"
-                      readOnly
-                      disabled
-                      className="bg-white font-semibold tabular-nums"
-                      value={formatMoney(denominationTotal)}
-                    />
-                  </Field>
-                  <Field label={t('fields.book_closing')}>
-                    <Input
-                      type="text"
-                      readOnly
-                      disabled
-                      className="bg-white font-semibold tabular-nums"
-                      value={formatMoney(bookClosingBalance)}
-                    />
-                  </Field>
-                  <Field label={t('fields.variance')}>
-                    <Input
-                      type="text"
-                      readOnly
-                      disabled
-                      className={`bg-white font-semibold tabular-nums ${
-                        denominationTotal > 0 && Math.abs(countVariance) > 1 ? 'text-amber-800' : ''
-                      }`}
-                      value={denominationTotal > 0 ? formatMoney(countVariance) : '—'}
-                    />
-                  </Field>
                 </div>
+              ) : (
+                <table className="mt-2 w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-line text-left text-xs font-bold uppercase tracking-[.06em] text-ink-2">
+                      <th className="px-5 py-2.5">{t('close.note')}</th>
+                      <th className="px-3 py-2.5">{t('close.count')}</th>
+                      <th className="px-5 py-2.5 text-right">{t('close.amount')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {INR_DENOMINATIONS.map((d) => (
+                      <tr key={d} className="border-b border-line last:border-0">
+                        <td className="px-5 py-2 font-semibold">₹{d.toLocaleString('en-IN')}</td>
+                        <td className="px-3 py-2">
+                          <Input
+                            type="number"
+                            min="0"
+                            step="1"
+                            aria-label={`₹${d}`}
+                            className="w-28"
+                            value={denomCounts[d] ?? ''}
+                            onChange={(e) => setDenomCounts((prev) => ({ ...prev, [d]: e.target.value }))}
+                          />
+                        </td>
+                        <td className="px-5 py-2 text-right tabular-nums">{formatMoney(d * (Number(denomCounts[d]) || 0))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </Card>
 
-                <div className="mt-4 flex max-w-2xl items-end gap-3">
-                  <Field label={t('fields.notes')} className="flex-1">
-                    <Input
-                      value={closeForm.notes}
-                      onChange={(e) => setCloseForm({ notes: e.target.value })}
-                    />
-                  </Field>
-                  <Button
+            <Card className="p-0" data-testid="expenses-today">
+              <h2 className="m-0 px-5 pt-[18px] text-lg font-bold text-ink">{t('close.expenses_title')}</h2>
+              <table className="mt-2 w-full text-sm">
+                <thead>
+                  <tr className="border-b border-line text-left text-xs font-bold uppercase tracking-[.06em] text-ink-2">
+                    <th className="px-5 py-2.5">{t('close.item')}</th>
+                    <th className="px-3 py-2.5">{t('ledger.recorded_by')}</th>
+                    <th className="px-5 py-2.5 text-right">{t('close.amount')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ledgerItems
+                    .filter((r) => ['expense', 'petty_cash', 'petty'].includes(String(r.type)))
+                    .map((r, i) => (
+                      <tr key={i} className="border-b border-line last:border-0">
+                        <td className="px-5 py-2.5">{String(r.description)}</td>
+                        <td className="px-3 py-2.5">{r.recordedBy ? String(r.recordedBy) : '—'}</td>
+                        <td className="px-5 py-2.5 text-right tabular-nums">{formatMoney(Number(r.amount ?? 0))}</td>
+                      </tr>
+                    ))}
+                  {!ledgerItems.some((r) => ['expense', 'petty_cash', 'petty'].includes(String(r.type))) && (
+                    <tr>
+                      <td colSpan={3} className="px-5 py-5 text-center text-ink-2">
+                        {t('close.no_expenses')}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+              {!pos?.isClosed && (
+                <div className="px-5 py-4">
+                  <button
                     type="button"
-                    onClick={() => closeDay.mutate()}
-                    disabled={closeDay.isPending || denominationTotal <= 0}
+                    onClick={() => setTab('book')}
+                    className="flex min-h-11 w-full items-center justify-center rounded-[10px] border border-navy text-sm font-semibold text-ink"
                   >
-                    {t('buttons.close_day')}
-                  </Button>
+                    + {t('close.add_expense')}
+                  </button>
                 </div>
-              </div>
-            )}
-          </Card>
+              )}
+            </Card>
 
+          <Card>
+            <CardTitle>{t('sections.deposit_to_bank')}</CardTitle>
+            <p className="mt-1 text-sm text-zinc-500">{t('hints.deposit_help')}</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <Field label={t('fields.bank_name')}>
+                <Input
+                  value={depositForm.bankName}
+                  onChange={(e) => setDepositForm((f) => ({ ...f, bankName: e.target.value }))}
+                  placeholder={t('placeholders.bank_example')}
+                />
+              </Field>
+              <Field label={t('fields.amount')}>
+                <Input
+                  type="number"
+                  min="0"
+                  value={depositForm.amount}
+                  onChange={(e) => setDepositForm((f) => ({ ...f, amount: e.target.value }))}
+                  placeholder={pos?.recommendedBankDeposit ? String(pos.recommendedBankDeposit) : ''}
+                />
+              </Field>
+              <Field label={t('fields.reference')}>
+                <Input
+                  value={depositForm.reference}
+                  onChange={(e) => setDepositForm((f) => ({ ...f, reference: e.target.value }))}
+                />
+              </Field>
+              <Field label={t('fields.notes')}>
+                <Input
+                  value={depositForm.notes}
+                  onChange={(e) => setDepositForm((f) => ({ ...f, notes: e.target.value }))}
+                />
+              </Field>
+              <div className="sm:col-span-2">
+              <Button
+                type="button"
+                onClick={() => createDeposit.mutate()}
+                disabled={
+                  createDeposit.isPending ||
+                  Boolean(pos?.isClosed) ||
+                  !depositForm.bankName ||
+                  !depositForm.amount
+                }
+              >
+                {t('buttons.record_deposit')}
+              </Button>
+              </div>
+            </div>
+          </Card>
           {depositItems.length > 0 && (
-            <Card className="lg:col-span-12">
+            <Card>
               <CardTitle>{t('sections.deposits_today')}</CardTitle>
               <TableCard className="mt-4 border-0 shadow-none">
                 <DataTable>
@@ -692,38 +676,78 @@ export function AccountsPage() {
             </Card>
           )}
 
-          <Card className="lg:col-span-12">
-            <CardTitle>{t('sections.day_summary')}</CardTitle>
-            <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
+          </div>
+
+          <Card data-testid="today-summary">
+            <h2 className="m-0 mb-2 text-lg font-bold text-ink">{t('close.today')}</h2>
+            <dl className="space-y-1.5 text-sm">
               <div className="flex justify-between">
-                <dt>{t('summary.disbursements')}</dt>
-                <dd>{formatMoney(Number(pos?.disbursements ?? 0))}</dd>
+                <dt className="text-ink-2">{t('cards.opening')}</dt>
+                <dd className="tabular-nums">{formatMoney(Number(pos?.openingBalance ?? 0))}</dd>
               </div>
               <div className="flex justify-between">
-                <dt>{t('summary.bank_deposits')}</dt>
-                <dd>{formatMoney(Number(pos?.shopBankDeposits ?? 0))}</dd>
-              </div>
-              {showTransfers && (
-                <>
-                  <div className="flex justify-between">
-                    <dt>{t('summary.transfers_in')}</dt>
-                    <dd>{formatMoney(Number(pos?.transfersIn ?? 0))}</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt>{t('summary.transfers_out')}</dt>
-                    <dd>{formatMoney(Number(pos?.transfersOut ?? 0))}</dd>
-                  </div>
-                </>
-              )}
-              <div className="flex justify-between">
-                <dt>{t('summary.petty_cash')}</dt>
-                <dd>{formatMoney(Number(pos?.pettyCash ?? 0))}</dd>
+                <dt className="text-ink-2">{t('close.received')}</dt>
+                <dd className="tabular-nums text-[#1E7A44]">
+                  + {formatMoney(Number(pos?.collections ?? 0) + Number(pos?.income ?? 0) + Number(pos?.topUp ?? 0) + Number(pos?.transfersIn ?? 0))}
+                </dd>
               </div>
               <div className="flex justify-between">
-                <dt>{t('summary.cash_limit')}</dt>
-                <dd>{formatMoney(Number(pos?.cashLimit ?? 0))}</dd>
+                <dt className="text-ink-2">{t('close.paid_out')}</dt>
+                <dd className="tabular-nums text-[#B03A2E]">
+                  − {formatMoney(Number(pos?.disbursements ?? 0) + Number(pos?.expense ?? 0) + Number(pos?.pettyCash ?? 0) + Number(pos?.shopBankDeposits ?? 0) + Number(pos?.transfersOut ?? 0))}
+                </dd>
+              </div>
+              <div className="flex justify-between border-t border-line pt-2">
+                <dt className="text-ink-2">{t('close.expected')}</dt>
+                <dd className="font-semibold tabular-nums">{formatMoney(pos?.isClosed ? Number(pos.closingBalance ?? 0) : bookClosingBalance)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-ink-2">{t('close.counted')}</dt>
+                <dd className="font-semibold tabular-nums">{formatMoney(pos?.isClosed ? Number(pos.physicalCount ?? 0) : denominationTotal)}</dd>
               </div>
             </dl>
+            {(() => {
+              const diff = pos?.isClosed ? Number(pos.closingVariance ?? pos.variance ?? 0) : denominationTotal > 0 ? countVariance : null;
+              const ok = diff != null && Math.abs(diff) <= 1;
+              return (
+                <div className="mt-3 border-t border-line pt-3">
+                  <div className="flex items-baseline justify-between">
+                    <span className="font-bold text-ink">{t('close.difference')}</span>
+                    <span className="font-display text-xl font-bold tabular-nums" data-testid="difference">
+                      {diff == null ? '—' : formatMoney(diff)}
+                    </span>
+                  </div>
+                  {diff != null && (
+                    <p className={cn('mt-2 rounded-full px-3 py-1 text-xs font-bold', ok ? 'bg-[#E3F2E9] text-[#1E5E38]' : 'bg-[#FBF3DF] text-[#6B4800]')}>
+                      {ok ? t('close.balanced') : diff > 0 ? t('close.extra') : t('close.short')}
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
+            {pos?.isClosed ? (
+              <p className="mt-3 text-sm font-semibold text-[#1E7A44]">{t('hints.day_closed')}</p>
+            ) : (
+              <>
+                <Field label={t('fields.notes')} className="mt-3">
+                  <Input value={closeForm.notes} onChange={(e) => setCloseForm({ notes: e.target.value })} />
+                </Field>
+                <Button
+                  type="button"
+                  className="mt-3 w-full bg-gold text-navy hover:bg-[#d9a93c]"
+                  onClick={() => closeDay.mutate()}
+                  disabled={closeDay.isPending || denominationTotal <= 0 || (Math.abs(countVariance) > 1 && !closeForm.notes.trim())}
+                  data-testid="close-day"
+                >
+                  {t('close.close_button')}
+                </Button>
+                <p className="mt-2 text-xs text-ink-2">{t('close.close_hint')}</p>
+                {closeDay.error && <p className="mt-2 text-sm text-red-700">{(closeDay.error as Error).message}</p>}
+              </>
+            )}
+            {pos?.cashLimit ? (
+              <p className="mt-3 text-xs text-ink-2">{t('close.limit', { limit: formatMoney(Number(pos.cashLimit)) })}</p>
+            ) : null}
           </Card>
         </div>
       )}

@@ -20,7 +20,7 @@ export const createUserSchema = z.object({
   name: z.string().min(1).max(200),
   role: userRoleSchema,
   branchId: z.number().int().positive().optional().nullable(),
-  preferredLanguage: z.enum(['en', 'ta']).optional(),
+  preferredLanguage: z.enum(['en', 'ta', 'ml', 'kn', 'te', 'hi']).optional(),
 });
 
 export const updateUserSchema = z.object({
@@ -29,7 +29,7 @@ export const updateUserSchema = z.object({
   name: z.string().min(1).max(200).optional(),
   role: userRoleSchema.optional(),
   branchId: z.number().int().positive().optional().nullable(),
-  preferredLanguage: z.enum(['en', 'ta']).optional(),
+  preferredLanguage: z.enum(['en', 'ta', 'ml', 'kn', 'te', 'hi']).optional(),
 });
 
 export const setUserActiveSchema = z.object({

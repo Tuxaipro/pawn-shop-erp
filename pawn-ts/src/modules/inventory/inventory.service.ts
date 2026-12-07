@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma.js';
 import { dec } from '../../lib/loan-helper.js';
+import { commodityLabel } from '../../lib/interest.js';
 import { formatDateOnly } from '../../lib/loan-dates.js';
 import { assertLoanInBranch } from '../../lib/branch.js';
 import { commodityToId } from '../../lib/interest.js';
@@ -70,7 +71,7 @@ function serializeStockRow(row: {
     renewalDate: formatDateOnly(row.renewalDate),
     loanAmount: dec(row.loanAmount),
     commodityTypeId: row.commodityTypeId,
-    commodityLabel: row.commodityTypeId === 1 ? 'Gold' : 'Silver',
+    commodityLabel: commodityLabel(row.commodityTypeId),
     netWeightGold: dec(row.netWeightGold),
     netWeightSilver: dec(row.netWeightSilver),
     totalWeight,

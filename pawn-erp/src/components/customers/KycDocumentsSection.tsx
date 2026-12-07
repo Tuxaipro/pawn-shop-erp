@@ -5,7 +5,7 @@ import { Button } from '../ui/Button';
 import { DeleteAction } from '../ui/RowActions';
 import { Field, Select } from '../ui/Input';
 
-const DOC_TYPES: KycDocumentType[] = ['aadhaar', 'pan', 'address_proof', 'photo_id', 'other'];
+const DOC_TYPES: KycDocumentType[] = ['signature', 'aadhaar', 'pan', 'address_proof', 'photo_id', 'other'];
 
 interface KycDocumentsSectionProps {
   documents: KycDocument[];
@@ -14,6 +14,8 @@ interface KycDocumentsSectionProps {
   onRemovePending: (index: number) => void;
   onDeleteExisting?: (docId: number) => void;
   readOnly?: boolean;
+  /** Signature pad or its button, shown under the upload controls. */
+  signatureSlot?: React.ReactNode;
 }
 
 export function KycDocumentsSection({
@@ -23,6 +25,7 @@ export function KycDocumentsSection({
   onRemovePending,
   onDeleteExisting,
   readOnly,
+  signatureSlot,
 }: KycDocumentsSectionProps) {
   const { t } = useTranslation('customer');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -59,6 +62,7 @@ export function KycDocumentsSection({
           </Button>
         </div>
       )}
+      {!readOnly && signatureSlot && <div>{signatureSlot}</div>}
 
       {pendingFiles.length > 0 && (
         <ul className="space-y-2 text-sm">

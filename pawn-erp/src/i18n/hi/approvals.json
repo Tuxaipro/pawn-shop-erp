@@ -1,0 +1,72 @@
+{
+  "title": "अनुमोदन",
+  "subtitle": "मालिक या प्रबंधक की प्रतीक्षा में काम। दिन बंद होने तक तय न हुए अनुरोध समाप्त हो जाते हैं।",
+  "sent": "अनुमोदन के लिए भेजा (अनुरोध #{{id}})। मंज़ूरी मिलते ही पूरा होगा।",
+  "pending_count": "{{count}} प्रतीक्षा में",
+  "tabs": {
+    "pending": "प्रतीक्षा",
+    "approved": "मंज़ूर",
+    "rejected": "अस्वीकृत",
+    "expired": "समाप्त",
+    "failed": "विफल",
+    "all": "सभी"
+  },
+  "cols": {
+    "request": "अनुरोध",
+    "by": "किसने माँगा",
+    "when": "कब",
+    "amount": "राशि",
+    "status": "स्थिति",
+    "decision": "निर्णय"
+  },
+  "status": {
+    "pending": "प्रतीक्षा",
+    "processing": "चल रहा है",
+    "approved": "मंज़ूर",
+    "rejected": "अस्वीकृत",
+    "expired": "समाप्त",
+    "failed": "विफल"
+  },
+  "types": {
+    "loan_ltv_override": "LTV सीमा से अधिक",
+    "loan_large": "बड़ा ऋण",
+    "loan_edit": "पुराने ऋण में बदलाव",
+    "loan_delete": "ऋण हटाना",
+    "interest_waiver": "ब्याज छूट",
+    "auction_sale": "नीलामी बिक्री",
+    "cash_over_limit": "सीमा से अधिक नकद",
+    "vault_release": "तिजोरी से रिलीज़"
+  },
+  "needs": "चाहिए: {{roles}}",
+  "approve": "मंज़ूर करें",
+  "reject": "अस्वीकार करें",
+  "reject_reason": "अस्वीकार करने का कारण",
+  "reject_reason_required": "अस्वीकार करने का कारण लिखें।",
+  "approved_done": "मंज़ूर और पूरा हुआ।",
+  "approve_failed": "मंज़ूर, पर काम पूरा नहीं हो सका: {{error}}",
+  "rejected_done": "अस्वीकृत।",
+  "own_request": "आपका अनुरोध",
+  "not_your_role": "{{roles}} की प्रतीक्षा",
+  "empty": "यहाँ कुछ नहीं।",
+  "expires": "समाप्ति {{time}}",
+  "decided_by": "{{name}} · {{time}}",
+  "roles": {
+    "SUPER_ADMIN": "मालिक",
+    "BRANCH_MANAGER": "शाखा प्रबंधक",
+    "CASHIER": "कैशियर",
+    "APPRAISER": "मूल्यांकक",
+    "ACCOUNTANT": "लेखाकार",
+    "AUDITOR": "लेखा परीक्षक"
+  },
+  "rules": {
+    "title": "अनुमोदन नियम",
+    "help": "किन कामों के लिए दूसरे व्यक्ति की ज़रूरत है। जिसकी भूमिका नियम को मंज़ूर कर सकती है, वह नहीं रुकता। PIN कभी अनुरोध के साथ नहीं रखा जाता।",
+    "type": "काम",
+    "threshold": "से अधिक (₹)",
+    "threshold_always": "हमेशा",
+    "threshold_cash": "दुकान की नकद सीमा",
+    "approvers": "कौन मंज़ूर कर सकता है",
+    "enabled": "चालू",
+    "saved": "नियम सहेजा गया।"
+  }
+}

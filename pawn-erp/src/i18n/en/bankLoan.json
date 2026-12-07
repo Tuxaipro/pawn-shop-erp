@@ -1,10 +1,11 @@
 {
-  "title": "Bank Loan",
-  "subtitle": "View bank deposit register and record new bank loans",
+  "title": "Bank re-pledge",
+  "subtitle": "Gold you have pledged to banks, by batch",
   "nav": {
-    "list": "Deposit list",
+    "list": "Deposit register",
     "record": "Record deposit",
-    "batch": "Batch deposit"
+    "batch": "New batch",
+    "batches": "Batches"
   },
   "list": {
     "title": "Bank deposit register",
@@ -77,5 +78,46 @@
     "success": "{{count}} deposits created",
     "empty": "No eligible loans found.",
     "select_all": "Select all on page"
+  },
+  "batches": {
+    "intro": "Each batch is one bank loan covering several pledges. Release some pledges by repaying the bank for them; the batch balance goes down.",
+    "open": "Open",
+    "closed": "Closed",
+    "none": "No bank batches.",
+    "bank": "Bank / loan no.",
+    "date": "Pledged on",
+    "amount": "Amount",
+    "balance": "Balance",
+    "pledges": "At bank / total",
+    "open_panel": "View / release",
+    "close_panel": "Close",
+    "summary": "Bank loan {{amount}} · balance {{balance}} · {{open}} of {{total}} pledges still at the bank",
+    "receipt": "Receipt",
+    "customer": "Customer",
+    "deposit": "Deposit",
+    "status": "Status",
+    "at_bank": "At bank",
+    "released_on": "Released {{date}} ({{amount}})",
+    "amount_repaid": "Amount repaid to bank (₹)",
+    "release_date": "Release date",
+    "pin": "Security PIN",
+    "release": "Release {{count}} selected",
+    "released": "Gold released from the bank",
+    "select_some": "Select the pledges to release.",
+    "panel_title": "Batch {{name}} · release some loans",
+    "panel_help": "Tick the loans whose gold you are taking back. The bank batch balance reduces by their amount.",
+    "releasing": "Releasing",
+    "loans_n_one": "{{count}} loan",
+    "loans_n_other": "{{count}} loans",
+    "blocked_note": "Loans at a bank are blocked from auction, closing and renewal.",
+    "kpi_at_banks": "At banks",
+    "kpi_at_banks_sub": "{{loans}} loans · {{banks}} banks",
+    "kpi_interest": "Bank interest this month",
+    "kpi_interest_sub": "Estimated from each batch's rate",
+    "kpi_oldest": "Oldest open batch",
+    "title": "Batches",
+    "batch": "Batch",
+    "rate": "Rate",
+    "pick_one": "Pick a batch to see its loans and release some of them."
   }
 }

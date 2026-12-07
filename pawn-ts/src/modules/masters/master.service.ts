@@ -1,10 +1,11 @@
 import { Prisma } from '@prisma/client';
+import { refreshCommodityIdCache } from '../../lib/interest.js';
 import { prisma } from '../../lib/prisma.js';
 import { pickLocalizedName, serializeBilingualName } from '../../lib/localized-name.js';
 import { AppError } from '../../shared/errors.js';
 import type { BilingualNameInput } from './master.schema.js';
 
-type CategoryRow = { id: number; nameEn: string; nameTa: string; status: boolean };
+type CategoryRow = { id: number; nameEn: string; nameTa: string; names?: unknown; status: boolean };
 type CategoryWithRel = CategoryRow & { commodityType?: { nameEn: string; nameTa: string } };
 type SubCategoryWithRel = CategoryRow & {
   commodityTypeId: number;
@@ -65,6 +66,9 @@ function serializeSlab(row: {
   maxAmount: bigint;
   taxPercentageGenCus: Prisma.Decimal;
   taxPercentageOtherShop: Prisma.Decimal;
+  interestMethod: string;
+  advanceInterestMonths: number;
+  penalRatePerMonth: Prisma.Decimal;
   commodityType?: { nameEn: string; nameTa: string };
 }) {
   return {
@@ -77,11 +81,25 @@ function serializeSlab(row: {
     maxAmount: Number(row.maxAmount),
     taxPercentageGenCus: Number(row.taxPercentageGenCus),
     taxPercentageOtherShop: Number(row.taxPercentageOtherShop),
+    interestMethod: row.interestMethod,
+    advanceInterestMonths: row.advanceInterestMonths,
+    penalRatePerMonth: Number(row.penalRatePerMonth),
+  };
+}
+
+type SchemeOptions = { interestMethod?: 'flat' | 'reducing'; advanceInterestMonths?: number; penalRatePerMonth?: number };
+
+function schemeData(o: SchemeOptions) {
+  return {
+    ...(o.interestMethod !== undefined ? { interestMethod: o.interestMethod } : {}),
+    ...(o.advanceInterestMonths !== undefined ? { advanceInterestMonths: o.advanceInterestMonths } : {}),
+    ...(o.penalRatePerMonth !== undefined ? { penalRatePerMonth: o.penalRatePerMonth } : {}),
   };
 }
 
 function nameData(input: BilingualNameInput) {
-  return { nameEn: input.nameEn.trim(), nameTa: input.nameTa?.trim() ?? '' };
+  const names = input.names ? Object.fromEntries(Object.entries(input.names).filter(([, v]) => v?.trim())) : undefined;
+  return { nameEn: input.nameEn.trim(), nameTa: input.nameTa?.trim() ?? '', ...(names ? { names } : {}) };
 }
 
 async function assertActiveCategory(commodityTypeId: number) {
@@ -199,6 +217,7 @@ export async function createCategory(input: BilingualNameInput) {
   if (existing) throw new AppError(409, 'DUPLICATE_NAME', 'Category name already exists');
 
   const row = await prisma.commodityMainCategory.create({ data });
+  await refreshCommodityIdCache();
   return serializeCategory(row);
 }
 
@@ -219,6 +238,7 @@ export async function updateCategory(id: number, input: BilingualNameInput) {
   if (dup) throw new AppError(409, 'DUPLICATE_NAME', 'Category name already exists');
 
   const row = await prisma.commodityMainCategory.update({ where: { id }, data });
+  await refreshCommodityIdCache();
   return serializeCategory(row);
 }
 
@@ -232,6 +252,7 @@ export async function toggleCategoryStatus(id: number) {
     where: { id },
     data: { status: !existing.status },
   });
+  await refreshCommodityIdCache();
   return serializeCategory(row);
 }
 
@@ -258,6 +279,7 @@ export async function deleteCategory(id: number) {
       data: softDeleteFlags,
     }),
   ]);
+  await refreshCommodityIdCache();
 
   return { id, deleted: true };
 }
@@ -524,6 +546,17 @@ async function assertNoSlabOverlap(
   }
 }
 
+/** State law may cap interest: refuse a slab above the branch's statutory maximum (% per month). */
+async function assertWithinInterestCap(branchId: number, rates: number[]) {
+  const branch = await prisma.branch.findUnique({ where: { id: branchId }, select: { interestCapMonthly: true, state: true } });
+  if (branch?.interestCapMonthly == null) return;
+  const cap = Number(branch.interestCapMonthly);
+  const over = rates.find((r) => r > cap);
+  if (over != null) {
+    throw new AppError(422, 'INTEREST_ABOVE_CAP', `${over}% a month is above the legal maximum of ${cap}% set for this branch${branch.state ? ` (${branch.state})` : ''}`, { cap });
+  }
+}
+
 export async function createSlab(input: {
   branchId: number;
   commodityTypeId: number;
@@ -531,11 +564,12 @@ export async function createSlab(input: {
   maxAmount: number;
   taxPercentageGenCus: number;
   taxPercentageOtherShop: number;
-}) {
+} & SchemeOptions) {
   await assertActiveCategory(input.commodityTypeId);
   const min = BigInt(input.minAmount);
   const max = BigInt(input.maxAmount);
   await assertNoSlabOverlap(input.branchId, input.commodityTypeId, min, max);
+  await assertWithinInterestCap(input.branchId, [input.taxPercentageGenCus, input.taxPercentageOtherShop, input.penalRatePerMonth ?? 0]);
 
   const row = await prisma.taxDeclaration.create({
     data: {
@@ -545,6 +579,7 @@ export async function createSlab(input: {
       maxAmount: max,
       taxPercentageGenCus: input.taxPercentageGenCus,
       taxPercentageOtherShop: input.taxPercentageOtherShop,
+      ...schemeData(input),
     },
     include: { commodityType: true },
   });
@@ -554,7 +589,7 @@ export async function createSlab(input: {
 export async function updateInterestRates(
   id: number,
   branchId: number,
-  rates: { taxPercentageGenCus: number; taxPercentageOtherShop?: number }
+  rates: { taxPercentageGenCus: number; taxPercentageOtherShop?: number } & SchemeOptions
 ) {
   const existing = await prisma.taxDeclaration.findUnique({ where: { id } });
   if (!existing) throw new AppError(404, 'NOT_FOUND', 'Slab not found');
@@ -562,6 +597,7 @@ export async function updateInterestRates(
     throw new AppError(403, 'BRANCH_FORBIDDEN', 'Slab does not belong to the selected branch');
   }
 
+  await assertWithinInterestCap(branchId, [rates.taxPercentageGenCus, rates.taxPercentageOtherShop ?? 0]);
   const row = await prisma.taxDeclaration.update({
     where: { id },
     data: {
@@ -569,6 +605,7 @@ export async function updateInterestRates(
       ...(rates.taxPercentageOtherShop !== undefined
         ? { taxPercentageOtherShop: rates.taxPercentageOtherShop }
         : {}),
+      ...schemeData(rates),
     },
     include: { commodityType: true },
   });

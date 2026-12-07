@@ -161,7 +161,28 @@ export const InterestDeclarationPage = lazyNamed(
   () => import('./pages/masters/InterestDeclarationPage'),
   'InterestDeclarationPage'
 );
+export const LendingSettingsPage = lazyNamed(() => import('./pages/settings/LendingSettingsPage'), 'LendingSettingsPage');
+export const WhatsappSettingsPage = lazyNamed(() => import('./pages/settings/WhatsappSettingsPage'), 'WhatsappSettingsPage');
+export const BankBatchesPage = lazyNamed(() => import('./pages/bank-loans/BankBatchesPage'), 'BankBatchesPage');
+export const AtRiskLoansPage = lazyNamed(() => import('./pages/loans/AtRiskLoansPage'), 'AtRiskLoansPage');
+export const MetalRatesPage = lazyNamed(() => import('./pages/masters/MetalRatesPage'), 'MetalRatesPage');
 export const EmployeeManagementPage = lazyNamed(
   () => import('./pages/masters/EmployeeManagementPage'),
   'EmployeeManagementPage'
 );
+export const ApprovalsPage = lazyNamed(() => import('./pages/approvals/ApprovalsPage'), 'ApprovalsPage');
+export const ApprovalRulesPage = lazyNamed(() => import('./pages/settings/ApprovalRulesPage'), 'ApprovalRulesPage');
+export const DataImportPage = lazyNamed(() => import('./pages/settings/DataImportPage'), 'DataImportPage');
+export const UpiPage = lazyNamed(() => import('./pages/upi/UpiPage'), 'UpiPage');
+export const UpiSettingsPage = lazyNamed(() => import('./pages/settings/UpiSettingsPage'), 'UpiSettingsPage');
+export const SubscriptionPage = lazyNamed(() => import('./pages/settings/SubscriptionPage'), 'SubscriptionPage');
+export const PortalLayout = lazyNamed(() => import('./pages/portal/PortalPages'), 'PortalLayout');
+export const PortalLoginPage = lazyNamed(() => import('./pages/portal/PortalPages'), 'PortalLoginPage');
+export const PortalLoansPage = lazyNamed(() => import('./pages/portal/PortalPages'), 'PortalLoansPage');
+export const PortalPayPage = lazyNamed(() => import('./pages/portal/PortalPages'), 'PortalPayPage');
+export const VaultPage = lazyNamed(() => import('./pages/vault/VaultPage'), 'VaultPage');
+export const LabelsPrintPage = lazyNamed(() => import('./pages/vault/LabelsPrintPage'), 'LabelsPrintPage');
+export const RegistersPage = lazyNamed(() => import('./pages/registers/RegistersPage'), 'RegistersPage');
+export const RegisterPrintPage = lazyNamed(() => import('./pages/registers/RegisterPrintPage'), 'RegisterPrintPage');
+export const GstPage = lazyNamed(() => import('./pages/gst/GstPage'), 'GstPage');
+export const InvoicePrintPage = lazyNamed(() => import('./pages/gst/InvoicePrintPage'), 'InvoicePrintPage');

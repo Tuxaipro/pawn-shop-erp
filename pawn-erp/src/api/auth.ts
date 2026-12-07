@@ -52,12 +52,25 @@ export interface RoleMatrix {
 }
 
 export const authApi = {
+  /** Shop whose own sub-domain this page is on (null on a shared address). */
+  hostShop: () => api.get<{ slug: string; name: string; languages?: string[] } | null>('/auth/shop'),
   login: async (email: string, password: string) => {
     const data = await api.post<{
       token: string;
       user: AuthUser;
       sessionTimeoutMinutes: number;
     }>('/auth/login', { email, password });
+    setAuthToken(data.token);
+    localStorage.setItem('pawn_user', JSON.stringify(data.user));
+    localStorage.setItem('pawn_session_minutes', String(data.sessionTimeoutMinutes));
+    return data;
+  },
+  /** One-time sign-in link from signup or Cyberzio support (code from the URL #fragment). */
+  handoff: async (code: string) => {
+    const data = await api.post<{ token: string; user: AuthUser; sessionTimeoutMinutes: number; support: string | null }>(
+      '/auth/handoff',
+      { code }
+    );
     setAuthToken(data.token);
     localStorage.setItem('pawn_user', JSON.stringify(data.user));
     localStorage.setItem('pawn_session_minutes', String(data.sessionTimeoutMinutes));

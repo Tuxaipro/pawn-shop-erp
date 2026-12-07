@@ -1,5 +1,12 @@
 import { prisma } from './prisma.js';
+import { requireTenantId } from './tenant-context.js';
 
+/**
+ * Old loan QR text (customer name, ID and mobile in plain text). New loans carry an opaque
+ * packet code instead (modules/vault). Kept only so labels printed before the change still
+ * scan for one release; remove after that.
+ * @deprecated
+ */
 export function buildLoanQrPayload(params: {
   customerName: string;
   customerId: number;
@@ -14,41 +21,22 @@ export function buildLoanQrPayload(params: {
   ].join('\n');
 }
 
+/** Whether the QR is printed on the pawn ticket. Packets and labels exist either way. */
 export async function isQrCodesEnabled(): Promise<boolean> {
-  const row = await prisma.organizationSettings.findUnique({ where: { id: 1 } });
+  const row = await prisma.organizationSettings.findUnique({ where: { tenantId: requireTenantId() } });
   return row?.qrCodesEnabled ?? false;
 }
 
+/** Gives the loan its packet code (no personal data). */
 export async function assignQrCodeToLoan(loanId: number): Promise<void> {
-  if (!(await isQrCodesEnabled())) return;
-
-  const loan = await prisma.loan.findUnique({
-    where: { id: BigInt(loanId) },
-    include: { customer: true },
-  });
-  if (!loan) return;
-
-  const payload = buildLoanQrPayload({
-    customerName: loan.customer.name,
-    customerId: Number(loan.customer.customerId),
-    mobileNo: loan.customer.mobileNo,
-    receiptNo: Number(loan.invoiceNo),
-  });
-
-  await prisma.loan.update({
-    where: { id: loan.id },
-    data: { qrCode: payload },
-  });
+  const { ensurePacket } = await import('../modules/vault/vault.service.js');
+  await prisma.$transaction((tx) => ensurePacket(tx, BigInt(loanId), null));
 }
 
 export async function backfillQrCodesForOpenLoans(): Promise<void> {
-  if (!(await isQrCodesEnabled())) return;
-  const loans = await prisma.loan.findMany({
-    where: { isSettled: 0 },
-    select: { id: true },
-  });
-  for (const loan of loans) {
-    await assignQrCodeToLoan(Number(loan.id));
+  const { backfillPackets } = await import('../modules/vault/vault.service.js');
+  while ((await backfillPackets(500)) > 0) {
+    /* next batch */
   }
 }
 

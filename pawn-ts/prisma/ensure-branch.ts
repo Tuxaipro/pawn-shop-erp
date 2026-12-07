@@ -5,8 +5,8 @@ const prisma = new PrismaClient();
 
 async function main() {
   await prisma.$executeRaw`
-    INSERT INTO branches (id, code, name, is_active, created_on)
-    VALUES (1, 'MAIN', 'Main Branch', true, NOW())
+    INSERT INTO branches (id, tenant_id, code, name, is_active, created_on)
+    VALUES (1, 1, 'MAIN', 'Main Branch', true, NOW())
     ON CONFLICT (id) DO NOTHING
   `;
   console.log('Default branch (id=1) ensured');

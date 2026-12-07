@@ -10,6 +10,8 @@ services:
       - "5432:5432"
     volumes:
       - pawn_pg_data:/var/lib/postgresql/data
+      # Creates the control plane's own database (pawn_admin) on first start.
+      - ./deploy/postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U pawn -d pawn_erp"]
       interval: 5s

@@ -1,35 +1,62 @@
 import { prisma } from './prisma.js';
+import { currentTenantId, requireTenantId } from './tenant-context.js';
 
 export type CommodityCode = 'gold' | 'silver';
 export type CustomerTypeCode = 'general' | 'other';
 
-const commodityIdCache: Partial<Record<CommodityCode, number>> = {};
+interface CommodityIds {
+  gold?: number;
+  silver?: number;
+}
+
+/** Gold/Silver category ids differ per shop, so they are cached per tenant. */
+const commodityIdCache = new Map<number, CommodityIds>();
 
 export function commodityCodeFromNameEn(nameEn: string): CommodityCode {
   return nameEn.trim().toLowerCase() === 'silver' ? 'silver' : 'gold';
 }
 
-/** Load Gold/Silver category IDs from DB (call on API startup and after master seed). */
+/** Load the current shop's Gold/Silver category ids (called per request and after master edits). */
 export async function refreshCommodityIdCache() {
+  const tenantId = requireTenantId();
   const rows = await prisma.commodityMainCategory.findMany({
     where: { isDeleted: false, status: true },
     select: { id: true, nameEn: true },
+    orderBy: { id: 'asc' },
   });
+  const ids: CommodityIds = {};
   for (const row of rows) {
-    commodityIdCache[commodityCodeFromNameEn(row.nameEn)] = row.id;
+    const code = commodityCodeFromNameEn(row.nameEn);
+    if (ids[code] == null) ids[code] = row.id;
   }
+  commodityIdCache.set(tenantId, ids);
+}
+
+/** Loads the cache for the current shop once; cheap after the first request. */
+export async function ensureCommodityIdCache() {
+  if (!commodityIdCache.has(requireTenantId())) await refreshCommodityIdCache();
+}
+
+function cachedIds(): CommodityIds {
+  const tenantId = currentTenantId();
+  return (tenantId != null && commodityIdCache.get(tenantId)) || {};
 }
 
 export function commodityToId(code: CommodityCode): number {
-  const cached = commodityIdCache[code];
+  const cached = cachedIds()[code];
   if (cached != null) return cached;
   return code === 'gold' ? 1 : 2;
 }
 
 export function commodityFromId(id: number): CommodityCode {
-  if (commodityIdCache.silver === id) return 'silver';
-  if (commodityIdCache.gold === id) return 'gold';
+  const ids = cachedIds();
+  if (ids.silver === id) return 'silver';
+  if (ids.gold === id) return 'gold';
   return id === 2 ? 'silver' : 'gold';
+}
+
+export function commodityLabel(id: number): string {
+  return commodityFromId(id) === 'silver' ? 'Silver' : 'Gold';
 }
 
 export async function getInterestRate(
@@ -58,7 +85,7 @@ export async function getInterestRate(
   }
 
   if (!slab) {
-    return { interestRate: 0, slab: null };
+    return { interestRate: 0, slab: null, scheme: { method: 'flat' as const, advanceInterestMonths: 0, penalRatePerMonth: 0 } };
   }
 
   const interestRate =
@@ -71,6 +98,11 @@ export async function getInterestRate(
     slab: {
       minAmount: Number(slab.minAmount),
       maxAmount: Number(slab.maxAmount),
+    },
+    scheme: {
+      method: (slab.interestMethod === 'reducing' ? 'reducing' : 'flat') as 'flat' | 'reducing',
+      advanceInterestMonths: slab.advanceInterestMonths,
+      penalRatePerMonth: Number(slab.penalRatePerMonth),
     },
   };
 }

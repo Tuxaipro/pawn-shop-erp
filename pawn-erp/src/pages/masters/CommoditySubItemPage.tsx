@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { OtherNamesInputs } from '../../components/masters/OtherNamesInputs';
 import { mastersApi, BilingualNameInput } from '../../api/masters';
 import { localizedName } from '../../lib/localizedName';
 import { StatusToggle } from '../../components/masters/StatusToggle';
@@ -230,11 +231,14 @@ export function CommoditySubItemPage() {
                       </TD>
                       <TD>
                         {editId === row.id ? (
+                          <>
                           <Input
                             value={editNames.nameTa}
                             onChange={(e) => setEditNames((n) => ({ ...n, nameTa: e.target.value }))}
                             className="max-w-xs"
                           />
+                          <OtherNamesInputs value={editNames.names} onChange={(v) => setEditNames((n) => ({ ...n, names: v }))} />
+                        </>
                         ) : (
                           row.nameTa || '—'
                         )}
@@ -257,6 +261,7 @@ export function CommoditySubItemPage() {
                                     data: {
                                       nameEn: editNames.nameEn.trim(),
                                       nameTa: (editNames.nameTa ?? '').trim(),
+                                    names: editNames.names,
                                     },
                                   })
                                 }
@@ -271,7 +276,7 @@ export function CommoditySubItemPage() {
                             <RowActions
                               onEdit={() => {
                                 setEditId(row.id);
-                                setEditNames({ nameEn: row.nameEn, nameTa: row.nameTa ?? '' });
+                                setEditNames({ nameEn: row.nameEn, nameTa: row.nameTa ?? '', names: row.names ?? {} });
                               }}
                               onDelete={() => deleteMutation.mutate(row.id)}
                               deleteMessage={t('confirm.delete')}

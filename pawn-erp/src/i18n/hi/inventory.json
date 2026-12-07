@@ -1,0 +1,58 @@
+{
+  "title": "स्टॉक / स्टॉक जाँच",
+  "subtitle": "रसीद, ग्राहक, वज़न और स्थिति से गहने खोजें",
+  "search": {
+    "receipt": "रसीद नं.",
+    "customer": "ग्राहक / फ़ोन / ID",
+    "customer_hint": "नाम, फ़ोन या ग्राहक ID",
+    "status": "स्थिति",
+    "commodity": "वस्तु",
+    "min_weight": "न्यूनतम वज़न (ग्रा)",
+    "max_weight": "अधिकतम वज़न (ग्रा)",
+    "all_statuses": "सभी स्थितियाँ",
+    "all_commodities": "सभी",
+    "submit": "खोजें",
+    "searching": "खोज रहे हैं…"
+  },
+  "status": {
+    "available": "उपलब्ध",
+    "released": "छुड़ाया गया",
+    "auctioned": "नीलाम",
+    "bank_pledged": "बैंक में गिरवी",
+    "renewed": "नवीनीकृत",
+    "lost": "खोया",
+    "damaged": "क्षतिग्रस्त",
+    "transferred": "स्थानांतरित"
+  },
+  "columns": {
+    "receipt": "रसीद",
+    "customer": "ग्राहक",
+    "status": "स्थिति",
+    "commodity": "वस्तु",
+    "weight": "वज़न (ग्रा)",
+    "amount": "ऋण राशि",
+    "renewal": "नवीनीकरण तिथि"
+  },
+  "summary": {
+    "available": "उपलब्ध",
+    "bank_pledged": "बैंक में गिरवी",
+    "released": "छुड़ाया गया",
+    "renewed": "नवीनीकृत",
+    "auctioned": "नीलाम",
+    "lost": "खोया",
+    "damaged": "क्षतिग्रस्त",
+    "transferred": "स्थानांतरित"
+  },
+  "manage": "प्रबंधित करें",
+  "empty": "कोई मेल खाता स्टॉक नहीं मिला।",
+  "detail": {
+    "items": "वस्तुएँ",
+    "editing": "वस्तु बदल रहे हैं",
+    "weight": "वज़न",
+    "locker": "लॉकर",
+    "location": "स्थान",
+    "status": "स्थिति",
+    "notes": "टिप्पणी",
+    "save_meta": "सहेजें"
+  }
+}

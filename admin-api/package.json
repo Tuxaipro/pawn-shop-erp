@@ -1,0 +1,48 @@
+{
+  "name": "pawn-admin-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Control plane: clients, plans, CRM, subscription billing (Razorpay/Cashfree UPI AutoPay), signup and provisioning",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "worker": "tsx watch src/worker.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "start:worker": "node dist/worker.js",
+    "postinstall": "prisma generate",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy && tsx src/cli/seed.ts",
+    "db:migrate:prod": "prisma migrate deploy && node dist/cli/seed.js",
+    "admin:create": "tsx src/cli/create-admin.ts",
+    "keys:generate": "tsx src/cli/generate-keys.ts",
+    "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "seed:demo": "tsx src/cli/seed-demo.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.9.0",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.5.0",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "nodemailer": "^10.6.1",
+    "pdfkit": "^0.17.1",
+    "pg-boss": "^10.4.2",
+    "prisma": "^6.9.0",
+    "zod": "^3.25.67"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cors": "^2.8.18",
+    "@types/express": "^5.0.3",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^22.15.30",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pdfkit": "^0.13.9",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  }
+}

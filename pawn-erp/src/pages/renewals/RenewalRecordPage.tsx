@@ -1,7 +1,11 @@
+import { todayInIndia } from '../../lib/todayIndia';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
+import { ApiError, isApprovalPending } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
+import { ValuationPanel } from '../../components/loans/ValuationPanel';
 import { loansApi } from '../../api/loans';
 import { renewalsApi, type RenewLoanResult } from '../../api/modules';
 import { useBranch } from '../../context/BranchContext';
@@ -33,7 +37,7 @@ export function RenewalRecordPage() {
   );
   const [lookupError, setLookupError] = useState<string | null>(null);
 
-  const [loanDate, setLoanDate] = useState(new Date().toISOString().slice(0, 10));
+  const [loanDate, setLoanDate] = useState(todayInIndia());
   const [newInvoiceNo, setNewInvoiceNo] = useState('');
   const [newLoanAmount, setNewLoanAmount] = useState('');
   const [loanAmountWords, setLoanAmountWords] = useState('');
@@ -41,6 +45,9 @@ export function RenewalRecordPage() {
   const [securityPin, setSecurityPin] = useState('');
   const [formError, setFormError] = useState('');
   const [success, setSuccess] = useState<RenewLoanResult | null>(null);
+  const [overrideReason, setOverrideReason] = useState('');
+  const { user } = useAuth();
+  const canOverrideLtv = user?.role === 'SUPER_ADMIN' || user?.role === 'BRANCH_MANAGER';
 
   useEffect(() => {
     const id = searchParams.get('loanId');
@@ -64,6 +71,35 @@ export function RenewalRecordPage() {
     enabled: loanId > 0 && loan?.settlementStatus === 0 && !success,
   });
 
+  // The renewed loan is a new loan on the same gold: value it at the renewal date's rate.
+  const valuationItems = (loan?.items ?? []).map((i) => ({
+    subCategoryId: i.subCategoryId,
+    itemId: i.itemId,
+    purityId: i.purityId,
+    noOfItems: i.noOfItems,
+    // Older and imported loans may have only the net weight (same rule as the server).
+    grossWeight: i.grossWeight > 0 ? i.grossWeight : i.netWeight,
+    stoneWeight: i.grossWeight > 0 ? i.stoneWeight : 0,
+    wastageWeight: i.grossWeight > 0 ? i.wastageWeight : 0,
+    netWeight: i.netWeight,
+  }));
+  const newAmountNum = Number(newLoanAmount) || 0;
+  const { data: valuation } = useQuery({
+    queryKey: ['loans', 'valuation', 'renewal', branchId, loanId, loanDate, newAmountNum],
+    queryFn: () =>
+      loansApi.valuation(branchId, {
+        loanDate,
+        commodityType: loan!.commodityTypeCode,
+        loanAmount: newAmountNum > 0 ? newAmountNum : undefined,
+        items: valuationItems,
+      }),
+    enabled: !!loan && valuationItems.length > 0 && loan.settlementStatus === 0 && !success,
+    staleTime: 0,
+  });
+  const overCap = valuation?.ltv?.exceedsCap
+    ? { eligibleAmount: valuation.ltv.eligibleAmount, capPercent: valuation.ltv.capPercent }
+    : null;
+
   useEffect(() => {
     if (!loan || success) return;
     setNewLoanAmount(String(loan.loanAmount));
@@ -86,13 +122,25 @@ export function RenewalRecordPage() {
         loanDate,
         interestDisAmt: Number(interestDisAmt) || 0,
         securityPin,
+        ...(overCap && overrideReason.trim() ? { ltvOverride: { reason: overrideReason.trim() } } : {}),
       }),
     onSuccess: (result) => {
       setSuccess(result);
       queryClient.invalidateQueries({ queryKey: ['renewals'] });
       queryClient.invalidateQueries({ queryKey: ['loans', branchId] });
     },
-    onError: (e: Error) => setFormError(e.message),
+    onError: (e: Error) => {
+      if (isApprovalPending(e)) return;
+      if (e instanceof ApiError && e.code === 'LTV_EXCEEDED') {
+        const d = e.details as { eligibleAmount: number; capPercent: number };
+        const key = canOverrideLtv ? 'valuation.exceeded_can_override' : 'valuation.exceeded_request';
+        setFormError(tLoan(key, { eligible: d.eligibleAmount.toLocaleString('en-IN'), cap: d.capPercent }));
+      } else if (e instanceof ApiError && e.code === 'RATE_MISSING') {
+        setFormError(tLoan('valuation.rate_missing_submit'));
+      } else {
+        setFormError(e.message);
+      }
+    },
   });
 
   async function handleFetch() {
@@ -171,6 +219,7 @@ export function RenewalRecordPage() {
     setReceiptNo('');
     setNewInvoiceNo('');
     setSecurityPin('');
+    setOverrideReason('');
     setFormError('');
     setLookupError(null);
   }
@@ -184,6 +233,10 @@ export function RenewalRecordPage() {
     }
     if (Number(newLoanAmount) <= 0) {
       setFormError(t('record.errors.invalid_amount'));
+      return;
+    }
+    if (overCap && overrideReason.trim().length < 5) {
+      setFormError(tLoan('valuation.override_reason_required'));
       return;
     }
     try {
@@ -312,7 +365,7 @@ export function RenewalRecordPage() {
                     <Input
                       type="date"
                       value={loanDate}
-                      max={new Date().toISOString().slice(0, 10)}
+                      max={todayInIndia()}
                       onChange={(e) => setLoanDate(e.target.value)}
                       required
                     />
@@ -371,6 +424,29 @@ export function RenewalRecordPage() {
                     </div>
                   )}
                 </dl>
+                {loan && (
+                  <ValuationPanel valuation={valuation ?? null} loanAmount={newAmountNum} commodityType={loan.commodityTypeCode} />
+                )}
+                {overCap && (
+                  <div className="rounded-lg border border-amber-300 bg-amber-50 p-4">
+                    <p className="text-sm font-semibold text-ink">{tLoan('valuation.override_title')}</p>
+                    <p className="mt-1 text-sm text-zinc-600">
+                      {tLoan(canOverrideLtv ? 'valuation.exceeded_can_override' : 'valuation.exceeded_request', {
+                        eligible: overCap.eligibleAmount.toLocaleString('en-IN'),
+                        cap: overCap.capPercent,
+                      })}
+                    </p>
+                    <Field label={tLoan('valuation.override_reason')} required className="mt-3">
+                      <Input
+                        value={overrideReason}
+                        minLength={5}
+                        maxLength={500}
+                        onChange={(e) => setOverrideReason(e.target.value)}
+                        placeholder={tLoan('valuation.override_placeholder')}
+                      />
+                    </Field>
+                  </div>
+                )}
                 <Field label={t('record.security_pin')} required>
                   <Input
                     type="password"

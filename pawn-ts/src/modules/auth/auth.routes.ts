@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { authenticate, requirePermission } from '../../middleware/auth.js';
 import { sendSuccess } from '../../shared/response.js';
 import {
@@ -14,8 +15,25 @@ export const authRouter = Router();
 authRouter.post('/login', async (req, res, next) => {
   try {
     const body = loginSchema.parse(req.body);
-    const data = await authService.login(body.email, body.password);
+    const data = await authService.login(body.email, body.password, req.hostShop);
     sendSuccess(res, data);
+  } catch (e) {
+    next(e);
+  }
+});
+
+authRouter.post('/handoff', async (req, res, next) => {
+  try {
+    const { code } = z.object({ code: z.string().min(10).max(100) }).parse(req.body);
+    sendSuccess(res, await authService.redeemHandoff(code, req.hostShop));
+  } catch (e) {
+    next(e);
+  }
+});
+
+authRouter.get('/shop', async (req, res, next) => {
+  try {
+    sendSuccess(res, await authService.hostShopInfo(req.hostShop));
   } catch (e) {
     next(e);
   }

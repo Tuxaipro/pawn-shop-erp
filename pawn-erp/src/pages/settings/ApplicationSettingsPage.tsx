@@ -1,6 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { vaultApi } from '../../api/vault';
+import { LANGUAGES } from '../../lib/languages';
 import { settingsApi } from '../../api/settings';
 import { OPTIONAL_MODULE_KEYS } from '../../lib/appModules';
 import { MIN_DASHBOARD_REFRESH_SECONDS } from '../../lib/dashboardRefresh';
@@ -39,6 +41,9 @@ export function ApplicationSettingsPage() {
     cashLimit: '500000',
     receiptLanguage: 'ta',
     qrCodesEnabled: false,
+    supportedLanguages: ['en', 'ta'] as string[],
+    vaultMode: 'simple' as 'simple' | 'full',
+    vaultScanToRelease: true,
     modules: {
       bankLoans: false,
       auctions: false,
@@ -56,21 +61,27 @@ export function ApplicationSettingsPage() {
         cashLimit: String(data.cashLimit ?? 500000),
         receiptLanguage: data.receiptLanguage || 'ta',
         qrCodesEnabled: data.qrCodesEnabled,
+        supportedLanguages: data.supportedLanguages?.length ? data.supportedLanguages : ['en', 'ta'],
+        vaultMode: data.vault?.mode ?? 'simple',
+        vaultScanToRelease: data.vault?.scanToRelease ?? true,
         modules: { ...data.modules },
       });
     }
   }, [data]);
 
   const saveMutation = useMutation({
-    mutationFn: () =>
-      settingsApi.updatePreferences({
+    mutationFn: async () => {
+      await vaultApi.updateSettings({ mode: form.vaultMode, scanToRelease: form.vaultScanToRelease }).catch(() => undefined);
+      return settingsApi.updatePreferences({
         dashboardRefreshSeconds: Number(form.dashboardRefreshSeconds),
         sessionTimeoutMinutes: Number(form.sessionTimeoutMinutes),
         cashLimit: Number(form.cashLimit),
         receiptLanguage: form.receiptLanguage,
         qrCodesEnabled: form.qrCodesEnabled,
+        supportedLanguages: form.supportedLanguages,
         modules: form.modules,
-      }),
+      });
+    },
     onSuccess: async () => {
       setSaved(true);
       setError('');
@@ -170,11 +181,51 @@ export function ApplicationSettingsPage() {
             value={form.receiptLanguage}
             onChange={(e) => setForm((f) => ({ ...f, receiptLanguage: e.target.value }))}
           >
-            <option value="ta">தமிழ் (Tamil)</option>
-            <option value="en">English</option>
+            {LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
           </Select>
           <p className="mt-1 text-xs text-zinc-500">{t('preferences.receipt_language_hint')}</p>
         </Field>
+
+        <fieldset>
+          <legend className="text-[13px] font-semibold text-ink-2">{t('preferences.languages')}</legend>
+          <div className="mt-1.5 flex flex-wrap gap-2">
+            {LANGUAGES.map((l) => (
+              <label key={l.code} className="flex items-center gap-2 rounded-[10px] border border-line-2 px-3 py-2 text-sm" lang={l.code}>
+                <input
+                  type="checkbox"
+                  disabled={l.code === 'en'}
+                  checked={l.code === 'en' || form.supportedLanguages.includes(l.code)}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      supportedLanguages: e.target.checked ? [...f.supportedLanguages, l.code] : f.supportedLanguages.filter((x) => x !== l.code),
+                    }))
+                  }
+                />
+                {l.label}
+              </label>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-ink-2">{t('preferences.languages_hint')}</p>
+        </fieldset>
+
+        <Field label={t('preferences.vault_mode')}>
+          <Select value={form.vaultMode} onChange={(e) => setForm((f) => ({ ...f, vaultMode: e.target.value as 'simple' | 'full' }))}>
+            <option value="simple">{t('preferences.vault_simple')}</option>
+            <option value="full">{t('preferences.vault_full')}</option>
+          </Select>
+        </Field>
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-200/80 px-3 py-2.5 hover:bg-zinc-50">
+          <input type="checkbox" className="mt-0.5" checked={form.vaultScanToRelease} onChange={(e) => setForm((f) => ({ ...f, vaultScanToRelease: e.target.checked }))} />
+          <span>
+            <span className="block text-sm font-medium text-zinc-950">{t('preferences.vault_scan')}</span>
+            <span className="block text-xs text-zinc-500">{t('preferences.vault_scan_hint')}</span>
+          </span>
+        </label>
 
         <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-200/80 px-3 py-2.5 hover:bg-zinc-50">
           <input

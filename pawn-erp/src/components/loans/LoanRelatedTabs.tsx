@@ -34,10 +34,10 @@ export function LoanRelatedTabs({ loan }: { loan: LoanDetail }) {
               type="button"
               onClick={() => setTab(item.id)}
               className={cn(
-                'rounded-lg px-3 py-1.5 text-sm font-medium transition',
+                'inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-semibold font-medium transition',
                 tab === item.id
                   ? 'bg-zinc-950 text-white'
-                  : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-950'
+                  : 'border border-line-2 bg-white text-ink hover:border-navy'
               )}
             >
               {item.label} ({item.count})

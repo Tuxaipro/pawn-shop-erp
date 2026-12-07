@@ -1,0 +1,142 @@
+{
+  "title_new": "కొత్త కస్టమర్",
+  "title_edit": "కస్టమర్‌ను మార్చు",
+  "subtitle": "KYC మరియు సంప్రదింపు వివరాలతో కస్టమర్ ప్రొఫైల్",
+  "sections": {
+    "identity": "గుర్తింపు",
+    "contact": "సంప్రదింపు",
+    "address": "చిరునామా",
+    "kyc": "KYC & గుర్తింపు కార్డులు",
+    "nominee": "నామినీ",
+    "reference": "రిఫరెన్స్",
+    "relations": "నామినీ & రిఫరెన్స్",
+    "status": "స్థితి"
+  },
+  "fields": {
+    "customer_id": "కస్టమర్ ID",
+    "name": "కస్టమర్ పేరు",
+    "father_husband": "తండ్రి / భర్త పేరు",
+    "photo": "ఫోటో",
+    "occupation": "వృత్తి",
+    "mobile": "మొబైల్ నం.",
+    "whatsapp": "WhatsApp నం.",
+    "email": "ఇమెయిల్",
+    "address1": "చిరునామా పంక్తి 1",
+    "address2": "చిరునామా పంక్తి 2",
+    "city": "నగరం",
+    "state": "రాష్ట్రం",
+    "postal_code": "పిన్ కోడ్",
+    "country": "దేశం",
+    "aadhaar": "ఆధార్ నం.",
+    "pan": "PAN నం.",
+    "nominee_name": "నామినీ పేరు",
+    "nominee_relation": "సంబంధం",
+    "nominee_mobile": "నామినీ మొబైల్",
+    "reference_name": "రిఫరెన్స్ పేరు",
+    "reference_relation": "సంబంధం",
+    "reference_mobile": "రిఫరెన్స్ మొబైల్",
+    "blacklisted": "కస్టమర్‌ను బ్లాక్‌లిస్ట్ చేయి",
+    "blacklisted_status": "బ్లాక్‌లిస్ట్‌లో ఉన్నారు",
+    "blacklist_reason": "బ్లాక్‌లిస్ట్ కారణం",
+    "blacklist_reason_placeholder": "బ్లాక్‌లిస్ట్ చేయడానికి కారణం రాయండి…",
+    "blacklisted_at": "బ్లాక్‌లిస్ట్ చేసిన తేదీ",
+    "preferred_language": "WhatsApp మరియు పోర్టల్ భాష"
+  },
+  "photo": {
+    "upload": "ఫైల్ అప్‌లోడ్ చేయండి",
+    "camera": "ఫోటో తీయండి",
+    "capture": "క్యాప్చర్",
+    "cancel_camera": "రద్దు చేయి",
+    "preview": "ఫోటో ప్రివ్యూ",
+    "no_photo": "ఇంకా ఫోటో లేదు"
+  },
+  "kyc": {
+    "title": "KYC పత్రాలు",
+    "type": "పత్రం రకం",
+    "upload": "పత్రం అప్‌లోడ్ చేయండి",
+    "types": {
+      "aadhaar": "ఆధార్",
+      "pan": "PAN కార్డ్",
+      "address_proof": "చిరునామా రుజువు",
+      "photo_id": "ఫోటో ID",
+      "other": "ఇతర",
+      "signature": "సంతకం"
+    },
+    "no_documents": "ఏ పత్రాలూ అప్‌లోడ్ కాలేదు",
+    "confirm_delete": "ఈ KYC పత్రాన్ని తీసివేయాలా?"
+  },
+  "confirm": {
+    "delete": "కస్టమర్ {{name}} ను తొలగించాలా? దీనిని వెనక్కి తీసుకోలేరు."
+  },
+  "blacklist_warning": "బ్లాక్‌లిస్ట్‌లోని కస్టమర్లకు కొత్త రుణాలు ఇవ్వలేరు.",
+  "blacklist_reason_required": "బ్లాక్‌లిస్ట్ చేసేటప్పుడు కారణం రాయండి.",
+  "activity": {
+    "title": "కార్యకలాప లాగ్",
+    "loading": "కార్యకలాపం లోడ్ అవుతోంది…",
+    "empty": "ఇంకా ఏ కార్యకలాపమూ నమోదు కాలేదు.",
+    "actions": {
+      "created": "ప్రొఫైల్ సృష్టించబడింది",
+      "updated": "ప్రొఫైల్ మార్చబడింది",
+      "blacklisted": "బ్లాక్‌లిస్ట్ చేయబడింది",
+      "unblacklisted": "బ్లాక్‌లిస్ట్ నుండి తొలగించబడింది",
+      "blacklist_updated": "బ్లాక్‌లిస్ట్ కారణం మార్చబడింది",
+      "photo_uploaded": "ఫోటో అప్‌లోడ్ అయింది",
+      "kyc_uploaded": "KYC పత్రం అప్‌లోడ్ అయింది",
+      "kyc_deleted": "KYC పత్రం తొలగించబడింది",
+      "deleted": "ప్రొఫైల్ తొలగించబడింది"
+    }
+  },
+  "save": "కస్టమర్‌ను సేవ్ చేయి",
+  "saving": "సేవ్ అవుతోంది…",
+  "change": "మార్చు",
+  "list": {
+    "title": "అన్ని కస్టమర్లు",
+    "search_name": "పేరుతో వెతకండి…",
+    "search_mobile": "మొబైల్…",
+    "loading": "కస్టమర్లు లోడ్ అవుతున్నారు…",
+    "columns": {
+      "id": "ID",
+      "name": "పేరు",
+      "father_husband": "తండ్రి/భర్త",
+      "status": "స్థితి",
+      "town": "Town",
+      "open_loans": "Open loans",
+      "kyc": "KYC",
+      "last_visit": "Last visit"
+    },
+    "status": {
+      "active": "క్రియాశీలం"
+    },
+    "chip_all": "All",
+    "chip_open_loans": "With open loans",
+    "chip_kyc_incomplete": "KYC incomplete",
+    "chip_watchlist": "Watch-list",
+    "chip_no_whatsapp": "WhatsApp not opted in",
+    "kyc_done": "Done",
+    "kyc_missing": "Incomplete"
+  },
+  "aadhaar": {
+    "replace": "మార్చు",
+    "remove": "తీసివేయి",
+    "will_remove": "సేవ్ చేసినప్పుడు ఆధార్ నంబర్ తీసివేయబడుతుంది.",
+    "undo": "రద్దుచేయి",
+    "new_number": "కొత్త 12 అంకెల నంబర్",
+    "stored_encrypted": "ఎన్‌క్రిప్ట్ చేసి భద్రపరచబడింది; చివరి 4 అంకెలు మాత్రమే కనిపిస్తాయి.",
+    "twelve_digits": "ఆధార్ 12 అంకెలు ఉండాలి.",
+    "show_full": "పూర్తి నంబర్ చూపించు",
+    "reveal_reason": "పూర్తి ఆధార్ నంబర్ చూడటానికి కారణం (ఆడిట్ లాగ్‌లో నమోదవుతుంది):"
+  },
+  "whatsapp": {
+    "opt_in": "WhatsApp లో సమాచారం పొందడానికి కస్టమర్ అంగీకరిస్తున్నారు",
+    "opt_in_hint": "రుణం, చెల్లింపు, గడువు తేదీ సందేశాలు. ముందుగా కస్టమర్‌ను అడగండి; ఎప్పుడైనా STOP పంపవచ్చు.",
+    "opted_in": "WhatsApp సమాచారం ఆన్",
+    "not_opted_in": "WhatsApp సమాచారం లేదు"
+  },
+  "signature": {
+    "capture": "సంతకం తీసుకోండి",
+    "instructions": "బాక్స్‌లో వేలితో లేదా స్టైలస్‌తో సంతకం చేయమని కస్టమర్‌ను అడగండి.",
+    "use": "ఈ సంతకం వాడండి",
+    "clear": "తుడిచివేయి",
+    "cancel": "రద్దు చేయి"
+  }
+}

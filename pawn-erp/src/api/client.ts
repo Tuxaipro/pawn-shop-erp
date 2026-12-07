@@ -38,6 +38,42 @@ export function withBranch(path: string, branchId: number): string {
   return `${path}${sep}branchId=${branchId}`;
 }
 
+/** Error from the API, keeping its code (e.g. LTV_EXCEEDED) and details for the screen. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public code: string,
+    public status: number,
+    public details?: unknown
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+/** The action was not done yet: it was sent to an approver (HTTP 202). */
+export class ApprovalPendingError extends ApiError {
+  constructor(public approvalRequestId: number, public types: string[]) {
+    super('Sent for approval', 'APPROVAL_REQUIRED', 202, { approvalRequestId, types });
+    this.name = 'ApprovalPendingError';
+  }
+}
+
+export function isApprovalPending(e: unknown): e is ApprovalPendingError {
+  return e instanceof ApprovalPendingError;
+}
+
+export const APPROVAL_EVENT = 'pawn:approval-requested';
+
+function checkApproval(status: number, data: unknown) {
+  const d = data as { approvalRequired?: boolean; approvalRequestId?: number; types?: string[] } | null;
+  if (status === 202 && d?.approvalRequired) {
+    const err = new ApprovalPendingError(d.approvalRequestId ?? 0, d.types ?? []);
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(APPROVAL_EVENT, { detail: err }));
+    throw err;
+  }
+}
+
 export type ApiResponse<T> =
   | { success: true; data: T }
   | { success: false; error: { code: string; message: string; details?: unknown } };
@@ -58,8 +94,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const body = (await res.json()) as ApiResponse<T>;
   if (!body.success) {
     handleUnauthorized(res.status, body.error?.code);
-    throw new Error(body.error?.message ?? 'Request failed');
+    throw new ApiError(body.error?.message ?? 'Request failed', body.error?.code ?? 'ERROR', res.status, body.error?.details);
   }
+  checkApproval(res.status, body.data);
   return body.data;
 }
 
@@ -84,8 +121,25 @@ export const api = {
     const body = (await res.json()) as ApiResponse<T>;
     if (!body.success) {
       handleUnauthorized(res.status, body.error?.code);
-      throw new Error(body.error?.message ?? 'Upload failed');
+      throw new ApiError(body.error?.message ?? 'Upload failed', body.error?.code ?? 'ERROR', res.status, body.error?.details);
     }
     return body.data;
+  },
+  /** Download a file (CSV etc.) with the auth header and save it in the browser. */
+  download: async (path: string, fileName: string) => {
+    const headers: Record<string, string> = {};
+    const token = getAuthToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(`${API_BASE}${path}`, { headers });
+    if (!res.ok) {
+      handleUnauthorized(res.status);
+      throw new ApiError('Download failed', 'ERROR', res.status);
+    }
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
 };

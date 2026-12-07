@@ -3,16 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '../../lib/cn';
 
 const links = [
-  { to: '/bank-loans', labelKey: 'nav.list', end: true },
+  { to: '/bank-loans', labelKey: 'nav.batches', end: true },
+  { to: '/bank-loans/deposits', labelKey: 'nav.list', end: false },
   { to: '/bank-loans/record', labelKey: 'nav.record', end: false },
-  { to: '/bank-loans/batch', labelKey: 'nav.batch', end: false },
 ] as const;
 
 export function BankLoanNav() {
   const { t } = useTranslation('bankLoan');
 
   return (
-    <nav className="mb-8 flex flex-wrap gap-2 border-b border-zinc-100 pb-4">
+    <nav className="mb-5 flex flex-wrap gap-2">
       {links.map((link) => (
         <NavLink
           key={link.to}
@@ -20,10 +20,10 @@ export function BankLoanNav() {
           end={link.end}
           className={({ isActive }) =>
             cn(
-              'rounded-lg px-3 py-1.5 text-sm font-medium no-underline transition',
+              'inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-semibold no-underline transition hover:no-underline',
               isActive
-                ? 'bg-zinc-950 text-white'
-                : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-950'
+                ? 'bg-navy text-white'
+                : 'border border-line-2 bg-white text-ink hover:border-navy'
             )
           }
         >

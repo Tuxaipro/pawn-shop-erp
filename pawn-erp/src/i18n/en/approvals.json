@@ -1,0 +1,75 @@
+{
+  "title": "Approvals",
+  "subtitle": "Staff are waiting on these. A person can't approve their own request.",
+  "sent": "Sent for approval (request #{{id}}). It will be done once approved.",
+  "pending_count": "{{count}} waiting",
+  "tabs": {
+    "pending": "Waiting",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "expired": "Expired",
+    "failed": "Failed",
+    "all": "All"
+  },
+  "cols": {
+    "request": "Request",
+    "by": "Asked by",
+    "when": "When",
+    "amount": "Amount",
+    "status": "Status",
+    "decision": "Decision"
+  },
+  "status": {
+    "pending": "Waiting",
+    "processing": "Running",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "expired": "Expired",
+    "failed": "Failed"
+  },
+  "types": {
+    "loan_ltv_override": "Above LTV limit",
+    "loan_large": "Large loan",
+    "loan_edit": "Edit of an older loan",
+    "loan_delete": "Loan delete",
+    "interest_waiver": "Interest discount",
+    "auction_sale": "Auction sale",
+    "cash_over_limit": "Cash above limit",
+    "vault_release": "Vault release"
+  },
+  "needs": "Needs: {{roles}}",
+  "approve": "Approve",
+  "reject": "Reject",
+  "reject_reason": "Reason for rejecting",
+  "reject_reason_required": "Give a reason for rejecting.",
+  "approved_done": "Approved and done.",
+  "approve_failed": "Approved, but the action could not be done: {{error}}",
+  "rejected_done": "Rejected.",
+  "own_request": "Your request",
+  "not_your_role": "Waiting for {{roles}}",
+  "empty": "Nothing here.",
+  "expires": "Expires {{time}}",
+  "decided_by": "{{name}} · {{time}}",
+  "roles": {
+    "SUPER_ADMIN": "Owner",
+    "BRANCH_MANAGER": "Branch manager",
+    "CASHIER": "Cashier",
+    "APPRAISER": "Appraiser",
+    "ACCOUNTANT": "Accountant",
+    "AUDITOR": "Auditor"
+  },
+  "rules": {
+    "title": "Approval rules",
+    "help": "Which actions need a second person. Someone whose role can approve a rule is not stopped by it. The PIN is never stored with a request.",
+    "type": "Action",
+    "threshold": "Above (₹)",
+    "threshold_always": "Always",
+    "threshold_cash": "Shop cash limit",
+    "approvers": "Who can approve",
+    "enabled": "On",
+    "saved": "Rule saved."
+  },
+  "requested_by": "Requested by {{name}} · {{time}}",
+  "view_loan": "View loan",
+  "rules_hint": "Rules are set in Users & roles → Approval rules. Pending requests expire at day close."
+}

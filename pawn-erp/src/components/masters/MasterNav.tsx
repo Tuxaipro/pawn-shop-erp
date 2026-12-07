@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '../../lib/cn';
 
 const links = [
+  { to: '/masters/rates', labelKey: 'nav.rates' },
   { to: '/masters/categories', labelKey: 'nav.categories' },
   { to: '/masters/sub-categories', labelKey: 'nav.sub_categories' },
   { to: '/masters/sub-items', labelKey: 'nav.sub_items' },
@@ -22,10 +23,10 @@ export function MasterNav() {
           data-testid={`master-nav-${link.to.split('/').pop()}`}
           className={({ isActive }) =>
             cn(
-              'rounded-lg px-3 py-1.5 text-sm font-medium no-underline transition',
+              'inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-semibold no-underline transition hover:no-underline',
               isActive
                 ? 'bg-zinc-950 text-white'
-                : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-950'
+                : 'border border-line-2 bg-white text-ink hover:border-navy'
             )
           }
         >

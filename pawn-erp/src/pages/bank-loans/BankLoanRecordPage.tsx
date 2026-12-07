@@ -1,3 +1,4 @@
+import { todayInIndia } from '../../lib/todayIndia';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,7 +36,7 @@ export function BankLoanRecordPage() {
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [bankName, setBankName] = useState('');
   const [depositAmount, setDepositAmount] = useState('');
-  const [depositDate, setDepositDate] = useState(new Date().toISOString().slice(0, 10));
+  const [depositDate, setDepositDate] = useState(todayInIndia());
   const [bankReceiptNo, setBankReceiptNo] = useState('');
 
   const loanId = resolvedLoanId ?? 0;
@@ -69,7 +70,7 @@ export function BankLoanRecordPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bank-loans', branchId] });
       queryClient.invalidateQueries({ queryKey: ['loans', branchId, loanId] });
-      navigate('/bank-loans');
+      navigate('/bank-loans/deposits');
     },
   });
 
