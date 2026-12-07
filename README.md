@@ -32,7 +32,7 @@ Default logins (from the seed):
 
 Staff sign in with their mobile number and a 6-digit MPIN; there is no email anywhere in the app.
 Every seeded login uses the MPIN `482916` (local use only). Open the shop's own address,
-`http://default.localhost:5175` (see `.claude/launch.json`), or the shared address with shop code `default`.
+`http://default.localhost:5174` (see `.claude/launch.json`), or the shared address with shop code `default`.
 
 | User | Mobile |
 |------|--------|

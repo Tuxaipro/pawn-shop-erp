@@ -646,7 +646,7 @@ export async function runBillingCycle(now = new Date()) {
   const pending = await prisma.client.findMany({ where: { status: 'pending_payment' } });
   for (const c of pending) {
     const age = now.getTime() - c.createdAt.getTime();
-    const url = `${env.publicSiteUrl}/signup.html?resume=${c.signupToken}`;
+    const url = `${env.publicSiteUrl}/signup?resume=${c.signupToken}`;
     if (age > 30 * 86_400_000) {
       await prisma.receipt.deleteMany({ where: { clientId: c.id, status: { not: 'paid' } } });
       const paid = await prisma.receipt.count({ where: { clientId: c.id } });

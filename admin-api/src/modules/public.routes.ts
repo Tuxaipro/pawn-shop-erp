@@ -261,7 +261,7 @@ publicRouter.post('/signup/:token/pay', limit(20, 3_600_000), async (req, res, n
       await prisma.client.update({ where: { id: c.id }, data: { slug } });
       c.slug = slug;
     }
-    const returnUrl = `${env.publicSiteUrl}/signup.html?done=${encodeURIComponent(String(req.params.token))}`;
+    const returnUrl = `${env.publicSiteUrl}/signup?done=${encodeURIComponent(String(req.params.token))}`;
     const out = await startFirstPayment(c, returnUrl);
     await audit(null, 'SIGNUP_PAY', 'client', c.id, { receipt: out.receipt.number, amount: out.receipt.amount, autopay: out.autopay });
     sendSuccess(res, { redirectUrl: out.redirectUrl, amount: out.receipt.amount, autopay: out.autopay });
@@ -307,7 +307,7 @@ publicRouter.post('/signin', limit(20, 3_600_000), async (req, res, next) => {
     const c = await prisma.client.findUnique({ where: { mobile } });
     if (!c || !['active', 'past_due', 'read_only'].includes(c.status)) {
       if (c?.status === 'pending_payment') {
-        return sendSuccess(res, { found: false, resumeUrl: `${env.publicSiteUrl}/signup.html?resume=${c.signupToken}` });
+        return sendSuccess(res, { found: false, resumeUrl: `${env.publicSiteUrl}/signup?resume=${c.signupToken}` });
       }
       return sendSuccess(res, { found: false });
     }

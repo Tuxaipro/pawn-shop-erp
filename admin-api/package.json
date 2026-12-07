@@ -18,7 +18,8 @@
     "keys:generate": "tsx src/cli/generate-keys.ts",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "seed:demo": "tsx src/cli/seed-demo.ts"
+    "seed:demo": "tsx src/cli/seed-demo.ts",
+    "link-shop": "tsx src/cli/link-shop.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.9.0",

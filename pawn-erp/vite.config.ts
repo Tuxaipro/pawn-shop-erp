@@ -24,6 +24,8 @@ export default defineConfig({
   },
   server: {
     port: 5174,
+    // Never drift to 5175: that is the admin app, and shop links (sign-in, sub-domains) name 5174.
+    strictPort: true,
     // Shop sub-domains in development: http://<shop>.localhost:5174 (browsers resolve *.localhost).
     allowedHosts: ['.localhost'],
     watch: isWindows ? { usePolling: true, interval: 1000 } : undefined,

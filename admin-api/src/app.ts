@@ -44,7 +44,13 @@ export function createApp() {
 
   // The landing page and signup (static files). In production a web server can serve them instead.
   const landing = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../landing');
-  app.use(express.static(landing, { extensions: ['html'] }));
+  // Pages have clean addresses (/signup, /signin); old .html links (already sent on WhatsApp) redirect.
+  app.get(/^\/(index|signup|signin|mock-pay|pay-cashfree)\.html$/, (req, res) => {
+    const page = req.path.slice(1, -'.html'.length);
+    const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+    res.redirect(301, `${page === 'index' ? '/' : `/${page}`}${query}`);
+  });
+  app.use(express.static(landing, { extensions: ['html'], index: 'index.html', redirect: false }));
 
   app.use(errorHandler);
   return app;

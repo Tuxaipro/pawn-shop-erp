@@ -321,7 +321,7 @@ export const cashfree: BillingGateway = {
         },
       }
     );
-    const page = new URL(`${env.publicSiteUrl}/pay-cashfree.html`);
+    const page = new URL(`${env.publicSiteUrl}/pay-cashfree`);
     page.searchParams.set('session', r.subscription_session_id);
     page.searchParams.set('mode', k.live ? 'production' : 'sandbox');
     return { redirectUrl: page.toString(), mandateId: r.subscription_id, collectsFirstPayment: false };
@@ -441,7 +441,7 @@ export const mockGateway: BillingGateway = {
   name: 'mock',
   async createMandate(req) {
     const mandateId = `mock_mandate_${req.payer.clientId}_${randomBytes(3).toString('hex')}`;
-    const page = new URL(`${env.publicSiteUrl}/mock-pay.html`);
+    const page = new URL(`${env.publicSiteUrl}/mock-pay`);
     page.searchParams.set('mandate', mandateId);
     page.searchParams.set('receipt', req.receiptNumber);
     page.searchParams.set('amount', String(req.firstAmount));
@@ -457,7 +457,7 @@ export const mockGateway: BillingGateway = {
   },
   async cancelMandate() {},
   async createPaymentLink(req) {
-    const page = new URL(`${env.publicSiteUrl}/mock-pay.html`);
+    const page = new URL(`${env.publicSiteUrl}/mock-pay`);
     page.searchParams.set('receipt', req.receiptNumber);
     page.searchParams.set('amount', String(req.amount));
     page.searchParams.set('return', req.returnUrl);

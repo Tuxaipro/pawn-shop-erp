@@ -245,7 +245,7 @@ async function seedTenant() {
 async function main() {
   const tenant = await ensureDefaultTenant();
   await runWithTenant(tenant.id, seedTenant);
-  console.log(`Seed completed. Logins for http://default.localhost:5175 (MPIN ${DEV_MPIN}):`);
+  console.log(`Seed completed. Logins for http://default.localhost:5174 (MPIN ${DEV_MPIN}):`);
   for (const l of DEV_LOGINS) console.log(`  ${l.role.padEnd(16)} ${l.name.padEnd(22)} ${l.mobileNo}`);
 }
 

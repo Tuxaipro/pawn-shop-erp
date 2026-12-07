@@ -8,7 +8,7 @@
 | Business | Sri Murugan Bankers (`demo-business`) | 2 | owner 9820000001, manager …02, cashier …03, appraiser …04, accountant …05, auditor …06 |
 | Enterprise | Sri Lakshmi Gold Finance (`demo-enterprise`) | 3 | the same six roles at 98300000NN (01–06), plus Suresh …07, Divya …08 (RS Puram) and Karthik …09 (North) |
 
-These logins are for local and test use only. Sign in at `http://<shop-id>.localhost:5175`. Seed one shop with
+These logins are for local and test use only. Sign in at `http://<shop-id>.localhost:5174`. Seed one shop with
 `npm run db:seed-demo -- --shop demo-business`.
 
 Each branch gets pledges in every state: given today, due today, overdue (5–60 days), ready for auction (over 90 days past the renew-by date), at a bank (with a re-pledge batch), open and closed. It also gets interest payments over the last 7 days, today's opening cash and expenses, vault packets, today's gold rate, customers with and without KYC, one on the watch-list, and some not opted in to WhatsApp. Every shop also gets two staff pay advances. Business and Enterprise also get two pending approvals (a delete and an interest waiver), an auction notice and three investors. The second branch's licence expires in 40 days, so the renewal reminder shows.

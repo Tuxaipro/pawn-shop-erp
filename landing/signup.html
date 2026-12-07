@@ -28,7 +28,7 @@
     <form id="s1" class="flow-form" hidden novalidate>
       <div class="eyebrow-sm">Step 1 of 3</div>
       <h1 class="flow-title">Create your account</h1>
-      <p class="muted" style="margin:-6px 0 18px">Already have an account? <a href="/signin.html">Sign in</a></p>
+      <p class="muted" style="margin:-6px 0 18px">Already have an account? <a href="/signin">Sign in</a></p>
       <div class="fields2">
         <div class="field"><label for="ownerName">Your name</label><input id="ownerName" required autocomplete="name" placeholder="e.g. R. Kumar" /></div>
         <div class="field"><label for="shopName">Shop name</label><input id="shopName" required placeholder="As on your pawnbroker licence" /></div>
@@ -178,7 +178,7 @@
         show(2);
       } catch (ex) {
         $('#e1').textContent = ex.message;
-        if (ex.code === 'ALREADY_REGISTERED') $('#e1').insertAdjacentHTML('beforeend', ' <a href="/signin.html">Sign in</a>');
+        if (ex.code === 'ALREADY_REGISTERED') $('#e1').insertAdjacentHTML('beforeend', ' <a href="/signin">Sign in</a>');
       }
     });
 

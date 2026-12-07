@@ -99,5 +99,5 @@ console.log(`
   UI:   http://localhost:5174
   API:  http://localhost:3002/api/v1
 
-  Login: http://default.localhost:5175 (or shop code default), mobile 9876500001, MPIN 482916
+  Login: http://default.localhost:5174 (or shop code default), mobile 9876500001, MPIN 482916
 `);

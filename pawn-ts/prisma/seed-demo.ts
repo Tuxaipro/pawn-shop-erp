@@ -566,7 +566,7 @@ export async function seedDemo(only?: string[]) {
     await runWithTenant(tenant.id, () => fillShop(shop, mpinHash, tenant.id));
   }
   console.log(`
-Demo logins (MPIN ${DEMO_MPIN}), at http://<shop-id>.localhost:5175:`);
+Demo logins (MPIN ${DEMO_MPIN}), at http://<shop-id>.localhost:5174:`);
   for (const shop of shops) {
     const i = shopIndex(shop);
     console.log(`  ${shop.slug} (${shop.shopName})`);

@@ -9,10 +9,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 const apps = [
-  { name: 'api', color: '\x1b[35m', cwd: path.join(root, 'pawn-ts') },
+  { name: 'api', color: '\x1b[35m', cwd: path.join(root, 'pawn-ts'), port: '3002' },
   // Optional: if the worker stops, the API and UI keep running (messages just aren't sent).
   { name: 'worker', color: '\x1b[33m', cwd: path.join(root, 'pawn-ts'), script: 'worker', optional: true },
-  { name: 'web', color: '\x1b[36m', cwd: path.join(root, 'pawn-erp') },
+  // Optional: if 5174 is taken by another copy of the shop app (e.g. an editor's), that one serves it.
+  { name: 'web', color: '\x1b[36m', cwd: path.join(root, 'pawn-erp'), optional: true },
 ];
 
 // Control plane (admin app, signup, billing): started too once it is installed and has its .env.
@@ -59,10 +60,15 @@ function shutdown(code = 0) {
 }
 
 for (const app of apps) {
+  // A PORT set for the whole stack (e.g. by a preview tool) must not reach every app: the shop API
+  // gets 3002, and the control plane keeps the PORT from its own .env (3010).
+  const env = { ...process.env, FORCE_COLOR: '1' };
+  delete env.PORT;
+  if (app.port) env.PORT = app.port;
   const child = spawn(npm, ['run', app.script ?? 'dev'], {
     cwd: app.cwd,
     shell: process.platform === 'win32',
-    env: { ...process.env, FORCE_COLOR: '1' },
+    env,
   });
   prefixLines(app, child.stdout, process.stdout);
   prefixLines(app, child.stderr, process.stderr);

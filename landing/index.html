@@ -29,8 +29,8 @@
       </nav>
       <div class="actions">
         <a class="demo-link" href="#demo">Book a demo</a>
-        <a class="btn ghost" href="/signin.html">Sign in</a>
-        <a class="btn primary" href="/signup.html">Sign up</a>
+        <a class="btn ghost" href="/signin">Sign in</a>
+        <a class="btn primary" href="/signup">Sign up</a>
       </div>
     </div>
   </header>
@@ -43,7 +43,7 @@
           <h1>Run your pawn shop on one system, from pledge to auction.</h1>
           <p class="lead">Loans, gold valuation, renewals, bank re-pledge, auctions and accounts for every branch. Customers get WhatsApp reminders and pay interest by UPI straight to your account.</p>
           <div class="actions" style="margin-top:28px">
-            <a class="btn primary" href="/signup.html">Sign up and choose a plan</a>
+            <a class="btn primary" href="/signup">Sign up and choose a plan</a>
             <a class="btn ghost" href="#demo">Book a free demo</a>
           </div>
           <p class="muted" style="margin-top:22px">For pawnbrokers in Tamil Nadu, Kerala, Karnataka and Andhra Pradesh.</p>
@@ -184,7 +184,7 @@
       <div class="wrap">
         <div class="cta">
           <div><h2>Ready to move your shop onto Pawn ERP?</h2><p>Sign up and open your dashboard today, or book a free demo first.</p></div>
-          <div class="actions"><a class="btn primary" href="/signup.html">Sign up</a><a class="btn ghost" href="/signin.html">Sign in</a></div>
+          <div class="actions"><a class="btn primary" href="/signup">Sign up</a><a class="btn ghost" href="/signin">Sign in</a></div>
         </div>
       </div>
     </section>
@@ -194,7 +194,7 @@
     <div class="wrap cols">
       <div><strong style="color:var(--ink)">Pawn ERP</strong><br />A product of <span data-company>Cyberzio</span></div>
       <div><strong style="color:var(--ink)">Contact</strong><br /><a data-phone="tel" href="#">Call</a> · <a data-phone="wa" href="#">WhatsApp us</a></div>
-      <div><strong style="color:var(--ink)">Account</strong><br /><a href="/signin.html">Sign in</a><br /><a href="/signup.html">Sign up</a></div>
+      <div><strong style="color:var(--ink)">Account</strong><br /><a href="/signin">Sign in</a><br /><a href="/signup">Sign up</a></div>
     </div>
     <div class="wrap" style="margin-top:20px">© 2026 <span data-company>Cyberzio</span>.</div>
   </footer>
@@ -218,7 +218,7 @@
         card.innerHTML = `${i === 1 ? '<span class="tag">Most shops</span>' : ''}<h3>${p.name}</h3><div class="sub">${subs[p.code] ?? ''}</div><div class="price">${price}</div><div class="note">${note}</div><ul><li>${branches}</li><li>${staff}</li>${p.features.map((f) => `<li>${labels[f] ?? f}</li>`).join('')}</ul>`;
         const a = document.createElement('a');
         a.className = 'btn ' + (i === 1 ? 'primary' : 'ghost');
-        a.href = `/signup.html?plan=${p.code}&cycle=${cycle}`;
+        a.href = `/signup?plan=${p.code}&cycle=${cycle}`;
         a.textContent = `Sign up for ${p.name}`;
         card.append(a);
         return card;
