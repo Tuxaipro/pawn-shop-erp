@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { bankLoansApi } from '../../api/bankLoans';
 import { useBranch } from '../../context/BranchContext';
 import { formatDateIN } from '../../lib/formatDate';
+import { cn } from '../../lib/cn';
 import { Alert } from '../../components/ui/Alert';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -14,6 +15,7 @@ import { Field, Input } from '../../components/ui/Input';
 import { Pagination } from '../../components/ui/Pagination';
 import { Section } from '../../components/ui/Section';
 import { DataTable, TableCard, TBody, TD, TH, THead } from '../../components/ui/Table';
+import { emptyPayoff, PayoffFields, payoffBody, type PayoffState } from './PayoffFields';
 
 function formatMoney(value: number) {
   return `₹${value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -33,6 +35,9 @@ export function BankLoanListPage() {
   const [closingDate, setClosingDate] = useState(todayInIndia());
   const [securityPin, setSecurityPin] = useState('');
   const [releaseError, setReleaseError] = useState('');
+  const [payoff, setPayoff] = useState<PayoffState>(emptyPayoff);
+  /** Bank rate for a pledge outside a batch (a batch uses its own rate) */
+  const [ratePercent, setRatePercent] = useState('');
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['bank-loans', branchId, page, fromDate, toDate, search, statusFilter],
@@ -47,13 +52,32 @@ export function BankLoanListPage() {
       }),
   });
 
+  const releaseRow = data?.items.find((r) => r.id === releaseId);
+  const rate = Number(ratePercent) || 0;
+  const quote = useQuery({
+    queryKey: ['bank-loan-quote', releaseId, branchId, closingDate, rate],
+    queryFn: () => bankLoansApi.quote(releaseId!, branchId, closingDate, rate || undefined),
+    enabled: releaseId != null && /^\d{4}-\d{2}-\d{2}$/.test(closingDate),
+    placeholderData: (prev) => prev,
+  });
+  const inBatch = quote.data?.batchId != null;
+
   const releaseMutation = useMutation({
-    mutationFn: () => bankLoansApi.release(releaseId!, branchId, { closingDate, securityPin }),
+    mutationFn: () =>
+      bankLoansApi.release(releaseId!, branchId, {
+        closingDate,
+        securityPin,
+        ...payoffBody(payoff),
+        ...(!inBatch && rate ? { ratePercent: rate } : {}),
+      }),
     onSuccess: () => {
       setReleaseId(null);
       setSecurityPin('');
       setReleaseError('');
+      setPayoff((p) => ({ ...emptyPayoff, mode: p.mode }));
       queryClient.invalidateQueries({ queryKey: ['bank-loans'] });
+      queryClient.invalidateQueries({ queryKey: ['bank-batches'] });
+      queryClient.invalidateQueries({ queryKey: ['bank-batch'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (e: Error) => setReleaseError(e.message),
@@ -117,6 +141,7 @@ export function BankLoanListPage() {
                 <TH>{t('columns.bank')}</TH>
                 <TH>{t('columns.amount')}</TH>
                 <TH>{t('columns.deposit_date')}</TH>
+                <TH>{t('columns.maturity')}</TH>
                 <TH>{t('columns.status')}</TH>
                 <TH>{t('columns.actions')}</TH>
               </tr>
@@ -136,6 +161,9 @@ export function BankLoanListPage() {
                   <TD>{row.bankName}</TD>
                   <TD className="font-medium">{formatMoney(row.depositAmount)}</TD>
                   <TD>{formatDateIN(row.depositDate)}</TD>
+                  <TD className={cn(!row.isBankSettled && row.maturityDate && row.maturityDate < todayInIndia() && 'font-semibold text-[#B42318]')}>
+                    {row.maturityDate ? formatDateIN(row.maturityDate) : '—'}
+                  </TD>
                   <TD>
                     <Badge variant={row.isBankSettled ? 'closed' : 'open'}>
                       {row.isBankSettled ? t('status.settled') : t('status.open')}
@@ -158,8 +186,13 @@ export function BankLoanListPage() {
 
       {releaseId != null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4">
-          <Card className="w-full max-w-md">
+          <Card className="max-h-[90vh] w-full max-w-md overflow-y-auto">
             <CardTitle>{t('release.title')}</CardTitle>
+            {releaseRow && (
+              <p className="mt-1 text-sm text-zinc-600">
+                #{releaseRow.invoiceNo} · {releaseRow.customerName} · {releaseRow.bankName}
+              </p>
+            )}
             {releaseError && (
               <div className="mt-4">
                 <Alert>{releaseError}</Alert>
@@ -169,6 +202,12 @@ export function BankLoanListPage() {
               <Field label={t('release.closing_date')} required>
                 <Input type="date" value={closingDate} onChange={(e) => setClosingDate(e.target.value)} required />
               </Field>
+              {quote.data && !inBatch && (
+                <Field label={t('payoff.rate')}>
+                  <Input type="number" min={0} max={100} step="0.01" value={ratePercent} onChange={(e) => setRatePercent(e.target.value)} />
+                </Field>
+              )}
+              <PayoffFields key={releaseId} quote={quote.data} loading={quote.isFetching} value={payoff} onChange={setPayoff} />
               <Field label={t('release.security_pin')} required>
                 <Input type="password" value={securityPin} onChange={(e) => setSecurityPin(e.target.value)} required />
               </Field>
@@ -176,7 +215,7 @@ export function BankLoanListPage() {
                 <Button type="submit" disabled={releaseMutation.isPending}>
                   {releaseMutation.isPending ? t('actions.releasing') : t('release.submit')}
                 </Button>
-                <Button type="button" variant="secondary" onClick={() => setReleaseId(null)}>
+                <Button type="button" variant="secondary" onClick={() => { setReleaseId(null); setReleaseError(''); }}>
                   {t('common:actions.cancel')}
                 </Button>
               </div>

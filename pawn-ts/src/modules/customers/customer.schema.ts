@@ -91,6 +91,14 @@ export const searchCustomersQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(25).default(10),
 });
 
+const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+
+export const statementQuerySchema = z.object({
+  from: ymd.optional(),
+  to: ymd.optional(),
+  branchId: z.coerce.number().int().positive().optional(),
+});
+
 export const kycDocumentTypeSchema = z.enum([
   'signature',
   'aadhaar',

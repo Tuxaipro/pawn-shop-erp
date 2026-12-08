@@ -1,5 +1,21 @@
 import { api, withBranch } from './client';
 
+export type RiskLevel = 'low' | 'medium' | 'high';
+export interface RiskReason {
+  key: 'overdue' | 'ltv' | 'no_payment' | 'renewed' | 'past_auction' | 'late_closures';
+  points: number;
+  days?: number;
+  percent?: number;
+  count?: number;
+  total?: number;
+}
+export interface LoanRisk {
+  riskScore: number | null;
+  riskLevel: RiskLevel | null;
+  riskReasons: RiskReason[];
+  riskScoredOn: string | null;
+}
+
 export type CommodityType = 'gold' | 'silver';
 export type LoanCondition = 'general' | 'personal';
 export type LoanCustomerType = 'general' | 'other';
@@ -91,6 +107,13 @@ export interface LoanListItem {
   itemsSummary?: string;
   interestDue?: number;
   auctionStatus?: string | null;
+  /** Follow-up risk from the nightly score (open pledges only) */
+  riskScore?: number | null;
+  riskLevel?: RiskLevel | null;
+  riskReasons?: RiskReason[];
+  riskScoredOn?: string | null;
+  /** Loan detail only */
+  risk?: LoanRisk | null;
   permissions?: {
     canEdit: boolean;
     canRenew: boolean;
@@ -132,6 +155,7 @@ export interface LoanDetail extends LoanListItem {
     advanceInterestAmount: number;
     penalRatePerMonth: number;
     amountPaidOut: number;
+    renewalFee?: number;
   };
   items: Array<{
     id: number;
@@ -219,6 +243,7 @@ export interface LoanDetail extends LoanListItem {
     bankName: string;
     depositAmount: number;
     depositDate: string | null;
+    maturityDate: string | null;
     closingDate: string | null;
     isBankSettled: boolean;
   }>;

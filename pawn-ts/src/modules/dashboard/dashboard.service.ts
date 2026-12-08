@@ -1,4 +1,6 @@
 import { prisma } from '../../lib/prisma.js';
+import { FOLLOW_UP_MIN_SCORE } from '../risk/risk-score.js';
+import { serializeRisk } from '../risk/risk.service.js';
 import { dec } from '../../lib/loan-helper.js';
 import {
   formatDateOnly,
@@ -253,15 +255,16 @@ async function branchEnterpriseMetrics(branchId: number, refDate = new Date()) {
       where: {
         isBankSettled: false,
         loan: { branchId },
-        closingDate: { gte: monthStart, lte: monthEnd },
+        maturityDate: { gte: monthStart, lte: monthEnd },
       },
       _sum: { depositAmount: true },
+      _count: true,
     }),
     prisma.bankDeposit.count({
       where: {
         isBankSettled: false,
         loan: { branchId },
-        closingDate: { lt: dateStart },
+        maturityDate: { lt: dateStart },
       },
     }),
     prisma.auctionNotice.count({
@@ -464,7 +467,7 @@ async function branchEnterpriseMetrics(branchId: number, refDate = new Date()) {
       ? [{
           level: 'caution' as const,
           message: 'Bank maturities this month',
-          count: bankOverdueCount || 1,
+          count: bankMaturityAgg._count,
           href: '/bank-loans',
         }]
       : []),
@@ -722,7 +725,7 @@ export async function getDashboardSummary(
 /** Days past the renew-by date after which a pledge counts as ready for auction. */
 export const AUCTION_READY_DAYS = 90;
 
-export type AttentionTab = 'due' | 'overdue' | 'auction' | 'bank';
+export type AttentionTab = 'due' | 'overdue' | 'auction' | 'bank' | 'followup';
 
 export function attentionWheres(branchId: number, refDate = new Date()) {
   const todayStr = localCalendarDate(refDate);
@@ -735,20 +738,24 @@ export function attentionWheres(branchId: number, refDate = new Date()) {
     overdue: { ...open, renewalDate: { lt: start, gte: auctionCut } },
     auction: { ...open, renewalDate: { lt: auctionCut } },
     bank: { ...open, bankDeposits: { some: { isBankSettled: false } } },
+    /** Scored medium or high risk by the nightly job */
+    followup: { ...open, riskScore: { gte: FOLLOW_UP_MIN_SCORE } },
   } as const;
 }
 
 export async function getAttention(branchId: number, tab: AttentionTab, limit = 5) {
   const w = attentionWheres(branchId);
-  const [due, overdue, auction, bank] = await Promise.all([
+  const [due, overdue, auction, bank, followup, lastScored] = await Promise.all([
     prisma.loan.count({ where: w.due }),
     prisma.loan.count({ where: w.overdue }),
     prisma.loan.count({ where: w.auction }),
     prisma.loan.count({ where: w.bank }),
+    prisma.loan.count({ where: w.followup }),
+    prisma.loan.aggregate({ where: { branchId, isSettled: 0 }, _max: { riskScoredOn: true } }),
   ]);
   const rows = await prisma.loan.findMany({
     where: w[tab],
-    orderBy: tab === 'due' ? { loanAmount: 'desc' } : { renewalDate: 'asc' },
+    orderBy: tab === 'due' ? { loanAmount: 'desc' } : tab === 'followup' ? [{ riskScore: 'desc' }, { loanAmount: 'desc' }] : { renewalDate: 'asc' },
     take: Math.min(Math.max(limit, 1), 50),
     select: {
       id: true,
@@ -757,11 +764,17 @@ export async function getAttention(branchId: number, tab: AttentionTab, limit = 
       renewalDate: true,
       customer: { select: { id: true, name: true, mobileNo: true } },
       bankDeposits: { where: { isBankSettled: false }, select: { bankName: true }, take: 1 },
+      riskScore: true,
+      riskLevel: true,
+      riskReasons: true,
+      riskScoredOn: true,
     },
   });
   const dayMs = 86_400_000;
+  const scoredOn = lastScored._max.riskScoredOn;
   return {
-    counts: { due, overdue, auction, bank },
+    counts: { due, overdue, auction, bank, followup },
+    riskScoredOn: scoredOn ? formatDateOnly(scoredOn) : null,
     rows: rows.map((r) => ({
       loanId: Number(r.id),
       invoiceNo: Number(r.invoiceNo),
@@ -772,6 +785,7 @@ export async function getAttention(branchId: number, tab: AttentionTab, limit = 
       renewalDate: formatDateOnly(r.renewalDate),
       daysOverdue: Math.max(0, Math.round((w.start.getTime() - r.renewalDate.getTime()) / dayMs)),
       bankName: r.bankDeposits[0]?.bankName ?? null,
+      ...serializeRisk(r),
     })),
   };
 }

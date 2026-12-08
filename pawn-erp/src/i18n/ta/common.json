@@ -1,6 +1,7 @@
 {
   "app_name": "பண அட்டவணை",
   "nav": {
+    "vendors": "விற்பனையாளர்கள்",
     "dashboard": "டாஷ்போர்டு",
     "customers": "வாடிக்கையாளர்கள்",
     "loans": "கடன்",
@@ -331,7 +332,9 @@
     "col_collected": "Collected",
     "col_cash": "Cash in hand",
     "col_overdue": "Overdue",
-    "col_outstanding": "Outstanding"
+    "col_outstanding": "Outstanding",
+    "tab_followup": "பின்தொடர",
+    "empty_followup": "பின்தொடர வேண்டிய அடகுகள் இல்லை."
   },
   "pa": {
     "subtitle": "Salary and other advances, and how they are recovered · {{amount}} pending",
@@ -440,5 +443,25 @@
     "mismatch": "இரண்டு புதிய MPIN-களும் பொருந்தவில்லை",
     "saved": "MPIN மாற்றப்பட்டது. அடுத்த முறை புதிய MPIN-ஐப் பயன்படுத்துங்கள்.",
     "save": "MPIN மாற்று"
+  },
+  "risk": {
+    "column": "அபாயம்",
+    "title": "பின்தொடர வேண்டிய அபாயம்",
+    "level_low": "குறைவு",
+    "level_medium": "நடுத்தரம்",
+    "level_high": "அதிகம்",
+    "reason_overdue": "புதுப்பிக்க வேண்டிய நாளைத் தாண்டி {{days}} நாட்கள்",
+    "reason_ltv": "இன்றைய உலோக மதிப்பில் {{percent}}% கடன் நிலுவை",
+    "reason_no_payment": "{{days}} நாட்களாகப் பணம் செலுத்தவில்லை",
+    "reason_renewed": "இது புதுப்பிக்கப்பட்ட அடகு",
+    "reason_past_auction": "முந்தைய {{count}} அடகு(கள்) ஏலத்துக்குச் சென்றன",
+    "reason_late_closures": "முந்தைய {{total}} அடகுகளில் {{count}} தாமதமாக முடிக்கப்பட்டன",
+    "no_concerns": "எச்சரிக்கை அறிகுறிகள் இல்லை",
+    "scored_on": "{{date}} அன்று மதிப்பிடப்பட்டது.",
+    "not_scored": "இன்னும் மதிப்பிடப்படவில்லை.",
+    "list_hint": "40 அல்லது அதற்கு மேல் மதிப்பெண் உள்ள திறந்த அடகுகள், அதிகமானது முதலில்.",
+    "refresh": "மதிப்பெண்களைப் புதுப்பி",
+    "refreshing": "மதிப்பிடுகிறது…",
+    "refreshed": "{{scored}} அடகுகள் மதிப்பிடப்பட்டன; {{flagged}} பின்தொடர வேண்டும்."
   }
 }

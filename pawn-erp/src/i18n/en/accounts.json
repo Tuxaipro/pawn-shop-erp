@@ -4,7 +4,8 @@
   "tabs": {
     "book": "Day book",
     "close": "Close day",
-    "transfers": "Transfers"
+    "transfers": "Transfers",
+    "safe": "Safe & adjustments"
   },
   "fields": {
     "date": "Date",
@@ -136,5 +137,52 @@
     "close_button": "Close day & send summary to owner",
     "close_hint": "The owner gets the day summary on WhatsApp. A difference needs a note before closing.",
     "limit": "Cash limit {{limit}}"
+  },
+  "cash": {
+    "drawer_only": "Drawer only",
+    "counter": "Counter (drawer)",
+    "safe": "Safe (vault)",
+    "safe_opening": "Opening {{amount}}",
+    "branch_total": "Branch cash total",
+    "other_moves": "Adjustments / vendor cash",
+    "other_moves_hint": "Cash adjustments (net) / vendor payments in cash",
+    "safe_moves": "Safe moves (net)",
+    "adjustments": "Cash adjustments",
+    "vendor_cash": "Vendor payments (cash)",
+    "count_drawer_only": "Count only the drawer. Cash in the safe carries forward separately.",
+    "move_title": "Move cash between drawer and safe",
+    "move_help": "Keep extra cash in the safe. The safe balance carries forward to the next day.",
+    "direction": "Move",
+    "to_vault": "Drawer → safe",
+    "from_vault": "Safe → drawer",
+    "available": "Drawer {{drawer}} · Safe {{safe}}",
+    "record_move": "Record move",
+    "no_moves": "No moves for this date.",
+    "adjust_title": "Cash adjustment",
+    "adjust_help": "Correct the cash book for a counting error, rounding or write-off. A reason is required. Not counted as income or expense.",
+    "adjust_type": "Type",
+    "adjust_add": "Add cash (+)",
+    "adjust_remove": "Remove cash (−)",
+    "reason": "Reason",
+    "reason_placeholder": "e.g. ₹10 coin short in yesterday's count",
+    "save_adjustment": "Save adjustment",
+    "adjust_owner_only": "Only the owner or branch manager can record a cash adjustment.",
+    "no_adjustments": "No adjustments for this date."
+  },
+  "ledger_types": {
+    "income": "Income",
+    "expense": "Expense",
+    "petty_cash": "Petty cash",
+    "topup": "Top-up",
+    "collection": "Part payment",
+    "loan_close": "Loan close",
+    "loan_renewal": "Renewal settlement",
+    "disbursement": "New loan",
+    "renewal_fee": "Renewal fee",
+    "bank_deposit": "Bank deposit",
+    "vault_in": "Drawer → safe",
+    "vault_out": "Safe → drawer",
+    "adjustment": "Cash adjustment",
+    "vendor_payment": "Vendor payment"
   }
 }

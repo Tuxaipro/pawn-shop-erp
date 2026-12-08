@@ -1,6 +1,7 @@
 {
   "app_name": "Pawn ERP",
   "nav": {
+    "vendors": "വെണ്ടർമാർ",
     "dashboard": "ഡാഷ്‌ബോർഡ്",
     "customers": "ഉപഭോക്താക്കൾ",
     "loans": "വായ്പ",
@@ -315,6 +316,28 @@
     "col_collected": "Collected",
     "col_cash": "Cash in hand",
     "col_overdue": "Overdue",
-    "col_outstanding": "Outstanding"
+    "col_outstanding": "Outstanding",
+    "tab_followup": "ഫോളോ-അപ്പ്",
+    "empty_followup": "ഫോളോ-അപ്പ് വേണ്ട പണയങ്ങളില്ല."
+  },
+  "risk": {
+    "column": "അപകടസാധ്യത",
+    "title": "ഫോളോ-അപ്പ് അപകടസാധ്യത",
+    "level_low": "കുറവ്",
+    "level_medium": "ഇടത്തരം",
+    "level_high": "കൂടുതൽ",
+    "reason_overdue": "പുതുക്കേണ്ട തീയതി കഴിഞ്ഞ് {{days}} ദിവസം",
+    "reason_ltv": "ഇന്നത്തെ ലോഹ മൂല്യത്തിന്റെ {{percent}}% ബാക്കി",
+    "reason_no_payment": "{{days}} ദിവസമായി പണമടച്ചിട്ടില്ല",
+    "reason_renewed": "ഇത് പുതുക്കിയ പണയമാണ്",
+    "reason_past_auction": "മുമ്പത്തെ {{count}} പണയം ലേലത്തിൽ പോയി",
+    "reason_late_closures": "മുമ്പത്തെ {{total}} പണയങ്ങളിൽ {{count}} എണ്ണം വൈകി അടച്ചു",
+    "no_concerns": "മുന്നറിയിപ്പ് സൂചനകളില്ല",
+    "scored_on": "{{date}} ന് സ്കോർ ചെയ്തു.",
+    "not_scored": "ഇതുവരെ സ്കോർ ചെയ്തിട്ടില്ല.",
+    "list_hint": "40 അല്ലെങ്കിൽ അതിൽ കൂടുതൽ സ്കോറുള്ള തുറന്ന പണയങ്ങൾ, ഉയർന്നത് ആദ്യം.",
+    "refresh": "സ്കോറുകൾ പുതുക്കുക",
+    "refreshing": "സ്കോർ ചെയ്യുന്നു…",
+    "refreshed": "{{scored}} പണയങ്ങൾ സ്കോർ ചെയ്തു; {{flagged}} എണ്ണത്തിന് ഫോളോ-അപ്പ് വേണം."
   }
 }

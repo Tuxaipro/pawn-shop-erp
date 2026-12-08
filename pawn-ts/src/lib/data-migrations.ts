@@ -12,6 +12,17 @@ export async function runDataMigrations(log: (msg: string) => void = console.log
   await encryptPlainAadhaar(log);
   await upgradeMessageTemplates(log);
   await phase4(log);
+  await extraMasters(log);
+}
+
+/** Every shop gets the extra ornament types (diamond / stone-set gold, silver pooja articles). */
+export async function extraMasters(log: (msg: string) => void) {
+  const { ensureExtraMasters } = await import('./commodity-masters.js');
+  const { prisma } = await import('./prisma.js');
+  const tenants = await basePrisma.tenant.findMany({ select: { id: true } });
+  let created = 0;
+  for (const t of tenants) await runWithTenant(t.id, async () => (created += (await ensureExtraMasters(prisma)).created));
+  log(`Extra ornament types: ${created} added across ${tenants.length} shop(s).`);
 }
 
 /**

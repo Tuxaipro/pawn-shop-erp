@@ -1,6 +1,7 @@
 {
   "app_name": "Pawn ERP",
   "nav": {
+    "vendors": "Vendors",
     "dashboard": "Dashboard",
     "customers": "Customers",
     "loans": "Loan",
@@ -331,7 +332,9 @@
     "col_collected": "Collected",
     "col_cash": "Cash in hand",
     "col_overdue": "Overdue",
-    "col_outstanding": "Outstanding"
+    "col_outstanding": "Outstanding",
+    "tab_followup": "Follow up",
+    "empty_followup": "No pledges need follow-up."
   },
   "pa": {
     "subtitle": "Salary and other advances, and how they are recovered · {{amount}} pending",
@@ -440,5 +443,25 @@
     "mismatch": "The two new MPINs do not match",
     "saved": "MPIN changed. Use the new MPIN next time you sign in.",
     "save": "Change MPIN"
+  },
+  "risk": {
+    "column": "Risk",
+    "title": "Follow-up risk",
+    "level_low": "Low",
+    "level_medium": "Medium",
+    "level_high": "High",
+    "reason_overdue": "{{days}} days past the renew-by date",
+    "reason_ltv": "Owes {{percent}}% of today's metal value",
+    "reason_no_payment": "No payment for {{days}} days",
+    "reason_renewed": "This pledge is a renewal",
+    "reason_past_auction": "{{count}} earlier pledge(s) went to auction",
+    "reason_late_closures": "{{count}} of {{total}} earlier pledges closed late",
+    "no_concerns": "No warning signs",
+    "scored_on": "Scored on {{date}}.",
+    "not_scored": "Not scored yet.",
+    "list_hint": "Open pledges scoring 40 or more, highest first.",
+    "refresh": "Refresh scores",
+    "refreshing": "Scoring…",
+    "refreshed": "Scored {{scored}} pledges; {{flagged}} need follow-up."
   }
 }

@@ -32,6 +32,7 @@ export function RenewalRecordPage() {
   const [newInvoiceNo, setNewInvoiceNo] = useState('');
   const [newLoanAmount, setNewLoanAmount] = useState('');
   const [interestDisAmt, setInterestDisAmt] = useState('');
+  const [renewalFee, setRenewalFee] = useState('');
   const [securityPin, setSecurityPin] = useState('');
   const [formError, setFormError] = useState('');
   const [success, setSuccess] = useState<RenewLoanResult | null>(null);
@@ -93,6 +94,7 @@ export function RenewalRecordPage() {
         loanAmountWords: amountInWords(newAmount),
         loanDate,
         interestDisAmt: Number(interestDisAmt) || 0,
+        renewalFee: fee,
         securityPin,
         ...(overCap && overrideReason.trim() ? { ltvOverride: { reason: overrideReason.trim() } } : {}),
       }),
@@ -123,16 +125,21 @@ export function RenewalRecordPage() {
   const amountDue = calc?.netPayable ?? 0;
   const discount = Number(interestDisAmt) || 0;
   const dueAfterDiscount = Math.max(0, amountDue - discount);
+  const penalInterest = calc?.penalInterest ?? 0;
+  const advanceCredit = calc?.advanceInterestCredit ?? 0;
+  const fee = Math.max(0, Number(renewalFee) || 0);
   const oldAmount = loan?.loanAmount ?? 0;
   const topUp = Math.max(0, newAmount - oldAmount);
-  const cashFromCustomer = Math.max(0, dueAfterDiscount - newAmount);
-  const cashToCustomer = Math.max(0, newAmount - dueAfterDiscount);
+  // Same maths as the server (renewal-summary.ts): due on old loan + fee - new loan.
+  const cashFromCustomer = Math.max(0, dueAfterDiscount + fee - newAmount);
+  const cashToCustomer = Math.max(0, newAmount - dueAfterDiscount - fee);
 
   function resetAll() {
     setSuccess(null);
     clear();
     setNewInvoiceNo('');
     setInterestDisAmt('');
+    setRenewalFee('');
     setSecurityPin('');
     setOverrideReason('');
     setFormError('');
@@ -182,6 +189,23 @@ export function RenewalRecordPage() {
           <p className="mt-3 text-sm text-ink-2">
             {t('record.success_body', { oldReceipt: success.oldInvoiceNo, newReceipt: success.newLoan.invoiceNo })}
           </p>
+          {success.settlement && (
+            <dl className="mt-4 space-y-1.5 text-sm" data-testid="renew-success-summary">
+              {[
+                { label: t('renew.due_now'), value: success.settlement.dueOnOldLoan },
+                ...(success.settlement.renewalFee > 0 ? [{ label: t('renew.fee'), value: success.settlement.renewalFee }] : []),
+                { label: t('record.new_amount'), value: success.settlement.newLoanAmount },
+                success.settlement.cashToCustomer > 0
+                  ? { label: t('record.cash_to_customer'), value: success.settlement.cashToCustomer, strong: true }
+                  : { label: t('record.cash_from_customer'), value: success.settlement.cashFromCustomer, strong: true },
+              ].map((row) => (
+                <div key={row.label} className={`flex justify-between gap-4 ${'strong' in row ? 'border-t border-line pt-1.5 font-semibold text-ink' : 'text-ink-2'}`}>
+                  <dt>{row.label}</dt>
+                  <dd className="m-0">{inr(row.value)}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           <div className="mt-5 flex flex-wrap gap-2">
             <a href={`/loans/${success.newLoan.id}/print`} target="_blank" rel="noopener noreferrer" className="no-underline">
               <Button type="button">{t('record.print_new')}</Button>
@@ -248,9 +272,14 @@ export function RenewalRecordPage() {
               lines={[
                 { label: t('record.outstanding'), value: inr(oldAmount) },
                 { label: t('renew.interest_months', { months: calc?.totalMonths ?? '—' }), value: inr(calc?.interestAmount ?? 0) },
+                ...(penalInterest > 0
+                  ? [{ label: t('renew.penal_months', { months: calc?.penalMonths ?? 0 }), value: inr(penalInterest), testId: 'renew-penal' }]
+                  : []),
                 ...(partPaymentTotal > 0 ? [{ label: t('record.part_paid'), value: inr(partPaymentTotal), tone: 'minus' as const }] : []),
+                ...(advanceCredit > 0 ? [{ label: t('renew.advance_credit'), value: inr(advanceCredit), tone: 'minus' as const }] : []),
                 ...(discount > 0 ? [{ label: t('record.discount'), value: inr(discount), tone: 'minus' as const }] : []),
                 { label: t('renew.due_now'), value: inr(dueAfterDiscount), tone: 'strong' as const, testId: 'renew-due' },
+                ...(fee > 0 ? [{ label: t('renew.fee'), value: inr(fee), testId: 'renew-fee' }] : []),
                 { label: t('record.new_amount'), value: inr(newAmount) },
                 ...(topUp > 0 ? [{ label: t('record.top_up'), value: inr(topUp) }] : []),
               ]}
@@ -289,6 +318,12 @@ export function RenewalRecordPage() {
               <Field label={t('record.discount')}>
                 <Input type="number" min="0" step="1" placeholder="0" value={interestDisAmt} onChange={(e) => setInterestDisAmt(e.target.value)} />
               </Field>
+              <div>
+                <Field label={t('renew.fee')}>
+                  <Input type="number" min="0" step="1" placeholder="0" value={renewalFee} onChange={(e) => setRenewalFee(e.target.value)} data-testid="renew-fee-input" />
+                </Field>
+                <p className="mt-1.5 mb-0 text-xs text-ink-2">{t('renew.fee_hint')}</p>
+              </div>
             </div>
           </StepCard>
 

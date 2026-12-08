@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { bankLoansApi } from '../../api/bankLoans';
+import { bankLoansApi, suggestedMaturity } from '../../api/bankLoans';
 import { loansApi } from '../../api/loans';
 import { useBranch } from '../../context/BranchContext';
 import { formatDateIN } from '../../lib/formatDate';
@@ -37,6 +37,9 @@ export function BankLoanRecordPage() {
   const [bankName, setBankName] = useState('');
   const [depositAmount, setDepositAmount] = useState('');
   const [depositDate, setDepositDate] = useState(todayInIndia());
+  // Empty until the user changes it: then it follows the deposit date (+12 months).
+  const [maturityInput, setMaturityInput] = useState('');
+  const maturityDate = maturityInput || suggestedMaturity(depositDate);
   const [bankReceiptNo, setBankReceiptNo] = useState('');
 
   const loanId = resolvedLoanId ?? 0;
@@ -65,6 +68,7 @@ export function BankLoanRecordPage() {
         bankName: bankName.trim(),
         depositAmount: Number(depositAmount),
         depositDate,
+        maturityDate: maturityDate || undefined,
         receiptNo: bankReceiptNo.trim() || undefined,
       }),
     onSuccess: () => {
@@ -195,6 +199,7 @@ export function BankLoanRecordPage() {
                     <TH>{tLoan('detail.bank_name')}</TH>
                     <TH>{tLoan('detail.amount')}</TH>
                     <TH>{tLoan('detail.deposit_date')}</TH>
+                    <TH>{t('columns.maturity')}</TH>
                     <TH>{tLoan('columns.status')}</TH>
                   </tr>
                 </THead>
@@ -205,6 +210,7 @@ export function BankLoanRecordPage() {
                       <TD>{b.bankName}</TD>
                       <TD className="font-medium">{formatMoney(b.depositAmount)}</TD>
                       <TD>{formatDateIN(b.depositDate)}</TD>
+                      <TD>{b.maturityDate ? formatDateIN(b.maturityDate) : '—'}</TD>
                       <TD>
                         <Badge variant={b.isBankSettled ? 'closed' : 'open'}>
                           {b.isBankSettled ? t('status.settled') : t('status.open')}
@@ -236,6 +242,16 @@ export function BankLoanRecordPage() {
                 </Field>
                 <Field label={t('fields.deposit_date')}>
                   <Input type="date" value={depositDate} onChange={(e) => setDepositDate(e.target.value)} required />
+                </Field>
+                <Field label={t('fields.maturity_date')}>
+                  <Input
+                    type="date"
+                    value={maturityDate}
+                    min={depositDate}
+                    onChange={(e) => setMaturityInput(e.target.value)}
+                    data-testid="bank-maturity-date"
+                    required
+                  />
                 </Field>
                 <Field label={t('fields.receipt_no')}>
                   <Input value={bankReceiptNo} onChange={(e) => setBankReceiptNo(e.target.value)} />

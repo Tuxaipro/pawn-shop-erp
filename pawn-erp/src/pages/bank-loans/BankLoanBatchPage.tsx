@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { bankLoansApi, type EligibleLoanItem } from '../../api/bankLoans';
+import { bankLoansApi, suggestedMaturity, type EligibleLoanItem } from '../../api/bankLoans';
 import { useBranch } from '../../context/BranchContext';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
@@ -27,6 +27,9 @@ export function BankLoanBatchPage() {
   const [selected, setSelected] = useState<Record<number, number>>({});
   const [bankName, setBankName] = useState('');
   const [depositDate, setDepositDate] = useState(todayInIndia());
+  // Empty until the user changes it: then it follows the deposit date (+12 months).
+  const [maturityInput, setMaturityInput] = useState('');
+  const maturityDate = maturityInput || suggestedMaturity(depositDate);
   const [receiptNo, setReceiptNo] = useState('');
   const [error, setError] = useState('');
   const [successCount, setSuccessCount] = useState<number | null>(null);
@@ -41,6 +44,7 @@ export function BankLoanBatchPage() {
       bankLoansApi.createBatch(branchId, {
         bankName,
         depositDate,
+        maturityDate: maturityDate || undefined,
         receiptNo: receiptNo || undefined,
         items: Object.entries(selected).map(([loanId, depositAmount]) => ({
           loanId: Number(loanId),
@@ -206,6 +210,16 @@ export function BankLoanBatchPage() {
           </Field>
           <Field label={t('batch.deposit_date')} required>
             <Input type="date" value={depositDate} onChange={(e) => setDepositDate(e.target.value)} required />
+          </Field>
+          <Field label={t('fields.maturity_date')}>
+            <Input
+              type="date"
+              value={maturityDate}
+              min={depositDate}
+              onChange={(e) => setMaturityInput(e.target.value)}
+              data-testid="batch-maturity-date"
+              required
+            />
           </Field>
           <Field label={t('batch.bank_receipt')}>
             <Input value={receiptNo} onChange={(e) => setReceiptNo(e.target.value)} />

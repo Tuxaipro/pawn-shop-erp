@@ -5,6 +5,7 @@
  * - every minute: send due WhatsApp messages for every active shop;
  * - 09:30 IST daily: interest-due reminders;
  * - 08:15 IST daily: at-risk (margin) scan;
+ * - 02:30 IST daily: follow-up risk score for every open pledge;
  * - every 15 minutes (SaaS with a control plane): refresh each shop's plan and status.
  * Each job runs once per shop inside that shop's tenant scope.
  */
@@ -15,6 +16,7 @@ import { ensureCommodityIdCache } from './lib/interest.js';
 import { runWithTenant } from './lib/tenant-context.js';
 import { processPendingNotifications } from './modules/notifications/notification.service.js';
 import { queueInterestDueReminders, queueMarginAlerts } from './modules/notifications/daily-jobs.js';
+import { refreshRiskScores } from './modules/risk/risk.service.js';
 import { callControlPlane, controlPlaneConfigured } from './lib/control-plane.js';
 import { applyEntitlements, type SignedEntitlements } from './lib/entitlements.js';
 import { isOnPrem } from './lib/deployment.js';
@@ -23,6 +25,7 @@ const JOBS = {
   send: 'notifications-send',
   reminders: 'reminders-daily',
   atRisk: 'at-risk-daily',
+  riskScores: 'risk-scores-nightly',
   entitlements: 'entitlements-sync',
 } as const;
 
@@ -97,6 +100,8 @@ async function main() {
   );
   await boss.work(JOBS.reminders, async () => forEachShop('reminders', () => queueInterestDueReminders()));
   await boss.work(JOBS.atRisk, async () => forEachShop('at-risk', () => queueMarginAlerts()));
+  await boss.schedule(JOBS.riskScores, '30 2 * * *', {}, { tz: 'Asia/Kolkata' });
+  await boss.work(JOBS.riskScores, async () => forEachShop('risk-scores', () => refreshRiskScores()));
   await boss.schedule(JOBS.entitlements, '*/15 * * * *');
   await boss.work(JOBS.entitlements, async () => syncEntitlements());
 

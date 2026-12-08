@@ -12,6 +12,8 @@ import { Card, CardTitle } from '../../components/ui/Card';
 import { Field, Input } from '../../components/ui/Input';
 import { formatDateIN, formatDateTimeIN } from '../../lib/formatDate';
 import { DataTable, TableCard, TBody, TD, TH, THead } from '../../components/ui/Table';
+import { useAuth } from '../../context/AuthContext';
+import { ANNUAL_ROLES, AnnualReports, type AnnualKind } from './AnnualReports';
 
 type ReportKey =
   | 'overdue'
@@ -25,12 +27,15 @@ type ReportKey =
   | 'pay-advance'
   | 'investment-ledger'
   | 'monthly-profit'
-  | 'customer-growth';
+  | 'customer-growth'
+  | AnnualKind;
+
+const ANNUAL_KEYS = new Set<ReportKey>(['profit-loss', 'balance-sheet', 'annual-pack', 'branch-monthly']);
 
 const REPORTS: {
   key: ReportKey;
   labelKey: string;
-  categoryKey: 'daily' | 'monthly';
+  categoryKey: 'daily' | 'monthly' | 'annual';
   module?: 'bankLoans' | 'auctions' | 'investments';
 }[] = [
   { key: 'daily-book', labelKey: 'types.daily_book', categoryKey: 'daily' },
@@ -45,6 +50,10 @@ const REPORTS: {
   { key: 'customer-growth', labelKey: 'types.customer_growth', categoryKey: 'monthly' },
   { key: 'bank-deposits', labelKey: 'types.bank_deposits', categoryKey: 'monthly', module: 'bankLoans' },
   { key: 'pay-advance', labelKey: 'types.pay_advance', categoryKey: 'monthly' },
+  { key: 'branch-monthly', labelKey: 'types.branch_monthly', categoryKey: 'monthly' },
+  { key: 'profit-loss', labelKey: 'types.profit_loss', categoryKey: 'annual' },
+  { key: 'balance-sheet', labelKey: 'types.balance_sheet', categoryKey: 'annual' },
+  { key: 'annual-pack', labelKey: 'types.annual_pack', categoryKey: 'annual' },
 ];
 
 function formatMoney(value: number) {
@@ -72,12 +81,15 @@ export function ReportsPage() {
   const { t } = useTranslation('reports');
   const { branchId } = useBranch();
   const { isModuleEnabled } = useModuleSettings();
+  const { user } = useAuth();
+  const canSeeAnnual = ANNUAL_ROLES.has(user?.role ?? '');
   const today = todayInIndia();
   const monthStart = `${today.slice(0, 8)}01`;
 
   const visibleReports = useMemo(
-    () => REPORTS.filter((r) => !r.module || isModuleEnabled(r.module)),
-    [isModuleEnabled]
+    () =>
+      REPORTS.filter((r) => (!r.module || isModuleEnabled(r.module)) && (canSeeAnnual || !ANNUAL_KEYS.has(r.key))),
+    [isModuleEnabled, canSeeAnnual]
   );
 
   const [active, setActive] = useState<ReportKey>('daily-book');
@@ -91,7 +103,9 @@ export function ReportsPage() {
     }
   }, [active, visibleReports]);
 
+  const isAnnual = ANNUAL_KEYS.has(active);
   const { data, isFetching } = useQuery({
+    enabled: !isAnnual,
     queryKey: ['reports', active, branchId, date, fromDate, toDate],
     queryFn: async () => {
       switch (active) {
@@ -144,7 +158,7 @@ export function ReportsPage() {
     <div>
       <PageHeader title={t('title')} subtitle={t('subtitle')} />
 
-      <div className="mb-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start" data-testid="report-charts">
+      <div className="no-print mb-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start" data-testid="report-charts">
         <div className="grid gap-5 sm:grid-cols-2">
           <Card>
             <h2 className="m-0 text-[17px] font-bold text-ink">{t('charts.new_loans')}</h2>
@@ -184,6 +198,9 @@ export function ReportsPage() {
 
       <div id="report-output" className="mb-6 scroll-mt-20">
         <h2 className="mb-3 text-lg font-bold text-ink">{t(visibleReports.find((r) => r.key === active)?.labelKey ?? 'types.daily_book')}</h2>
+        {isAnnual ? (
+          <AnnualReports kind={active as AnnualKind} />
+        ) : (
         <div>
           <Card className="mb-4">
             <div className="flex flex-wrap gap-3">
@@ -268,6 +285,7 @@ export function ReportsPage() {
             </>
           )}
         </div>
+        )}
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { serializeRisk } from '../risk/risk.service.js';
 import { prisma } from '../../lib/prisma.js';
 import {
   commodityLabel,
@@ -222,7 +223,7 @@ export async function listLoans(params: {
   search?: string;
   fatherHusbandName?: string;
   invoiceNo?: number;
-  due?: 'due' | 'overdue' | 'auction' | 'bank';
+  due?: 'due' | 'overdue' | 'auction' | 'bank' | 'followup';
   customerId?: number;
   page: number;
   limit: number;
@@ -297,7 +298,12 @@ export async function listLoans(params: {
         partPayments: true,
         auctionNotice: { select: { status: true } },
       },
-      orderBy: params.due ? { renewalDate: 'asc' } : { loanDate: 'desc' },
+      orderBy:
+        params.due === 'followup'
+          ? [{ riskScore: 'desc' }, { loanAmount: 'desc' }]
+          : params.due
+            ? { renewalDate: 'asc' }
+            : { loanDate: 'desc' },
       skip: (params.page - 1) * params.limit,
       take: params.limit,
     }),
@@ -325,6 +331,7 @@ export async function listLoans(params: {
       itemsSummary: [...new Set(r.items.map((i) => i.subCategory.nameEn))].join(', '),
       interestDue: r.isSettled === 0 ? interestDueOf(buildLoanInterestCalc(r, listToday)) : 0,
       auctionStatus: r.auctionNotice?.status ?? null,
+      ...(r.isSettled === 0 ? serializeRisk(r) : serializeRisk({ riskScore: null, riskLevel: null, riskReasons: null, riskScoredOn: null })),
       permissions: {
         canEdit: r.isSettled === 0 && r.bankDeposits.length === 0,
         canRenew: r.isSettled === 0 && r.bankDeposits.length === 0,
@@ -462,7 +469,9 @@ export async function getLoanById(id: number, branchId: number) {
       advanceInterestAmount: dec(row.advanceInterestAmount),
       penalRatePerMonth: dec(row.penalRatePerMonth),
       amountPaidOut: dec(row.loanAmount) - dec(row.advanceInterestAmount),
+      renewalFee: dec(row.renewalFee),
     },
+    risk: row.isSettled === 0 ? serializeRisk(row) : null,
     atBank: row.bankDeposits.find((b) => !b.isBankSettled)?.bankName ?? null,
     // For the pawn ticket: customer photo and signature (short-lived links).
     customerPhotoUrl: row.customer.photoImage ? await getFileUrl(row.customer.photoImage) : null,
@@ -482,6 +491,7 @@ export async function getLoanById(id: number, branchId: number) {
       bankName: b.bankName,
       depositAmount: dec(b.depositAmount),
       depositDate: b.depositDate ? formatDateOnly(b.depositDate) : null,
+      maturityDate: b.maturityDate ? formatDateOnly(b.maturityDate) : null,
       closingDate: b.closingDate ? formatDateOnly(b.closingDate) : null,
       isBankSettled: b.isBankSettled,
     })),

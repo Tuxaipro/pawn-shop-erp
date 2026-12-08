@@ -1,16 +1,18 @@
 import { Router } from 'express';
 import { logAudit } from '../../lib/audit.service.js';
-import { requirePermission } from '../../middleware/auth.js';
+import { requirePermission, resolveBranchId } from '../../middleware/auth.js';
 import { sendSuccess } from '../../shared/response.js';
 import {
   createCustomerSchema,
   kycDocumentTypeSchema,
   listCustomersQuerySchema,
   searchCustomersQuerySchema,
+  statementQuerySchema,
   updateCustomerSchema,
 } from './customer.schema.js';
 import { listCustomerActivities } from './customer.activity.js';
 import * as customerService from './customer.service.js';
+import { getCustomerStatement } from './customer.statement.service.js';
 import { upload } from './customer.upload.js';
 
 export const customerRouter = Router();
@@ -58,6 +60,18 @@ customerRouter.get('/:id/activities', async (req, res, next) => {
     const id = Number(req.params.id);
     await customerService.getCustomerById(id);
     const data = await listCustomerActivities(id);
+    sendSuccess(res, data);
+  } catch (e) {
+    next(e);
+  }
+});
+
+// Statement of account: money events across the customer's loans in the selected branch.
+customerRouter.get('/:id/statement', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const { from, to, branchId } = statementQuerySchema.parse(req.query);
+    const data = await getCustomerStatement(id, resolveBranchId(req, branchId), { from, to });
     sendSuccess(res, data);
   } catch (e) {
     next(e);

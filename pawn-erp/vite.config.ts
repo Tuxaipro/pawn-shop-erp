@@ -1,11 +1,31 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+
+/** Stamps a build id into dist/sw.js so every deploy is a new service-worker version. */
+function serviceWorkerVersion(): Plugin {
+  let outDir = 'dist';
+  return {
+    name: 'sw-build-id',
+    apply: 'build',
+    configResolved(c) {
+      outDir = resolve(c.root, c.build.outDir);
+    },
+    closeBundle() {
+      const file = resolve(outDir, 'sw.js');
+      if (!existsSync(file)) return;
+      const id = Date.now().toString(36);
+      writeFileSync(file, readFileSync(file, 'utf8').replace(/__BUILD_ID__/g, id));
+    },
+  };
+}
 
 const isWindows = process.platform === 'win32';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), serviceWorkerVersion()],
   build: {
     rollupOptions: {
       output: {

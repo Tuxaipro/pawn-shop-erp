@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { accountsApi } from '../../api/modules';
+import { cashBookApi } from '../../api/accounts';
 import { cn } from '../../lib/cn';
 import { useAuth } from '../../context/AuthContext';
 import { useBranch } from '../../context/BranchContext';
@@ -19,7 +20,7 @@ import { Card, CardTitle } from '../../components/ui/Card';
 import { Field, Input, Select } from '../../components/ui/Input';
 import { DataTable, TableCard, TBody, TD, TH, THead } from '../../components/ui/Table';
 
-type Tab = 'book' | 'close' | 'transfers';
+type Tab = 'book' | 'close' | 'safe' | 'transfers';
 
 function formatMoney(value: number) {
   return `₹${value.toLocaleString('en-IN')}`;
@@ -91,8 +92,23 @@ type CashPosition = {
   transfersIn?: number;
   transfersOut?: number;
   shopBankDeposits?: number;
+  counterCash?: number;
+  safeOpening?: number;
+  safeBalance?: number;
+  branchCashTotal?: number;
+  vaultToSafe?: number;
+  vaultFromSafe?: number;
+  adjustments?: number;
+  adjustmentsAdded?: number;
+  adjustmentsRemoved?: number;
+  vendorCashPayments?: number;
   denominations?: Array<{ denomination: number; quantity: number; subtotal: number }>;
 };
+
+/** Signed rupee amount: +₹100 / −₹100. */
+function formatSigned(value: number) {
+  return `${value < 0 ? '−' : '+'} ${formatMoney(Math.abs(value))}`;
+}
 
 export function AccountsPage() {
   const { t } = useTranslation(['accounts', 'common']);
@@ -119,6 +135,19 @@ export function AccountsPage() {
     notes: '',
   });
   const [transferForm, setTransferForm] = useState({ toBranchId: '', amount: '', description: '' });
+  const [vaultForm, setVaultForm] = useState<{ direction: 'to_vault' | 'from_vault'; amount: string; description: string }>({
+    direction: 'to_vault',
+    amount: '',
+    description: '',
+  });
+  const [adjForm, setAdjForm] = useState<{ sign: 'add' | 'remove'; amount: string; reason: string }>({
+    sign: 'remove',
+    amount: '',
+    reason: '',
+  });
+  // Cash adjustments: owner or branch manager only (the server checks this too).
+  const canAdjust = user?.role === 'SUPER_ADMIN' || user?.role === 'BRANCH_MANAGER';
+  const canMoveCash = ['SUPER_ADMIN', 'BRANCH_MANAGER', 'CASHIER', 'ACCOUNTANT'].includes(user?.role ?? '');
 
   useEffect(() => {
     if (user?.name) {
@@ -155,21 +184,19 @@ export function AccountsPage() {
     enabled: tab === 'close',
   });
 
-  const pos = cashPosition as CashPosition | undefined;
+  const { data: vaultMoves } = useQuery({
+    queryKey: ['accounts', 'vault-moves', branchId, date],
+    queryFn: () => cashBookApi.vaultMoves(branchId, date, date),
+    enabled: tab === 'safe',
+  });
 
-  const calculatedClosingBalance = useMemo(() => {
-    if (!pos) return 0;
-    return (
-      Number(pos.openingBalance ?? 0) +
-      Number(pos.collections ?? 0) +
-      Number(pos.income ?? 0) +
-      Number(pos.topUp ?? 0) -
-      Number(pos.expense ?? 0) -
-      Number(pos.pettyCash ?? 0) -
-      Number(pos.disbursements ?? 0) -
-      Number(pos.shopBankDeposits ?? 0)
-    );
-  }, [pos]);
+  const { data: adjustments } = useQuery({
+    queryKey: ['accounts', 'adjustments', branchId, date],
+    queryFn: () => cashBookApi.adjustments(branchId, date, date),
+    enabled: tab === 'safe',
+  });
+
+  const pos = cashPosition as CashPosition | undefined;
 
   useEffect(() => {
     if (pos?.openingBalance != null && !openingForm.openingBalance) {
@@ -177,7 +204,8 @@ export function AccountsPage() {
     }
   }, [pos?.openingBalance, openingForm.openingBalance]);
 
-  const bookClosingBalance = pos?.bookClosingBalance ?? calculatedClosingBalance;
+  // Expected drawer cash comes from the server (drawer only; the safe is separate).
+  const bookClosingBalance = Number(pos?.bookClosingBalance ?? pos?.cashInHand ?? 0);
 
   const denominationTotal = useMemo(
     () => sumDenominations(Object.fromEntries(
@@ -268,6 +296,33 @@ export function AccountsPage() {
     },
   });
 
+  const createVaultMove = useMutation({
+    mutationFn: () =>
+      cashBookApi.createVaultMove(branchId, {
+        movementDate: date,
+        direction: vaultForm.direction,
+        amount: Number(vaultForm.amount),
+        description: vaultForm.description,
+      }),
+    onSuccess: () => {
+      invalidate();
+      setVaultForm((f) => ({ ...f, amount: '', description: '' }));
+    },
+  });
+
+  const createAdjustment = useMutation({
+    mutationFn: () =>
+      cashBookApi.createAdjustment(branchId, {
+        adjustmentDate: date,
+        amount: (adjForm.sign === 'remove' ? -1 : 1) * Number(adjForm.amount),
+        reason: adjForm.reason.trim(),
+      }),
+    onSuccess: () => {
+      invalidate();
+      setAdjForm((f) => ({ ...f, amount: '', reason: '' }));
+    },
+  });
+
   const ledgerItems = (ledger as { ledger?: Array<Record<string, unknown>> })?.ledger ?? [];
   const transferItems = (transfers as Array<Record<string, unknown>>) ?? [];
   const depositItems = (shopDeposits as Array<Record<string, unknown>>) ?? [];
@@ -280,6 +335,7 @@ export function AccountsPage() {
   const tabs: { id: Tab; label: string }[] = [
     { id: 'close', label: t('accounts:tabs.close') },
     { id: 'book', label: t('accounts:tabs.book') },
+    { id: 'safe', label: t('accounts:tabs.safe') },
     ...(showTransfers ? [{ id: 'transfers' as const, label: t('accounts:tabs.transfers') }] : []),
   ];
 
@@ -312,7 +368,7 @@ export function AccountsPage() {
       {pos?.cashOverLimit && (
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           {t('alerts.cash_over_limit', {
-            cash: formatMoney(Number(pos.cashInHand ?? 0)),
+            cash: formatMoney(Number(pos.branchCashTotal ?? pos.cashInHand ?? 0)),
             limit: formatMoney(Number(pos.cashLimit ?? 0)),
             excess: formatMoney(Number(pos.excessCash ?? 0)),
           })}
@@ -320,15 +376,27 @@ export function AccountsPage() {
       )}
 
       {tab !== 'close' && (
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardTitle>{t('cards.opening')}</CardTitle>
           <p className="mt-2 text-xl font-semibold">{formatMoney(Number(pos?.openingBalance ?? 0))}</p>
+          <p className="mt-1 text-xs text-zinc-500">{t('cash.drawer_only')}</p>
         </Card>
-          <Card>
-            <CardTitle>{t('cards.cash_in_hand')}</CardTitle>
-            <p className="mt-2 text-xl font-semibold">{formatMoney(Number(pos?.cashInHand ?? 0))}</p>
-          </Card>
+        <Card data-testid="counter-cash">
+          <CardTitle>{t('cash.counter')}</CardTitle>
+          <p className="mt-2 text-xl font-semibold">{formatMoney(Number(pos?.counterCash ?? pos?.cashInHand ?? 0))}</p>
+        </Card>
+        <Card data-testid="safe-cash">
+          <CardTitle>{t('cash.safe')}</CardTitle>
+          <p className="mt-2 text-xl font-semibold">{formatMoney(Number(pos?.safeBalance ?? 0))}</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            {t('cash.safe_opening', { amount: formatMoney(Number(pos?.safeOpening ?? 0)) })}
+          </p>
+        </Card>
+        <Card data-testid="branch-cash-total">
+          <CardTitle>{t('cash.branch_total')}</CardTitle>
+          <p className="mt-2 text-xl font-semibold">{formatMoney(Number(pos?.branchCashTotal ?? 0))}</p>
+        </Card>
         <Card>
           <CardTitle>{t('cards.collections')}</CardTitle>
           <p className="mt-2 text-xl font-semibold">{formatMoney(Number(pos?.collections ?? 0))}</p>
@@ -340,6 +408,13 @@ export function AccountsPage() {
             {formatMoney(Number(pos?.pettyCash ?? 0))}
           </p>
           <p className="mt-1 text-xs text-zinc-500">{t('hints.entries')}</p>
+        </Card>
+        <Card>
+          <CardTitle>{t('cash.other_moves')}</CardTitle>
+          <p className="mt-2 text-sm tabular-nums">
+            {formatSigned(Number(pos?.adjustments ?? 0))} / − {formatMoney(Number(pos?.vendorCashPayments ?? 0))}
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">{t('cash.other_moves_hint')}</p>
         </Card>
         <Card>
           <CardTitle>{t('cards.closing_balance')}</CardTitle>
@@ -463,7 +538,7 @@ export function AccountsPage() {
                         <tr key={`${row.ref}-${i}`}>
                           <TD className="text-zinc-500">{i + 1}</TD>
                           <TD className="whitespace-nowrap">{formatDateTimeIN(String(row.dateTime ?? ''))}</TD>
-                          <TD>{String(row.type)}</TD>
+                          <TD>{t(`ledger_types.${String(row.type)}`, { defaultValue: String(row.type) })}</TD>
                           <TD>{String(row.description)}</TD>
                           <TD>{row.recordedBy ? String(row.recordedBy) : '—'}</TD>
                           <TD>{String(row.direction)}</TD>
@@ -697,6 +772,26 @@ export function AccountsPage() {
                   − {formatMoney(Number(pos?.disbursements ?? 0) + Number(pos?.expense ?? 0) + Number(pos?.pettyCash ?? 0) + Number(pos?.shopBankDeposits ?? 0) + Number(pos?.transfersOut ?? 0))}
                 </dd>
               </div>
+              {(Number(pos?.vaultToSafe ?? 0) > 0 || Number(pos?.vaultFromSafe ?? 0) > 0) && (
+                <div className="flex justify-between">
+                  <dt className="text-ink-2">{t('cash.safe_moves')}</dt>
+                  <dd className="tabular-nums">
+                    {formatSigned(Number(pos?.vaultFromSafe ?? 0) - Number(pos?.vaultToSafe ?? 0))}
+                  </dd>
+                </div>
+              )}
+              {Number(pos?.adjustments ?? 0) !== 0 && (
+                <div className="flex justify-between">
+                  <dt className="text-ink-2">{t('cash.adjustments')}</dt>
+                  <dd className="tabular-nums">{formatSigned(Number(pos?.adjustments ?? 0))}</dd>
+                </div>
+              )}
+              {Number(pos?.vendorCashPayments ?? 0) > 0 && (
+                <div className="flex justify-between">
+                  <dt className="text-ink-2">{t('cash.vendor_cash')}</dt>
+                  <dd className="tabular-nums text-[#B03A2E]">− {formatMoney(Number(pos?.vendorCashPayments ?? 0))}</dd>
+                </div>
+              )}
               <div className="flex justify-between border-t border-line pt-2">
                 <dt className="text-ink-2">{t('close.expected')}</dt>
                 <dd className="font-semibold tabular-nums">{formatMoney(pos?.isClosed ? Number(pos.closingBalance ?? 0) : bookClosingBalance)}</dd>
@@ -725,6 +820,21 @@ export function AccountsPage() {
                 </div>
               );
             })()}
+            <dl className="mt-3 space-y-1.5 border-t border-line pt-3 text-sm" data-testid="safe-summary">
+              <div className="flex justify-between">
+                <dt className="text-ink-2">{t('cash.safe')}</dt>
+                <dd className="tabular-nums">{formatMoney(Number(pos?.safeBalance ?? 0))}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-ink-2">{t('cash.branch_total')}</dt>
+                <dd className="font-semibold tabular-nums">
+                  {formatMoney(
+                    (pos?.isClosed ? Number(pos.physicalCount ?? 0) : bookClosingBalance) + Number(pos?.safeBalance ?? 0)
+                  )}
+                </dd>
+              </div>
+              <p className="text-xs text-ink-2">{t('cash.count_drawer_only')}</p>
+            </dl>
             {pos?.isClosed ? (
               <p className="mt-3 text-sm font-semibold text-[#1E7A44]">{t('hints.day_closed')}</p>
             ) : (
@@ -748,6 +858,184 @@ export function AccountsPage() {
             {pos?.cashLimit ? (
               <p className="mt-3 text-xs text-ink-2">{t('close.limit', { limit: formatMoney(Number(pos.cashLimit)) })}</p>
             ) : null}
+          </Card>
+        </div>
+      )}
+
+      {tab === 'safe' && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card data-testid="vault-move">
+            <CardTitle>{t('cash.move_title')}</CardTitle>
+            <p className="mt-1 text-sm text-zinc-500">{t('cash.move_help')}</p>
+            <form
+              className="mt-4 grid gap-3 sm:grid-cols-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                createVaultMove.mutate();
+              }}
+            >
+              <Field label={t('cash.direction')}>
+                <Select
+                  value={vaultForm.direction}
+                  onChange={(e) =>
+                    setVaultForm((f) => ({ ...f, direction: e.target.value as 'to_vault' | 'from_vault' }))
+                  }
+                >
+                  <option value="to_vault">{t('cash.to_vault')}</option>
+                  <option value="from_vault">{t('cash.from_vault')}</option>
+                </Select>
+              </Field>
+              <Field label={t('fields.amount')}>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={vaultForm.amount}
+                  onChange={(e) => setVaultForm((f) => ({ ...f, amount: e.target.value }))}
+                  required
+                />
+              </Field>
+              <Field label={t('fields.notes')} className="sm:col-span-2">
+                <Input
+                  value={vaultForm.description}
+                  onChange={(e) => setVaultForm((f) => ({ ...f, description: e.target.value }))}
+                />
+              </Field>
+              <p className="text-xs text-zinc-500 sm:col-span-2">
+                {t('cash.available', {
+                  drawer: formatMoney(Number(pos?.counterCash ?? pos?.cashInHand ?? 0)),
+                  safe: formatMoney(Number(pos?.safeBalance ?? 0)),
+                })}
+              </p>
+              <div className="sm:col-span-2">
+                <Button
+                  type="submit"
+                  disabled={
+                    !canMoveCash || createVaultMove.isPending || Boolean(pos?.isClosed) || !(Number(vaultForm.amount) > 0)
+                  }
+                >
+                  {t('cash.record_move')}
+                </Button>
+                {createVaultMove.error && (
+                  <p className="mt-2 text-sm text-red-700">{(createVaultMove.error as Error).message}</p>
+                )}
+              </div>
+            </form>
+            <TableCard className="mt-4 border-0 shadow-none">
+              <DataTable>
+                <THead>
+                  <tr>
+                    <TH>{t('ledger.date_time')}</TH>
+                    <TH>{t('cash.direction')}</TH>
+                    <TH>{t('fields.notes')}</TH>
+                    <TH>{t('fields.amount')}</TH>
+                  </tr>
+                </THead>
+                <TBody>
+                  {(vaultMoves ?? []).length === 0 ? (
+                    <tr>
+                      <TD colSpan={4} className="text-zinc-500">{t('cash.no_moves')}</TD>
+                    </tr>
+                  ) : (
+                    (vaultMoves ?? []).map((m) => (
+                      <tr key={m.id}>
+                        <TD className="whitespace-nowrap">{formatDateTimeIN(m.createdOn)}</TD>
+                        <TD>{m.direction === 'to_vault' ? t('cash.to_vault') : t('cash.from_vault')}</TD>
+                        <TD>{m.description || '—'}</TD>
+                        <TD>{formatMoney(m.amount)}</TD>
+                      </tr>
+                    ))
+                  )}
+                </TBody>
+              </DataTable>
+            </TableCard>
+          </Card>
+
+          <Card data-testid="cash-adjustment">
+            <CardTitle>{t('cash.adjust_title')}</CardTitle>
+            <p className="mt-1 text-sm text-zinc-500">{t('cash.adjust_help')}</p>
+            {canAdjust ? (
+              <form
+                className="mt-4 grid gap-3 sm:grid-cols-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  createAdjustment.mutate();
+                }}
+              >
+                <Field label={t('cash.adjust_type')}>
+                  <Select
+                    value={adjForm.sign}
+                    onChange={(e) => setAdjForm((f) => ({ ...f, sign: e.target.value as 'add' | 'remove' }))}
+                  >
+                    <option value="remove">{t('cash.adjust_remove')}</option>
+                    <option value="add">{t('cash.adjust_add')}</option>
+                  </Select>
+                </Field>
+                <Field label={t('fields.amount')}>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={adjForm.amount}
+                    onChange={(e) => setAdjForm((f) => ({ ...f, amount: e.target.value }))}
+                    required
+                  />
+                </Field>
+                <Field label={t('cash.reason')} className="sm:col-span-2">
+                  <Input
+                    value={adjForm.reason}
+                    onChange={(e) => setAdjForm((f) => ({ ...f, reason: e.target.value }))}
+                    placeholder={t('cash.reason_placeholder')}
+                    required
+                    minLength={3}
+                  />
+                </Field>
+                <div className="sm:col-span-2">
+                  <Button
+                    type="submit"
+                    disabled={
+                      createAdjustment.isPending ||
+                      Boolean(pos?.isClosed) ||
+                      !(Number(adjForm.amount) > 0) ||
+                      adjForm.reason.trim().length < 3
+                    }
+                  >
+                    {t('cash.save_adjustment')}
+                  </Button>
+                  {createAdjustment.error && (
+                    <p className="mt-2 text-sm text-red-700">{(createAdjustment.error as Error).message}</p>
+                  )}
+                </div>
+              </form>
+            ) : (
+              <p className="mt-4 text-sm text-zinc-500">{t('cash.adjust_owner_only')}</p>
+            )}
+            <TableCard className="mt-4 border-0 shadow-none">
+              <DataTable>
+                <THead>
+                  <tr>
+                    <TH>{t('ledger.date_time')}</TH>
+                    <TH>{t('cash.reason')}</TH>
+                    <TH>{t('fields.amount')}</TH>
+                  </tr>
+                </THead>
+                <TBody>
+                  {(adjustments ?? []).length === 0 ? (
+                    <tr>
+                      <TD colSpan={3} className="text-zinc-500">{t('cash.no_adjustments')}</TD>
+                    </tr>
+                  ) : (
+                    (adjustments ?? []).map((a) => (
+                      <tr key={a.id}>
+                        <TD className="whitespace-nowrap">{formatDateTimeIN(a.createdOn)}</TD>
+                        <TD>{a.reason}</TD>
+                        <TD className="tabular-nums">{formatSigned(a.amount)}</TD>
+                      </tr>
+                    ))
+                  )}
+                </TBody>
+              </DataTable>
+            </TableCard>
           </Card>
         </div>
       )}

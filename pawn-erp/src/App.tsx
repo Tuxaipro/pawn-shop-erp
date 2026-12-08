@@ -60,6 +60,7 @@ import {
   PartPaymentListPage,
   PartPaymentRecordPage,
   PayAdvancesPage,
+  VendorsPage,
   RenewalLayout,
   RenewalListPage,
   RenewalRecordPage,
@@ -232,6 +233,7 @@ export default function App() {
               }
             />
             <Route path="pay-advances" element={<PayAdvancesPage />} />
+            <Route path="vendors" element={<VendorsPage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="approvals" element={<ApprovalsPage />} />
             <Route path="upi" element={<UpiPage />} />

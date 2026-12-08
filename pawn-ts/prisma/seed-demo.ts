@@ -326,7 +326,13 @@ async function fillShop(shop: DemoShop, mpinHash: string, tenantId: number) {
         renewal = addCalendarDays(loanDate, 365);
       }
       const itemPool = isSilver ? silverItems : goldItems;
-      const item = itemPool[li % itemPool.length];
+      // Mix items: some pledges hold one item, others two or three different ones (e.g. chain + ring),
+      // with the pledge's weight split between them so the totals still match.
+      const nLines = [1, 2, 3, 2, 1][li % 5];
+      const lineItems = [...new Set(Array.from({ length: nLines }, (_, k) => itemPool[(li + k * 7) % itemPool.length]))];
+      const shares = lineItems.length === 3 ? [0.5, 0.3, 0.2] : lineItems.length === 2 ? [0.6, 0.4] : [1];
+      const lineWeights = shares.map((s) => Math.round(weight * s * 1000) / 1000);
+      lineWeights[lineWeights.length - 1] = Math.round((weight - lineWeights.slice(0, -1).reduce((a, w) => a + w, 0)) * 1000) / 1000;
       const customer = customers[(li * 3 + bi * 5) % customers.length];
       const createdOn = kind === 'today' ? todayAt(today, 9 + Math.floor(todayMinute / 60), todayMinute % 60) : dateOnly(loanDate);
       if (kind === 'today') todayMinute += 47;
@@ -357,18 +363,16 @@ async function fillShop(shop: DemoShop, mpinHash: string, tenantId: number) {
           createdBy: BigInt(cashierId),
           updatedBy: BigInt(cashierId),
           items: {
-            create: [
-              {
-                itemId: item.id,
-                subCategoryId: item.subCategoryId,
-                purityId: isSilver ? 2 : li % 5 === 0 ? 3 : 1,
-                noOfItems: 1 + (li % 3),
-                grossWeight: Math.round((weight + (isSilver ? 0 : 0.4)) * 1000) / 1000,
-                netWeight: weight,
-                rateApplied: rate,
-                itemValue: Math.round(weight * rate),
-              },
-            ],
+            create: lineItems.map((item, k) => ({
+              itemId: item.id,
+              subCategoryId: item.subCategoryId,
+              purityId: isSilver ? 2 : li % 5 === 0 ? 3 : 1,
+              noOfItems: k === 0 ? 1 + (li % 3) : 1,
+              grossWeight: Math.round((lineWeights[k] + (isSilver ? 0 : 0.4)) * 1000) / 1000,
+              netWeight: lineWeights[k],
+              rateApplied: rate,
+              itemValue: Math.round(lineWeights[k] * rate),
+            })),
           },
         },
       });
@@ -415,15 +419,20 @@ async function fillShop(shop: DemoShop, mpinHash: string, tenantId: number) {
     // Bank re-pledge batch for the "at bank" pledges.
     if (bankLoans.length) {
       const total = bankLoans.reduce((a, b) => a + Math.round(b.amount * 0.8), 0);
+      // A 6-month bank loan: the first branch's falls due in a few days, the second's is already
+      // overdue, so the dashboard and the batches page show both cases.
+      const maturity = addCalendarDays(today, bi % 2 === 0 ? 8 : -12);
+      const pledgedOn = addCalendarDays(maturity, -182);
       const batch = await prisma.bankPledgeBatch.create({
         data: {
           branchId,
           bankName: BANKS[bi % BANKS.length],
-          bankLoanNo: `AGL${today.replace(/-/g, '').slice(2)}${bi}`,
+          bankLoanNo: `AGL${pledgedOn.replace(/-/g, '').slice(2)}${bi}`,
           amount: total,
           balance: total,
           ratePercent: 9.25,
-          pledgeDate: dateOnly(addCalendarDays(today, -30)),
+          pledgeDate: dateOnly(pledgedOn),
+          maturityDate: dateOnly(maturity),
           createdBy: owner.id,
         },
       });
@@ -435,7 +444,8 @@ async function fillShop(shop: DemoShop, mpinHash: string, tenantId: number) {
             bankName: batch.bankName,
             receiptNo: batch.bankLoanNo,
             depositAmount: Math.round(b.amount * 0.8),
-            depositDate: dateOnly(addCalendarDays(today, -30)),
+            depositDate: batch.pledgeDate,
+            maturityDate: batch.maturityDate,
             batchId: batch.id,
           },
         });

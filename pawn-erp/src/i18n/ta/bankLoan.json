@@ -32,7 +32,8 @@
     "amount": "வைப்பு தொகை",
     "deposit_date": "வைப்பு தேதி",
     "status": "நிலை",
-    "actions": "செயல்கள்"
+    "actions": "செயல்கள்",
+    "maturity": "கெடு தேதி"
   },
   "status": {
     "open": "திறந்த",
@@ -52,7 +53,8 @@
     "bank_name": "வங்கி பெயர்",
     "amount": "வைப்பு தொகை",
     "deposit_date": "வைப்பு தேதி",
-    "receipt_no": "வங்கி ரசீது எண்"
+    "receipt_no": "வங்கி ரசீது எண்",
+    "maturity_date": "முதிர்வு தேதி (வங்கி கெடு)"
   },
   "actions": {
     "save": "வைப்பு சேமி",
@@ -105,19 +107,49 @@
     "released": "வங்கியிலிருந்து தங்கம் விடுவிக்கப்பட்டது",
     "select_some": "விடுவிக்க வேண்டியவற்றைத் தேர்ந்தெடுக்கவும்.",
     "panel_title": "Batch {{name}} · release some loans",
-    "panel_help": "Tick the loans whose gold you are taking back. The bank batch balance reduces by their amount.",
+    "panel_help": "தங்கத்தைத் திரும்பப் பெறும் கடன்களைத் தேர்ந்தெடுக்கவும். நிலுவை வட்டி முதலில் செலுத்தப்படும்; மீதி தொகுப்பு இருப்பைக் குறைக்கும்.",
     "releasing": "Releasing",
     "loans_n_one": "{{count}} loan",
     "loans_n_other": "{{count}} loans",
     "blocked_note": "Loans at a bank are blocked from auction, closing and renewal.",
     "kpi_at_banks": "At banks",
     "kpi_at_banks_sub": "{{loans}} loans · {{banks}} banks",
-    "kpi_interest": "Bank interest this month",
-    "kpi_interest_sub": "Estimated from each batch's rate",
-    "kpi_oldest": "Oldest open batch",
+    "kpi_interest": "இன்றுவரை வங்கி வட்டி",
+    "kpi_interest_sub": "திறந்த தொகுப்புகளுக்கு இன்று செலுத்த வேண்டியது",
     "title": "Batches",
     "batch": "Batch",
     "rate": "Rate",
-    "pick_one": "Pick a batch to see its loans and release some of them."
+    "pick_one": "Pick a batch to see its loans and release some of them.",
+    "due": "கெடு",
+    "overdue": "கெடு தாண்டியது",
+    "this_month": "இந்த மாதம்",
+    "maturity": "வங்கி கெடு தேதி",
+    "change_maturity": "மாற்று",
+    "save_maturity": "சேமி",
+    "cancel": "ரத்து",
+    "maturity_saved": "வங்கி கெடு தேதி மாற்றப்பட்டது",
+    "kpi_next_due": "அடுத்த வங்கி கெடு",
+    "kpi_overdue_sub_one": "{{count}} தொகுப்பு கெடு தாண்டியது",
+    "kpi_overdue_sub_other": "{{count}} தொகுப்புகள் கெடு தாண்டியவை",
+    "accrued": "இன்றுவரை வட்டி",
+    "accrued_line": "இருப்பு {{balance}} மீது இன்றுவரை வட்டி {{amount}} ({{from}} முதல் {{days}} நாட்கள்)"
+  },
+  "payoff": {
+    "principal": "அசல்",
+    "interest": "இன்றுவரை வட்டி",
+    "interest_detail": "ஆண்டுக்கு {{rate}}% · {{from}} முதல் {{days}} நாட்கள்",
+    "total": "பரிந்துரைக்கப்பட்ட செலுத்தும் தொகை",
+    "amount_repaid": "வங்கிக்குச் செலுத்திய தொகை (₹)",
+    "interest_paid": "அதில் வட்டி (₹)",
+    "principal_paid": "செலுத்திய அசல்: {{amount}}",
+    "use_suggested": "பரிந்துரையைப் பயன்படுத்து",
+    "paid_from": "செலுத்திய வழி",
+    "mode_cash": "ரொக்கப் பெட்டி",
+    "mode_bank": "கடையின் வங்கிக் கணக்கு",
+    "mode_cash_note": "வட்டி ரொக்கப் புத்தகத்தில் செலவாகப் பதியப்படும்.",
+    "mode_bank_note": "வட்டி செலவாகப் பதியப்படும்; ரொக்கப் புத்தகம் மாறாது.",
+    "rate": "வங்கி வட்டி விகிதம் (ஆண்டுக்கு %)",
+    "no_rate": "வட்டி விகிதம் அமைக்கப்படவில்லை, எனவே வட்டி சேர்க்கப்படவில்லை.",
+    "loading": "வட்டி கணக்கிடப்படுகிறது…"
   }
 }

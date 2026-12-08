@@ -1,6 +1,7 @@
 {
   "app_name": "Pawn ERP",
   "nav": {
+    "vendors": "విక్రేతలు",
     "dashboard": "డాష్‌బోర్డ్",
     "customers": "కస్టమర్లు",
     "loans": "రుణం",
@@ -315,6 +316,28 @@
     "col_collected": "Collected",
     "col_cash": "Cash in hand",
     "col_overdue": "Overdue",
-    "col_outstanding": "Outstanding"
+    "col_outstanding": "Outstanding",
+    "tab_followup": "ఫాలో-అప్",
+    "empty_followup": "ఫాలో-అప్ అవసరమైన తాకట్టులు లేవు."
+  },
+  "risk": {
+    "column": "ప్రమాదం",
+    "title": "ఫాలో-అప్ ప్రమాదం",
+    "level_low": "తక్కువ",
+    "level_medium": "మధ్యస్థం",
+    "level_high": "ఎక్కువ",
+    "reason_overdue": "పునరుద్ధరణ తేదీ దాటి {{days}} రోజులు",
+    "reason_ltv": "నేటి లోహ విలువలో {{percent}}% బాకీ",
+    "reason_no_payment": "{{days}} రోజులుగా చెల్లింపు లేదు",
+    "reason_renewed": "ఇది పునరుద్ధరించిన తాకట్టు",
+    "reason_past_auction": "గత {{count}} తాకట్టు వేలానికి వెళ్ళింది",
+    "reason_late_closures": "గత {{total}} తాకట్టులలో {{count}} ఆలస్యంగా మూసివేయబడ్డాయి",
+    "no_concerns": "హెచ్చరిక సంకేతాలు లేవు",
+    "scored_on": "{{date}} న స్కోర్ చేయబడింది.",
+    "not_scored": "ఇంకా స్కోర్ చేయలేదు.",
+    "list_hint": "40 లేదా అంతకంటే ఎక్కువ స్కోర్ ఉన్న తెరిచిన తాకట్టులు, ఎక్కువది ముందు.",
+    "refresh": "స్కోర్లను రిఫ్రెష్ చేయండి",
+    "refreshing": "స్కోర్ చేస్తోంది…",
+    "refreshed": "{{scored}} తాకట్టులు స్కోర్ చేయబడ్డాయి; {{flagged}} కి ఫాలో-అప్ అవసరం."
   }
 }

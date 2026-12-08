@@ -1,4 +1,4 @@
-import { api } from './client';
+import { api, withBranch } from './client';
 
 export type KycDocumentType = 'signature' | 'aadhaar' | 'pan' | 'address_proof' | 'photo_id' | 'other';
 
@@ -102,6 +102,67 @@ export interface CustomerActivity {
   createdOn: string;
 }
 
+export type StatementEventType =
+  | 'loan_given'
+  | 'renewal_new'
+  | 'advance_interest'
+  | 'renewal_fee'
+  | 'part_payment'
+  | 'closure'
+  | 'renewal_close'
+  | 'auction_sale'
+  | 'auction_refund'
+  | 'auction_refund_pending'
+  | 'auction_deficit';
+
+/** One money event. Debit: shop gave / customer owes more. Credit: customer paid. */
+export interface StatementEvent {
+  date: string;
+  type: StatementEventType;
+  loanId: number;
+  invoiceNo: number;
+  debit: number;
+  credit: number;
+  principalPart: number;
+  interestPart: number;
+  mode: string | null;
+  linkedInvoiceNo: number | null;
+  amount: number | null;
+  loanBalance: number;
+  /** Principal outstanding on all loans after the event */
+  balance: number;
+}
+
+export interface CustomerStatement {
+  shop: { name: string; branch: string; address: string; licenceNo: string };
+  customer: { id: number; customerId: number; name: string; fatherHusbandName: string; mobileNo: string; address: string };
+  from: string;
+  to: string;
+  asOf: string;
+  openingBalance: number;
+  closingBalance: number;
+  events: StatementEvent[];
+  totals: {
+    borrowed: number;
+    repaid: number;
+    principalRepaid: number;
+    interestPaid: number;
+    fees: number;
+    refunded: number;
+    totalDebit: number;
+    totalCredit: number;
+  };
+  openLoans: Array<{
+    loanId: number;
+    invoiceNo: number;
+    loanDate: string;
+    dueDate: string;
+    principal: number;
+    interestDue: number;
+    payableToday: number;
+  }>;
+}
+
 export type CustomerFilter = 'open_loans' | 'kyc_incomplete' | 'watchlist' | 'no_whatsapp';
 
 export const customersApi = {
@@ -159,4 +220,11 @@ export const customersApi = {
   deleteKyc: (customerId: number, docId: number) =>
     api.delete<Customer>(`/customers/${customerId}/kyc/${docId}`),
   activities: (id: number) => api.get<CustomerActivity[]>(`/customers/${id}/activities`),
+  statement: (id: number, branchId: number, range: { from?: string; to?: string }) => {
+    const q = new URLSearchParams();
+    if (range.from) q.set('from', range.from);
+    if (range.to) q.set('to', range.to);
+    const qs = q.toString();
+    return api.get<CustomerStatement>(withBranch(`/customers/${id}/statement${qs ? `?${qs}` : ''}`, branchId));
+  },
 };

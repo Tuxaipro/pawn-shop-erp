@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#10213f" />
+    <title>Pawn ERP - offline</title>
+    <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+    <style>
+      body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+        background: #10213f; color: #fff; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+      main { max-width: 360px; padding: 24px; text-align: center; }
+      img { width: 72px; height: 72px; border-radius: 16px; }
+      h1 { font-size: 22px; margin: 16px 0 8px; }
+      p { color: #c9d2e3; line-height: 1.5; margin: 0 0 20px; }
+      button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: #e3b54a;
+        color: #10213f; font-weight: 700; font-size: 15px; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icons/icon-192.png" alt="" />
+      <h1 id="title">You are offline</h1>
+      <p id="body">Pawn ERP needs an internet connection. Check the Wi-Fi or mobile data, then try again.</p>
+      <button id="retry" type="button" onclick="location.reload()">Try again</button>
+    </main>
+    <script>
+      // Same language as the app (saved by i18next under "language").
+      var text = {
+        ta: ['இணைய இணைப்பு இல்லை', 'Pawn ERP-க்கு இணைய இணைப்பு தேவை. Wi-Fi அல்லது மொபைல் டேட்டாவைச் சரிபார்த்து மீண்டும் முயலவும்.', 'மீண்டும் முயல்க'],
+        hi: ['आप ऑफ़लाइन हैं', 'Pawn ERP के लिए इंटरनेट कनेक्शन ज़रूरी है। Wi-Fi या मोबाइल डेटा जाँचें, फिर दोबारा कोशिश करें।', 'फिर कोशिश करें'],
+        kn: ['ನೀವು ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿದ್ದೀರಿ', 'Pawn ERP ಗೆ ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಬೇಕು. Wi-Fi ಅಥವಾ ಮೊಬೈಲ್ ಡೇಟಾ ಪರಿಶೀಲಿಸಿ, ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.', 'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ'],
+        ml: ['നിങ്ങൾ ഓഫ്‌ലൈനിലാണ്', 'Pawn ERP-ന് ഇന്റർനെറ്റ് കണക്ഷൻ വേണം. Wi-Fi അല്ലെങ്കിൽ മൊബൈൽ ഡാറ്റ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.', 'വീണ്ടും ശ്രമിക്കുക'],
+        te: ['మీరు ఆఫ్‌లైన్‌లో ఉన్నారు', 'Pawn ERP కి ఇంటర్నెట్ కనెక్షన్ అవసరం. Wi-Fi లేదా మొబైల్ డేటా చూసి, మళ్లీ ప్రయత్నించండి.', 'మళ్లీ ప్రయత్నించండి'],
+      };
+      try {
+        var lang = (localStorage.getItem('language') || navigator.language || 'en').slice(0, 2);
+        var t = text[lang];
+        if (t) {
+          document.documentElement.lang = lang;
+          document.getElementById('title').textContent = t[0];
+          document.getElementById('body').textContent = t[1];
+          document.getElementById('retry').textContent = t[2];
+        }
+      } catch (e) {}
+      // Come back by itself when the connection returns.
+      window.addEventListener('online', function () { location.reload(); });
+    </script>
+  </body>
+</html>

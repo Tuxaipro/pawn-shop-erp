@@ -9,6 +9,27 @@ import { BranchSelector } from './BranchSelector';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
 import { CAN_PLEDGE, type AppRole } from '../lib/appModules';
+import { usePwa } from '../lib/pwa';
+
+/** Shown only when the browser offers to install the app (beforeinstallprompt). */
+function InstallAppButton() {
+  const { t } = useTranslation('pwa');
+  const { canInstall, install } = usePwa();
+  if (!canInstall) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => void install()}
+      title={t('install_hint')}
+      className="inline-flex min-h-10 items-center gap-2 rounded-[10px] border-[1.5px] border-navy bg-white px-3 text-sm font-bold text-navy hover:bg-page"
+    >
+      <svg className="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" />
+      </svg>
+      {t('install')}
+    </button>
+  );
+}
 
 /** Header from the redesign: search (/), today's rate, branch, language and New pledge (F2). */
 export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
@@ -96,6 +117,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
       ) : null}
       <BranchSelector />
       <LanguageSwitcher />
+      <InstallAppButton />
       {canPledge && (
         <Link
           to="/loans/new"

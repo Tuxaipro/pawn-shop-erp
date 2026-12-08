@@ -21,6 +21,7 @@ import { loanRouter } from '../modules/loans/loan.routes.js';
 import { masterRouter } from '../modules/masters/master.routes.js';
 import { notificationRouter } from '../modules/notifications/notification.routes.js';
 import { payAdvanceRouter } from '../modules/pay-advances/pay-advance.routes.js';
+import { vendorRouter } from '../modules/vendors/vendor.routes.js';
 import { rateRouter } from '../modules/rates/rate.routes.js';
 import { renewalRouter } from '../modules/renewals/renewal.routes.js';
 import { reportsRouter } from '../modules/reports/reports.routes.js';
@@ -32,6 +33,7 @@ import { vaultRouter } from '../modules/vault/vault.routes.js';
 import { gstRouter } from '../modules/gst/gst.routes.js';
 import { registersRouter } from '../modules/registers/registers.routes.js';
 import { blockWhenReadOnly, requireFeature } from '../lib/entitlements.js';
+import { eventsRouter } from '../modules/events/events.routes.js';
 
 export const apiRouter = Router();
 
@@ -48,6 +50,8 @@ apiRouter.use('/auth', authRouter);
 const protectedApi = Router();
 protectedApi.use(authenticate);
 protectedApi.use(auditMiddleware);
+// Live updates: GET /events stream, and announces each successful write.
+protectedApi.use(eventsRouter);
 
 protectedApi.use('/dashboard', dashboardRouter);
 protectedApi.use('/branches', branchRouter);
@@ -70,6 +74,7 @@ protectedApi.use('/accounts', accountsRouter);
 protectedApi.use('/reports', reportsRouter);
 protectedApi.use('/investments', requireFeature('investments'), investmentRouter);
 protectedApi.use('/pay-advances', payAdvanceRouter);
+protectedApi.use('/vendors', vendorRouter);
 protectedApi.use('/gl', requireFeature('gl'), glRouter);
 protectedApi.use('/notifications', requireFeature('whatsapp'), notificationRouter);
 protectedApi.use('/approvals', approvalRouter);

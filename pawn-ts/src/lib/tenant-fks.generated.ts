@@ -378,5 +378,38 @@ export const FOREIGN_KEYS: Record<string, ForeignKey[]> = {
       "model": "TaxCode",
       "references": "id"
     }
+  ],
+  "VaultCashMovement": [
+    {
+      "field": "branchId",
+      "model": "Branch",
+      "references": "id"
+    }
+  ],
+  "CashAdjustment": [
+    {
+      "field": "branchId",
+      "model": "Branch",
+      "references": "id"
+    }
+  ],
+  "Vendor": [
+    {
+      "field": "branchId",
+      "model": "Branch",
+      "references": "id"
+    }
+  ],
+  "VendorTransaction": [
+    {
+      "field": "vendorId",
+      "model": "Vendor",
+      "references": "id"
+    },
+    {
+      "field": "branchId",
+      "model": "Branch",
+      "references": "id"
+    }
   ]
 };

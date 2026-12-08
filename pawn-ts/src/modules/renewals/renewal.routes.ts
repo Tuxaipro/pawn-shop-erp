@@ -89,7 +89,7 @@ renewalRouter.post('/:loanId/renew', async (req, res, next) => {
         entity: 'loan',
         entityId: loanId,
         branchId,
-        summary: `Renew loan ${loanId} as receipt ${body.newInvoiceNo} for ₹${body.newLoanAmount.toLocaleString('en-IN')}`,
+        summary: `Renew loan ${loanId} as receipt ${body.newInvoiceNo} for ₹${body.newLoanAmount.toLocaleString('en-IN')}${body.renewalFee ? `, fee ₹${body.renewalFee.toLocaleString('en-IN')}` : ''}`,
         amount: body.newLoanAmount,
         payload: { loanId, branchId, input },
         successStatus: 201,

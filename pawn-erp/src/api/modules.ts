@@ -1,4 +1,5 @@
 import { api, withBranch } from './client';
+import type { RiskLevel, RiskReason } from './loans';
 
 export interface DashboardSummary {
   branchId: number;
@@ -150,7 +151,7 @@ export interface DashboardSummary {
   todayIncome: number;
 }
 
-export type AttentionTab = 'due' | 'overdue' | 'auction' | 'bank';
+export type AttentionTab = 'due' | 'overdue' | 'auction' | 'bank' | 'followup';
 
 export interface CounterToday {
   date: string;
@@ -172,6 +173,9 @@ export interface AttentionRow {
   renewalDate: string;
   daysOverdue: number;
   bankName: string | null;
+  riskScore: number | null;
+  riskLevel: RiskLevel | null;
+  riskReasons: RiskReason[];
 }
 
 export const dashboardApi = {
@@ -186,11 +190,13 @@ export const dashboardApi = {
       byItem: { label: string; count: number }[];
     }>(withBranch('/dashboard/charts', branchId)),
   attention: (branchId: number, tab: AttentionTab, limit = 5) =>
-    api.get<{ counts: Record<AttentionTab, number>; rows: AttentionRow[] }>(
+    api.get<{ counts: Record<AttentionTab, number>; riskScoredOn: string | null; rows: AttentionRow[] }>(
       withBranch(`/dashboard/attention?tab=${tab}&limit=${limit}`, branchId)
     ),
   remind: (branchId: number, body: { tab?: Exclude<AttentionTab, 'bank'>; loanId?: number }) =>
     api.post<{ queued: number; skipped: number }>(withBranch('/dashboard/attention/remind', branchId), body),
+  refreshRiskScores: (branchId: number) =>
+    api.post<{ date: string; scored: number; flagged: number }>(withBranch('/dashboard/risk-scores/refresh', branchId), {}),
 };
 
 export interface InterestResult {
@@ -285,6 +291,9 @@ export interface RenewalPreview {
     netPayable: number;
     totalMonths: number;
     partPaymentTotal: number;
+    penalInterest?: number;
+    penalMonths?: number;
+    advanceInterestCredit?: number;
     dateBreakdown: string;
   } | null;
   canClose: boolean;
@@ -298,6 +307,8 @@ export interface RenewLoanInput {
   loanAmountWords: string;
   loanDate: string;
   interestDisAmt?: number;
+  /** Renewal fee (service charge), INR. */
+  renewalFee?: number;
   securityPin: string;
   /** Lending above the LTV cap, with the reason (needs approval unless owner / branch manager). */
   ltvOverride?: { reason: string };
@@ -312,6 +323,19 @@ export interface RenewLoanResult {
     loanAmount: number;
     renewalDate: string;
     settlementStatus: number;
+    renewalFee?: number;
+  };
+  settlement?: {
+    dueOnOldLoan: number;
+    renewalFee: number;
+    totalDue: number;
+    newLoanAmount: number;
+    cashFromCustomer: number;
+    cashToCustomer: number;
+    interestAmount: number;
+    penalInterest: number;
+    penalMonths: number;
+    discount: number;
   };
 }
 

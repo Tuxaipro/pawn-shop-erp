@@ -163,7 +163,7 @@ function IntentTable({ status }: { status: 'pending' | 'confirmed' }) {
   const { data, isLoading } = useQuery({
     queryKey: ['upi', 'list', status],
     queryFn: () => upiApi.list({ status }),
-    refetchInterval: status === 'pending' ? 30_000 : false,
+    refetchInterval: status === 'pending' ? 300_000 : false, // live updates refresh it
   });
   const done = () => {
     queryClient.invalidateQueries({ queryKey: ['upi'] });

@@ -197,6 +197,38 @@ const DEFAULT_SUB_ITEMS: SubItemSeed[] = [
 
 ];
 
+/**
+ * More ornament types every shop gets (added only where missing, so names a shop edited stay).
+ * They are still gold or silver: diamond and stone-set pieces are valued on metal weight after
+ * the stone weight is deducted on the item line.
+ */
+export const EXTRA_SUB_CATEGORIES: SubCategorySeed[] = [
+  { categoryNameEn: 'Gold', nameEn: 'Diamond Jewellery', nameTa: 'வைர நகை' },
+  { categoryNameEn: 'Gold', nameEn: 'Stone-set Jewellery', nameTa: 'கல் பதித்த நகை' },
+  { categoryNameEn: 'Silver', nameEn: 'Pooja Articles', nameTa: 'பூஜை பொருட்கள்' },
+  { categoryNameEn: 'Silver', nameEn: 'Silver Jewellery', nameTa: 'வெள்ளி நகை' },
+];
+
+export const EXTRA_SUB_ITEMS: SubItemSeed[] = [
+  { categoryNameEn: 'Gold', subCategoryNameEn: 'Diamond Jewellery', nameEn: 'Diamond Ring', nameTa: 'வைர மோதிரம்' },
+  { categoryNameEn: 'Gold', subCategoryNameEn: 'Diamond Jewellery', nameEn: 'Diamond Earring', nameTa: 'வைரத் தோடு' },
+  { categoryNameEn: 'Gold', subCategoryNameEn: 'Diamond Jewellery', nameEn: 'Diamond Necklace', nameTa: 'வைர நெக்லஸ்' },
+  { categoryNameEn: 'Gold', subCategoryNameEn: 'Diamond Jewellery', nameEn: 'Diamond Nose Stud', nameTa: 'வைர மூக்குத்தி' },
+  { categoryNameEn: 'Gold', subCategoryNameEn: 'Diamond Jewellery', nameEn: 'Diamond Pendant', nameTa: 'வைர டாலர்' },
+  { categoryNameEn: 'Gold', subCategoryNameEn: 'Stone-set Jewellery', nameEn: 'Stone Necklace', nameTa: 'கல் நெக்லஸ்' },
+  { categoryNameEn: 'Gold', subCategoryNameEn: 'Stone-set Jewellery', nameEn: 'Stone Bangle', nameTa: 'கல் வளையல்' },
+  { categoryNameEn: 'Gold', subCategoryNameEn: 'Stone-set Jewellery', nameEn: 'Stone Earring', nameTa: 'கல் தோடு' },
+  { categoryNameEn: 'Gold', subCategoryNameEn: 'Stone-set Jewellery', nameEn: 'Kemp Jewellery', nameTa: 'கெம்பு நகை' },
+  { categoryNameEn: 'Gold', subCategoryNameEn: 'Stone-set Jewellery', nameEn: 'Antique Jewellery', nameTa: 'ஆன்டிக் நகை' },
+  { categoryNameEn: 'Silver', subCategoryNameEn: 'Pooja Articles', nameEn: 'Kuthu Vilakku', nameTa: 'குத்துவிளக்கு' },
+  { categoryNameEn: 'Silver', subCategoryNameEn: 'Pooja Articles', nameEn: 'Kumkum Box', nameTa: 'குங்குமச் சிமிழ்' },
+  { categoryNameEn: 'Silver', subCategoryNameEn: 'Pooja Articles', nameEn: 'Pooja Plate', nameTa: 'பூஜை தட்டு' },
+  { categoryNameEn: 'Silver', subCategoryNameEn: 'Pooja Articles', nameEn: 'Idol', nameTa: 'சிலை' },
+  { categoryNameEn: 'Silver', subCategoryNameEn: 'Silver Jewellery', nameEn: 'Silver Chain', nameTa: 'வெள்ளி செயின்' },
+  { categoryNameEn: 'Silver', subCategoryNameEn: 'Silver Jewellery', nameEn: 'Silver Kada', nameTa: 'வெள்ளி காப்பு' },
+  { categoryNameEn: 'Silver', subCategoryNameEn: 'Silver Jewellery', nameEn: 'Waist Chain', nameTa: 'அரைஞாண் கொடி' },
+];
+
 function norm(name: string) {
   return name.trim().toLowerCase();
 }
@@ -401,6 +433,9 @@ export async function seedCommodityMasters(
   }
 
   await resetMasterSequences();
+  const extra = await ensureExtraMasters(prisma);
+  for (const [k, v] of extra.subCategories) subCategoriesByKey.set(k, v);
+  for (const [k, v] of extra.subItems) subItemsByKey.set(k, v);
 
   const source = fromDb ? 'existing database' : 'default templates';
   console.log(
@@ -408,4 +443,55 @@ export async function seedCommodityMasters(
   );
 
   return { categoriesByNameEn, subCategoriesByKey, subItemsByKey };
+}
+
+/**
+ * Adds the EXTRA_* ornament types for the current shop where they are missing. Never changes a
+ * row that exists (a shop may have renamed it). Returns every extra row by key.
+ */
+export async function ensureExtraMasters(prisma: PrismaClient) {
+  const subCategories = new Map<string, { id: number; commodityTypeId: number; nameEn: string }>();
+  const subItems = new Map<string, { id: bigint; commodityTypeId: number; subCategoryId: number; nameEn: string }>();
+  let created = 0;
+  const names = (nameEn: string) => (MASTER_NAMES[nameEn] ? { names: MASTER_NAMES[nameEn] } : {});
+
+  const categories = await prisma.commodityMainCategory.findMany({ where: { isDeleted: false } });
+  const categoryId = (nameEn: string) => categories.find((c) => norm(c.nameEn) === norm(nameEn))?.id;
+
+  for (const seed of EXTRA_SUB_CATEGORIES) {
+    const commodityTypeId = categoryId(seed.categoryNameEn);
+    if (!commodityTypeId) continue;
+    let row = await prisma.commoditySubCategory.findFirst({
+      where: { commodityTypeId, nameEn: { equals: seed.nameEn, mode: 'insensitive' }, isDeleted: false },
+    });
+    if (!row) {
+      row = await prisma.commoditySubCategory.create({
+        data: { commodityTypeId, nameEn: seed.nameEn, nameTa: seed.nameTa, ...names(seed.nameEn), status: true },
+      });
+      created++;
+    }
+    subCategories.set(subCategoryKey(commodityTypeId, row.nameEn), { id: row.id, commodityTypeId, nameEn: row.nameEn });
+  }
+
+  for (const seed of EXTRA_SUB_ITEMS) {
+    const commodityTypeId = categoryId(seed.categoryNameEn);
+    const sub = commodityTypeId ? subCategories.get(subCategoryKey(commodityTypeId, seed.subCategoryNameEn)) : undefined;
+    if (!commodityTypeId || !sub) continue;
+    let row = await prisma.commoditySubItem.findFirst({
+      where: { commodityTypeId, subCategoryId: sub.id, nameEn: { equals: seed.nameEn, mode: 'insensitive' }, isDeleted: false },
+    });
+    if (!row) {
+      row = await prisma.commoditySubItem.create({
+        data: { commodityTypeId, subCategoryId: sub.id, nameEn: seed.nameEn, nameTa: seed.nameTa, ...names(seed.nameEn), status: true },
+      });
+      created++;
+    }
+    subItems.set(subItemKey(commodityTypeId, sub.id, row.nameEn), {
+      id: row.id,
+      commodityTypeId,
+      subCategoryId: sub.id,
+      nameEn: row.nameEn,
+    });
+  }
+  return { subCategories, subItems, created };
 }

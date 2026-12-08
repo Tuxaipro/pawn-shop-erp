@@ -8,10 +8,12 @@ import { LicenceReminder } from '../components/dashboard/LicenceReminder';
 import { Card } from '../components/ui/Card';
 import { Badge, type BadgeVariant } from '../components/ui/Badge';
 import { NavIcon } from '../components/Sidebar';
+import { RiskBadge, riskReasonText } from '../components/RiskBadge';
 import { useAuth } from '../context/AuthContext';
 import { useBranch } from '../context/BranchContext';
 import { useModuleSettings } from '../context/ModuleSettingsContext';
 import { cn } from '../lib/cn';
+import { formatDateIN } from '../lib/formatDate';
 
 type Role = 'SUPER_ADMIN' | 'BRANCH_MANAGER' | 'CASHIER' | 'APPRAISER' | 'ACCOUNTANT' | 'AUDITOR';
 
@@ -23,6 +25,7 @@ const SHOW = {
   vault: ['SUPER_ADMIN', 'BRANCH_MANAGER', 'APPRAISER', 'AUDITOR'],
   chart: ['SUPER_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'AUDITOR'],
   remind: ['SUPER_ADMIN', 'BRANCH_MANAGER', 'CASHIER'],
+  rescore: ['SUPER_ADMIN', 'BRANCH_MANAGER'],
 } satisfies Record<string, Role[]>;
 
 const can = (role: string | undefined, block: keyof typeof SHOW) => !!role && (SHOW[block] as string[]).includes(role);
@@ -74,7 +77,7 @@ function Kpi({ label, value, sub, children, tone }: { label: string; value: stri
   );
 }
 
-const TAB_PILL: Record<AttentionTab, BadgeVariant> = { due: 'amber', overdue: 'red', auction: 'purple', bank: 'blue' };
+const TAB_PILL: Record<AttentionTab, BadgeVariant> = { due: 'amber', overdue: 'red', followup: 'red', auction: 'purple', bank: 'blue' };
 
 function waLink(row: AttentionRow, text: string) {
   const digits = row.mobile.replace(/\D/g, '');
@@ -90,7 +93,7 @@ function AttentionCard({ branchId, role, hasWhatsapp }: { branchId: number; role
   const { data } = useQuery({
     queryKey: ['dashboard', 'attention', branchId, tab],
     queryFn: () => dashboardApi.attention(branchId, tab),
-    refetchInterval: 60_000,
+    refetchInterval: 300_000, // live updates refresh it; slow poll is the fallback
   });
   const remind = useMutation({
     mutationFn: (body: { tab?: Exclude<AttentionTab, 'bank'>; loanId?: number }) => dashboardApi.remind(branchId, body),
@@ -100,8 +103,17 @@ function AttentionCard({ branchId, role, hasWhatsapp }: { branchId: number; role
     },
     onError: (e) => setNote((e as Error).message),
   });
+  const rescore = useMutation({
+    mutationFn: () => dashboardApi.refreshRiskScores(branchId),
+    onSuccess: (r) => {
+      setNote(t('risk.refreshed', { scored: r.scored, flagged: r.flagged }));
+      qc.invalidateQueries({ queryKey: ['dashboard', 'attention'] });
+      qc.invalidateQueries({ queryKey: ['loans'] });
+    },
+    onError: (e) => setNote((e as Error).message),
+  });
   const counts = data?.counts;
-  const tabs: AttentionTab[] = ['due', 'overdue', 'auction', 'bank'];
+  const tabs: AttentionTab[] = ['due', 'overdue', 'followup', 'auction', 'bank'];
   const canRemind = can(role, 'remind') && tab !== 'bank';
 
   const status = (r: AttentionRow) =>
@@ -114,7 +126,9 @@ function AttentionCard({ branchId, role, hasWhatsapp }: { branchId: number; role
           : r.bankName ?? t('dash.status_bank');
 
   const action = (r: AttentionRow) =>
-    tab === 'due' || tab === 'overdue'
+    tab === 'followup'
+      ? { label: t('dash.act_view'), to: `/loans/${r.loanId}` }
+      : tab === 'due' || tab === 'overdue'
       ? { label: t('dash.act_collect'), to: `/part-payments/record?loanId=${r.loanId}` }
       : tab === 'auction'
         ? { label: t('dash.act_notice'), to: `/auctions` }
@@ -168,6 +182,25 @@ function AttentionCard({ branchId, role, hasWhatsapp }: { branchId: number; role
           </button>
         ))}
       </div>
+      {tab === 'followup' && (
+        <div className="mx-5 mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-2">
+          <span>
+            {t('risk.list_hint')}{' '}
+            {data?.riskScoredOn ? t('risk.scored_on', { date: formatDateIN(data.riskScoredOn) }) : t('risk.not_scored')}
+          </span>
+          {can(role, 'rescore') && (
+            <button
+              type="button"
+              data-testid="risk-refresh"
+              disabled={rescore.isPending}
+              onClick={() => rescore.mutate()}
+              className="font-semibold text-[#8A6100] hover:underline disabled:opacity-50"
+            >
+              {rescore.isPending ? t('risk.refreshing') : t('risk.refresh')}
+            </button>
+          )}
+        </div>
+      )}
       {note && <p className="mx-5 mt-3 rounded-lg bg-page px-3 py-2 text-sm text-ink">{note}</p>}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -198,7 +231,14 @@ function AttentionCard({ branchId, role, hasWhatsapp }: { branchId: number; role
                   </td>
                   <td className="px-3 py-3 text-right font-semibold tabular-nums">{inr(r.loanAmount)}</td>
                   <td className="px-3 py-3">
-                    <Badge variant={TAB_PILL[tab]}>{status(r)}</Badge>
+                    {tab === 'followup' ? (
+                      <>
+                        <RiskBadge score={r.riskScore} level={r.riskLevel} reasons={r.riskReasons} />
+                        {r.riskReasons[0] && <span className="mt-1 block text-xs text-ink-2">{riskReasonText(t, r.riskReasons[0])}</span>}
+                      </>
+                    ) : (
+                      <Badge variant={TAB_PILL[tab]}>{status(r)}</Badge>
+                    )}
                   </td>
                   <td className="px-5 py-3">
                     <div className="flex items-center justify-end gap-2">
@@ -332,7 +372,7 @@ export function DashboardPage() {
   const { data: today } = useQuery({
     queryKey: ['dashboard', 'today', branchId],
     queryFn: () => dashboardApi.today(branchId),
-    refetchInterval: 60_000,
+    refetchInterval: 300_000,
   });
   const { data: summary } = useQuery({
     queryKey: ['dashboard', 'summary', branchId],

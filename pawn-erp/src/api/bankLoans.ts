@@ -11,8 +11,30 @@ export interface BankLoanListItem {
   receiptNo: string;
   depositAmount: number;
   depositDate: string | null;
+  /** When the bank wants it repaid */
+  maturityDate: string | null;
+  /** The day the gold came back from the bank */
   closingDate: string | null;
   isBankSettled: boolean;
+  batchId: number | null;
+  releasedAmount: number;
+}
+
+/** cash: paid from the drawer (goes in the cash book); bank: from the shop's bank account */
+export type PaymentMode = 'cash' | 'bank';
+
+/** Suggested payoff to the bank: principal + simple interest to the release date */
+export interface ReleaseQuote {
+  principal: number;
+  interest: number;
+  total: number;
+  ratePercent: number;
+  /** Interest runs from this date (pledge date or last release) */
+  interestFrom: string | null;
+  days: number;
+  releasingAll: boolean;
+  /** Set when a single pledge belongs to an open batch */
+  batchId?: number | null;
 }
 
 export interface EligibleLoanItem {
@@ -35,10 +57,15 @@ export interface BankBatch {
   balance: number;
   ratePercent: number;
   pledgeDate: string;
+  maturityDate: string | null;
   closedDate: string | null;
   status: 'open' | 'closed';
   pledges: number;
   openPledges: number;
+  /** Interest owed to the bank today on the outstanding balance */
+  accruedInterest: number;
+  interestFrom: string | null;
+  interestDays: number;
 }
 
 export interface BankBatchDetail extends BankBatch {
@@ -50,6 +77,7 @@ export interface BankBatchDetail extends BankBatch {
     depositAmount: number;
     releasedAmount: number;
     isBankSettled: boolean;
+    maturityDate: string | null;
     closingDate: string | null;
   }>;
 }
@@ -61,8 +89,23 @@ export const bankLoansApi = {
   releaseFromBatch: (
     id: number,
     branchId: number,
-    data: { depositIds: number[]; amountRepaid: number; releaseDate: string; securityPin: string }
+    data: {
+      depositIds: number[];
+      amountRepaid: number;
+      interestPaid?: number;
+      paymentMode: PaymentMode;
+      releaseDate: string;
+      securityPin: string;
+    }
   ) => api.post<BankBatchDetail>(withBranch(`/repledges/batches/${id}/release`, branchId), data),
+  batchQuote: (id: number, branchId: number, depositIds: number[], releaseDate: string) =>
+    api.get<ReleaseQuote>(
+      withBranch(`/repledges/batches/${id}/quote?releaseDate=${releaseDate}&depositIds=${depositIds.join(',')}`, branchId)
+    ),
+  quote: (id: number, branchId: number, closingDate: string, ratePercent?: number) =>
+    api.get<ReleaseQuote>(
+      withBranch(`/repledges/${id}/quote?closingDate=${closingDate}${ratePercent ? `&ratePercent=${ratePercent}` : ''}`, branchId)
+    ),
   list: (
     branchId: number,
     params: {
@@ -107,6 +150,7 @@ export const bankLoansApi = {
       bankName: string;
       depositAmount: number;
       depositDate: string;
+      maturityDate?: string;
       receiptNo?: string;
     }
   ) => api.post('/repledges', { ...data, branchId }),
@@ -115,6 +159,7 @@ export const bankLoansApi = {
     data: {
       bankName: string;
       depositDate: string;
+      maturityDate?: string;
       receiptNo?: string;
       ratePercent?: number;
       items: Array<{ loanId: number; depositAmount: number }>;
@@ -124,6 +169,29 @@ export const bankLoansApi = {
       '/repledges/batch',
       { ...data, branchId }
     ),
-  release: (id: number, branchId: number, data: { closingDate: string; securityPin: string }) =>
+  release: (
+    id: number,
+    branchId: number,
+    data: {
+      closingDate: string;
+      securityPin: string;
+      amountRepaid?: number;
+      interestPaid?: number;
+      ratePercent?: number;
+      paymentMode: PaymentMode;
+    }
+  ) =>
     api.post(withBranch(`/repledges/${id}/settle`, branchId), data),
+  setBatchMaturity: (id: number, branchId: number, maturityDate: string) =>
+    api.patch<BankBatchDetail>(withBranch(`/repledges/batches/${id}/maturity`, branchId), { maturityDate }),
 };
+
+/** The usual bank gold-loan term: the form suggests a due date this many months after the deposit. */
+export const DEFAULT_BANK_TERM_MONTHS = 12;
+
+/** Deposit date plus the usual term, as YYYY-MM-DD. */
+export function suggestedMaturity(depositDate: string, months = DEFAULT_BANK_TERM_MONTHS): string {
+  const [y, m, d] = depositDate.split('-').map(Number);
+  if (!y || !m || !d) return '';
+  return new Date(Date.UTC(y, m - 1 + months, d)).toISOString().slice(0, 10);
+}

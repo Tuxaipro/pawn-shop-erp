@@ -97,6 +97,7 @@ export const PayAdvancesPage = lazyNamed(
   () => import('./pages/pay-advances/PayAdvancesPage'),
   'PayAdvancesPage'
 );
+export const VendorsPage = lazyNamed(() => import('./pages/vendors/VendorsPage'), 'VendorsPage');
 export const ReportsPage = lazyNamed(() => import('./pages/reports/ReportsPage'), 'ReportsPage');
 export const SettingsLayout = lazyNamed(
   () => import('./pages/settings/SettingsLayout'),

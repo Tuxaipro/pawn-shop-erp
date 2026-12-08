@@ -1,0 +1,16 @@
+{
+  "install": "Install app",
+  "install_hint": "Install Pawn ERP on this device",
+  "update_ready": "A new version of Pawn ERP is ready.",
+  "reload": "Reload",
+  "later": "Later",
+  "scan": {
+    "starting": "Starting camera…",
+    "hint": "Point the camera at the packet QR code.",
+    "camera_denied": "Camera permission was refused. Allow the camera for this site in the browser settings, or type the code or use a USB scanner.",
+    "camera_missing": "No camera found on this device. Type the code or use a USB scanner.",
+    "camera_busy": "The camera is being used by another app. Close it and try again.",
+    "camera_insecure": "The camera works only on a secure (https) address. Type the code or use a USB scanner.",
+    "camera_unsupported": "This browser cannot use the camera here. Type the code or use a USB scanner."
+  }
+}

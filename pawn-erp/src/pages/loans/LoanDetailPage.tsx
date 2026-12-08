@@ -15,6 +15,7 @@ import { formatDateIN } from '../../lib/formatDate';
 import { localizedCommodity, localizedItemNames } from '../../lib/localizedItem';
 import { cn } from '../../lib/cn';
 import { PageHeader } from '../../components/PageHeader';
+import { RiskBadge, RiskPanel } from '../../components/RiskBadge';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardTitle } from '../../components/ui/Card';
@@ -85,6 +86,7 @@ export function LoanDetailPage() {
             </Badge>
             {loan.atBank && <Badge variant="blue">{t('detail.at_bank', { bank: loan.atBank })}</Badge>}
             {loan.valuation?.ltvOverride && <Badge variant="danger">{t('detail.above_limit')}</Badge>}
+            {isOpen && loan.risk && <RiskBadge score={loan.risk.riskScore} level={loan.risk.riskLevel} reasons={loan.risk.riskReasons} />}
           </span>
         }
         aside={
@@ -409,6 +411,12 @@ export function LoanDetailPage() {
                 <dd className="font-medium">{loan.interestTerms.penalRatePerMonth}% / {t('detail.month')}</dd>
               </div>
             )}
+            {(loan.interestTerms?.renewalFee ?? 0) > 0 && (
+              <div className="flex justify-between gap-4" data-testid="loan-renewal-fee">
+                <dt className="text-zinc-500">{t('renewal:renew.fee')}</dt>
+                <dd className="font-medium">{formatMoney(loan.interestTerms.renewalFee ?? 0)}</dd>
+              </div>
+            )}
             {loan.valuation?.marketValue != null && (
               <>
                 <div className="flex justify-between gap-4 border-t border-zinc-100 pt-2">
@@ -458,6 +466,9 @@ export function LoanDetailPage() {
         </Card>
 
           {loan.packet && <LoanPacketCard loan={loan} />}
+          {isOpen && loan.risk && (
+            <RiskPanel score={loan.risk.riskScore} level={loan.risk.riskLevel} reasons={loan.risk.riskReasons} scoredOn={loan.risk.riskScoredOn} />
+          )}
           <Card>
             <CardTitle>{t('detail.bank')}</CardTitle>
             <p className="mt-3 text-sm text-ink-2">

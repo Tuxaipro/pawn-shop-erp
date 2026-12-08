@@ -1,0 +1,83 @@
+{
+  "title": "Vendors",
+  "subtitle": "Suppliers you buy from or pay: bills, payments and balance due",
+  "add_vendor": "Add vendor",
+  "read_only": "Read only: you can view vendors and ledgers but not change them.",
+  "total_due": "Total due to vendors",
+  "vendor_count": "Active vendors",
+  "show_inactive": "Show inactive vendors",
+  "empty": "No vendors yet.",
+  "cols": {
+    "name": "Vendor",
+    "mobile": "Mobile",
+    "gstin": "GSTIN",
+    "last_entry": "Last entry",
+    "status": "Status",
+    "balance_due": "Balance due",
+    "actions": "Actions"
+  },
+  "status": {
+    "active": "Active",
+    "inactive": "Inactive"
+  },
+  "form": {
+    "add_title": "Add vendor",
+    "edit_title": "Edit vendor",
+    "name": "Vendor name",
+    "mobile": "Mobile number",
+    "gstin": "GSTIN (optional)",
+    "address": "Address",
+    "opening_balance": "Opening balance (₹)",
+    "opening_hint": "Opening balance is what the shop already owed this vendor when you added them.",
+    "save": "Save vendor",
+    "cancel": "Cancel"
+  },
+  "detail": {
+    "ledger": "Ledger",
+    "edit": "Edit",
+    "back": "Close",
+    "add_bill": "Add bill",
+    "add_payment": "Add payment",
+    "deactivate": "Deactivate",
+    "activate": "Activate",
+    "deactivate_confirm": "Deactivate this vendor? Their ledger is kept and you can activate them again.",
+    "from": "From",
+    "to": "To",
+    "clear": "Clear dates",
+    "download_csv": "Download CSV",
+    "print": "Print",
+    "opening_row": "Opening balance",
+    "closing_row": "Closing balance / totals"
+  },
+  "ledger": {
+    "date": "Date",
+    "type": "Type",
+    "reference": "Bill / ref no.",
+    "description": "Description",
+    "mode": "Paid by",
+    "bill": "Bill",
+    "payment": "Payment",
+    "balance": "Balance",
+    "empty": "No bills or payments in this period."
+  },
+  "kinds": {
+    "bill": "Bill",
+    "payment": "Payment"
+  },
+  "modes": {
+    "cash": "Cash (drawer)",
+    "bank": "Bank",
+    "upi": "UPI"
+  },
+  "txn": {
+    "bill_title": "New bill",
+    "payment_title": "New payment",
+    "date": "Date",
+    "amount": "Amount (₹)",
+    "mode": "Paid by",
+    "reference": "Bill / ref no.",
+    "description": "Description",
+    "save": "Save",
+    "cash_hint": "A cash payment comes out of the drawer for that day and shows in Cash & close day."
+  }
+}

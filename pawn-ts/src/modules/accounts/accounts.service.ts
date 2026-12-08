@@ -4,7 +4,17 @@ import { dec } from '../../lib/loan-helper.js';
 import { parseDateOnly, formatDateOnly } from '../../lib/loan-dates.js';
 import { sumDenominations, type DenominationInput } from '../../lib/cash-denominations.js';
 import { AppError } from '../../shared/errors.js';
+import { logAudit } from '../../lib/audit.service.js';
 import type { Prisma } from '@prisma/client';
+import {
+  cashPosition,
+  checkVaultMove,
+  expectedDrawerCash,
+  round2,
+  safeBalance,
+  sumAdjustments,
+  type VaultDirection,
+} from './cash-book.js';
 
 /** Midnight in India for a UTC-midnight calendar date (for timestamp columns). */
 function istStart(d: Date) {
@@ -48,21 +58,48 @@ async function getCashLimit(): Promise<number> {
   return org?.cashLimit ? dec(org.cashLimit) : 0;
 }
 
+/** Expected drawer (counter) cash at day end. The safe is counted separately. */
 function computeBookClosingBalance(
   opening: number,
   summary: { income: number; expense: number; pettyCash: number; topUp: number },
-  txns: { collections: number; disbursements: number; shopBankDeposits: number }
+  txns: {
+    collections: number;
+    disbursements: number;
+    shopBankDeposits: number;
+    transfersIn: number;
+    transfersOut: number;
+    vaultToSafe: number;
+    vaultFromSafe: number;
+    adjustments: number;
+    vendorCashPayments: number;
+  }
 ) {
-  return (
-    opening +
-    summary.income +
-    summary.topUp +
-    txns.collections -
-    summary.expense -
-    summary.pettyCash -
-    txns.disbursements -
-    txns.shopBankDeposits
-  );
+  return expectedDrawerCash({
+    opening,
+    income: summary.income,
+    topUp: summary.topUp,
+    collections: txns.collections,
+    transfersIn: txns.transfersIn,
+    expense: summary.expense,
+    pettyCash: summary.pettyCash,
+    disbursements: txns.disbursements,
+    transfersOut: txns.transfersOut,
+    shopBankDeposits: txns.shopBankDeposits,
+    vaultFromSafe: txns.vaultFromSafe,
+    vaultToSafe: txns.vaultToSafe,
+    adjustments: txns.adjustments,
+    vendorCashPayments: txns.vendorCashPayments,
+  });
+}
+
+/** Safe balance at the end of a date (or before it, with `before`). */
+async function safeBalanceAsOf(branchId: number, date: Date, before = false) {
+  const rows = await prisma.vaultCashMovement.groupBy({
+    by: ['direction'],
+    where: { branchId, movementDate: before ? { lt: date } : { lte: date } },
+    _sum: { amount: true },
+  });
+  return safeBalance(rows.map((r) => ({ direction: r.direction, amount: dec(r._sum.amount ?? 0) })));
 }
 
 async function saveDenominations(balanceId: number, items: DenominationInput[]) {
@@ -271,7 +308,7 @@ async function getDayTransactions(date: string, branchId: number) {
     settledLoansInRange(branchId, start, end),
     prisma.loan.aggregate({
       where: { branchId, loanDate: { gte: start, lt: end } },
-      _sum: { loanAmount: true, advanceInterestAmount: true },
+      _sum: { loanAmount: true, advanceInterestAmount: true, renewalFee: true },
       _count: true,
     }),
     prisma.cashTransfer.aggregate({
@@ -293,6 +330,26 @@ async function getDayTransactions(date: string, branchId: number) {
     }),
   ]);
 
+  // Drawer ↔ safe moves, cash adjustments and vendor cash payments for the day.
+  const [vaultMoves, adjustmentRows, vendorCash] = await Promise.all([
+    prisma.vaultCashMovement.groupBy({
+      by: ['direction'],
+      where: { branchId, movementDate: { gte: start, lt: end } },
+      _sum: { amount: true },
+    }),
+    prisma.cashAdjustment.findMany({
+      where: { branchId, adjustmentDate: { gte: start, lt: end } },
+      select: { amount: true },
+    }),
+    prisma.vendorTransaction.aggregate({
+      where: { branchId, kind: 'payment', paymentMode: 'cash', txnDate: { gte: start, lt: end } },
+      _sum: { amount: true },
+    }),
+  ]);
+  const vaultSum = (dir: VaultDirection) =>
+    dec(vaultMoves.find((v) => v.direction === dir)?._sum.amount ?? 0);
+  const adjustmentTotals = sumAdjustments(adjustmentRows.map((a) => dec(a.amount)));
+
   const partPaymentTotal = dec(partPayments._sum.amount ?? 0);
   let loanSettlements = 0;
   for (const loan of settledLoans) {
@@ -300,7 +357,9 @@ async function getDayTransactions(date: string, branchId: number) {
   }
 
   return {
-    collections: partPaymentTotal + loanSettlements,
+    // Renewal fees are shop income taken in cash at the renewal counter.
+    collections: partPaymentTotal + loanSettlements + dec(newLoans._sum.renewalFee ?? 0),
+    renewalFees: dec(newLoans._sum.renewalFee ?? 0),
     partPayments: partPaymentTotal,
     loanSettlements,
     loanSettlementCount: settledLoans.length,
@@ -310,6 +369,13 @@ async function getDayTransactions(date: string, branchId: number) {
     transfersIn: dec(transfersIn._sum.amount ?? 0),
     transfersOut: dec(transfersOut._sum.amount ?? 0),
     shopBankDeposits: dec(shopDeposits._sum.amount ?? 0),
+    vaultToSafe: vaultSum('to_vault'),
+    vaultFromSafe: vaultSum('from_vault'),
+    // Signed net; kept apart from income and expense.
+    adjustments: adjustmentTotals.net,
+    adjustmentsAdded: adjustmentTotals.added,
+    adjustmentsRemoved: adjustmentTotals.removed,
+    vendorCashPayments: dec(vendorCash._sum.amount ?? 0),
     // Shown for information: UPI money is in the bank, not in the cash drawer.
     upiCollections: dec(upi._sum.amount ?? 0),
     upiCollectionCount: upi._count,
@@ -324,17 +390,13 @@ export async function getDailyBalance(date: string, branchId: number) {
   const txns = await getDayTransactions(date, branchId);
   const opening = dec(row.openingBalance);
   const bookClosingBalance = computeBookClosingBalance(opening, summary, txns);
-  const cashInHand =
-    opening +
-    summary.income +
-    summary.topUp +
-    txns.collections +
-    txns.transfersIn -
-    summary.expense -
-    summary.pettyCash -
-    txns.disbursements -
-    txns.transfersOut -
-    txns.shopBankDeposits;
+  // Drawer cash expected now (same sum as the book closing balance).
+  const cashInHand = bookClosingBalance;
+  const [safeOpening, safeClosing] = await Promise.all([
+    safeBalanceAsOf(branchId, balanceDate, true),
+    safeBalanceAsOf(branchId, balanceDate),
+  ]);
+  const position = cashPosition(cashInHand, safeClosing);
 
   const cashLimit = await getCashLimit();
   const denominations = await loadDenominations(row.id);
@@ -344,6 +406,11 @@ export async function getDailyBalance(date: string, branchId: number) {
   return {
     date,
     branchId,
+    // Counter (drawer), safe (vault) and the branch total.
+    counterCash: position.counter,
+    safeOpening,
+    safeBalance: position.safe,
+    branchCashTotal: position.total,
     openingBalance: opening,
     closingBalance: row.closingBalance ? dec(row.closingBalance) : null,
     physicalCount: row.physicalCount ? dec(row.physicalCount) : null,
@@ -354,8 +421,9 @@ export async function getDailyBalance(date: string, branchId: number) {
     bookClosingBalance,
     closingVariance: row.closingVariance ? dec(row.closingVariance) : null,
     cashLimit,
-    cashOverLimit: cashLimit > 0 && cashInHand > cashLimit,
-    excessCash: cashLimit > 0 ? Math.max(0, cashInHand - cashLimit) : 0,
+    // The limit is for all cash in the branch (drawer + safe).
+    cashOverLimit: cashLimit > 0 && position.total > cashLimit,
+    excessCash: cashLimit > 0 ? round2(Math.max(0, position.total - cashLimit)) : 0,
     ...summaryRest,
     ...txns,
     variance:
@@ -456,9 +524,11 @@ export async function closeDay(
     );
   }
 
+  // Physical count is the drawer only; the safe is added for the cash-limit check.
   const cashLimit = await getCashLimit();
+  const safeNow = await safeBalanceAsOf(branchId, balanceDate);
   const recommendedBankDeposit =
-    cashLimit > 0 ? Math.max(0, physicalCount - cashLimit) : 0;
+    cashLimit > 0 ? round2(Math.max(0, physicalCount + safeNow - cashLimit)) : 0;
 
   const closingVariance = physicalCount - bookClosingBalance;
 
@@ -733,6 +803,18 @@ export async function getUnifiedLedger(date: string, branchId: number) {
         ref: `LN-${l.id}`,
       })
     ),
+    ...newLoans
+      .filter((l) => dec(l.renewalFee) > 0)
+      .map((l) =>
+        ledgerRow({
+          sortAt: l.createdOn,
+          type: 'renewal_fee',
+          description: `Renewal fee — ${l.customer.name} (#${l.invoiceNo})`,
+          amount: dec(l.renewalFee),
+          direction: 'in',
+          ref: `RF-${l.id}`,
+        })
+      ),
     ...shopDeposits.map((d) =>
       ledgerRow({
         sortAt: d.createdOn,
@@ -745,11 +827,189 @@ export async function getUnifiedLedger(date: string, branchId: number) {
     ),
   ];
 
+  // Drawer ↔ safe moves, cash adjustments and vendor cash payments.
+  const [vaultMoves, adjustments, vendorPayments] = await Promise.all([
+    prisma.vaultCashMovement.findMany({ where: { branchId, movementDate: { gte: start, lt: end } } }),
+    prisma.cashAdjustment.findMany({ where: { branchId, adjustmentDate: { gte: start, lt: end } } }),
+    prisma.vendorTransaction.findMany({
+      where: { branchId, kind: 'payment', paymentMode: 'cash', txnDate: { gte: start, lt: end } },
+      include: { vendor: { select: { name: true } } },
+    }),
+  ]);
+  ledger.push(
+    ...vaultMoves.map((m) =>
+      ledgerRow({
+        sortAt: m.createdOn,
+        type: m.direction === 'to_vault' ? 'vault_in' : 'vault_out',
+        description:
+          (m.direction === 'to_vault' ? 'Drawer → safe' : 'Safe → drawer') +
+          (m.description ? ` — ${m.description}` : ''),
+        amount: dec(m.amount),
+        direction: m.direction === 'to_vault' ? 'out' : 'in',
+        ref: `VM-${m.id}`,
+      })
+    ),
+    ...adjustments.map((a) =>
+      ledgerRow({
+        sortAt: a.createdOn,
+        type: 'adjustment',
+        description: `Cash adjustment — ${a.reason}`,
+        amount: Math.abs(dec(a.amount)),
+        direction: dec(a.amount) >= 0 ? 'in' : 'out',
+        ref: `CA-${a.id}`,
+      })
+    ),
+    ...vendorPayments.map((v) =>
+      ledgerRow({
+        sortAt: v.createdOn,
+        type: 'vendor_payment',
+        description: `Vendor payment — ${v.vendor.name}${v.reference ? ` (${v.reference})` : ''}`,
+        amount: dec(v.amount),
+        direction: 'out',
+        ref: `VP-${v.id}`,
+      })
+    )
+  );
+
   ledger.sort((a, b) => b._sortAt - a._sortAt);
 
   return {
     summary,
     balance,
     ledger: ledger.map(({ _sortAt: _s, ...row }) => row),
+  };
+}
+
+/** Refuses changes to the cash book on a day that is already closed. */
+export async function assertDayOpen(branchId: number, date: string) {
+  const row = await ensureDailyBalanceRow(branchId, parseDateOnly(date));
+  if (row.isClosed) {
+    throw new AppError(409, 'DAY_CLOSED', 'Cannot modify a closed day');
+  }
+}
+
+/** Expected drawer cash for a date, from all of that day's flows. */
+async function expectedDrawerFor(branchId: number, date: string) {
+  const row = await ensureDailyBalanceRow(branchId, parseDateOnly(date));
+  const summary = await getDailySummary(date, branchId);
+  const txns = await getDayTransactions(date, branchId);
+  return computeBookClosingBalance(dec(row.openingBalance), summary, txns);
+}
+
+export async function listVaultMoves(branchId: number, fromDate?: string, toDate?: string) {
+  const where: { branchId: number; movementDate?: { gte?: Date; lte?: Date } } = { branchId };
+  if (fromDate || toDate) {
+    where.movementDate = {};
+    if (fromDate) where.movementDate.gte = parseDateOnly(fromDate);
+    if (toDate) where.movementDate.lte = parseDateOnly(toDate);
+  }
+  const rows = await prisma.vaultCashMovement.findMany({
+    where,
+    orderBy: [{ movementDate: 'desc' }, { id: 'desc' }],
+    take: 100,
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    movementDate: formatDateOnly(r.movementDate),
+    direction: r.direction,
+    amount: dec(r.amount),
+    description: r.description,
+    createdOn: r.createdOn.toISOString(),
+  }));
+}
+
+/** Moves cash drawer → safe (to_vault) or safe → drawer (from_vault). */
+export async function createVaultMove(
+  branchId: number,
+  input: { movementDate: string; direction: VaultDirection; amount: number; description?: string },
+  userId?: number
+) {
+  await assertDayOpen(branchId, input.movementDate);
+  const day = parseDateOnly(input.movementDate);
+  const [drawer, safeOnDay, safeNow] = await Promise.all([
+    expectedDrawerFor(branchId, input.movementDate),
+    safeBalanceAsOf(branchId, day),
+    // Later moves count too, so the safe never goes below zero on any day.
+    safeBalanceAsOf(branchId, new Date('9999-12-31T00:00:00Z')),
+  ]);
+  const problem = checkVaultMove(input.direction, input.amount, {
+    drawer,
+    safe: Math.min(safeOnDay, safeNow),
+  });
+  if (problem) throw new AppError(422, 'VALIDATION_ERROR', problem);
+
+  const row = await prisma.vaultCashMovement.create({
+    data: {
+      branchId,
+      movementDate: day,
+      direction: input.direction,
+      amount: input.amount,
+      description: input.description ?? '',
+      createdBy: userId,
+    },
+  });
+  return {
+    id: row.id,
+    movementDate: formatDateOnly(row.movementDate),
+    direction: row.direction,
+    amount: dec(row.amount),
+  };
+}
+
+export async function listAdjustments(branchId: number, fromDate?: string, toDate?: string) {
+  const where: { branchId: number; adjustmentDate?: { gte?: Date; lte?: Date } } = { branchId };
+  if (fromDate || toDate) {
+    where.adjustmentDate = {};
+    if (fromDate) where.adjustmentDate.gte = parseDateOnly(fromDate);
+    if (toDate) where.adjustmentDate.lte = parseDateOnly(toDate);
+  }
+  const rows = await prisma.cashAdjustment.findMany({
+    where,
+    orderBy: [{ adjustmentDate: 'desc' }, { id: 'desc' }],
+    take: 100,
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    adjustmentDate: formatDateOnly(r.adjustmentDate),
+    amount: dec(r.amount),
+    reason: r.reason,
+    createdBy: r.createdBy,
+    createdOn: r.createdOn.toISOString(),
+  }));
+}
+
+/** Signed cash correction with a reason; owner / branch manager only (checked in the route). */
+export async function createAdjustment(
+  branchId: number,
+  input: { adjustmentDate: string; amount: number; reason: string },
+  userId: number
+) {
+  await assertDayOpen(branchId, input.adjustmentDate);
+  if (input.amount < 0) {
+    const drawer = await expectedDrawerFor(branchId, input.adjustmentDate);
+    if (-input.amount > drawer + 0.001) {
+      throw new AppError(422, 'VALIDATION_ERROR', 'Adjustment would make the drawer cash negative');
+    }
+  }
+  const row = await prisma.cashAdjustment.create({
+    data: {
+      branchId,
+      adjustmentDate: parseDateOnly(input.adjustmentDate),
+      amount: input.amount,
+      reason: input.reason.trim(),
+      createdBy: userId,
+    },
+  });
+  await logAudit(userId, 'CASH_ADJUSTMENT', 'cash_adjustment', String(row.id), {
+    branchId,
+    date: input.adjustmentDate,
+    amount: input.amount,
+    reason: row.reason,
+  });
+  return {
+    id: row.id,
+    adjustmentDate: formatDateOnly(row.adjustmentDate),
+    amount: dec(row.amount),
+    reason: row.reason,
   };
 }

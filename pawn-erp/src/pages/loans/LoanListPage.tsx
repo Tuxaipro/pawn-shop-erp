@@ -8,6 +8,7 @@ import { api, withBranch } from '../../api/client';
 import { useBranch } from '../../context/BranchContext';
 import { useAuth } from '../../context/AuthContext';
 import { PageHeader } from '../../components/PageHeader';
+import { RiskBadge } from '../../components/RiskBadge';
 import { Alert } from '../../components/ui/Alert';
 import { Badge, type BadgeVariant } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -18,7 +19,7 @@ import { todayInIndia } from '../../lib/todayIndia';
 import { cn } from '../../lib/cn';
 
 type Chip = 'open' | AttentionTab | 'closed';
-const CHIPS: Chip[] = ['open', 'due', 'overdue', 'auction', 'bank', 'closed'];
+const CHIPS: Chip[] = ['open', 'due', 'overdue', 'followup', 'auction', 'bank', 'closed'];
 const PAGE = 20;
 
 const inr = (v: number) => `₹${Math.round(v).toLocaleString('en-IN')}`;
@@ -153,13 +154,14 @@ export function LoanListPage() {
                 <th className="px-3 py-3 text-right">{t('list.col_loan')}</th>
                 <th className="px-3 py-3 text-right">{t('list.col_interest_due')}</th>
                 <th className="px-3 py-3">{t('list.col_renew_by')}</th>
+                <th className="px-3 py-3">{t('common:risk.column')}</th>
                 <th className="px-5 py-3">{t('columns.status')}</th>
               </tr>
             </thead>
             <tbody>
               {isLoading && (
                 <tr>
-                  <td colSpan={8} className="px-5 py-8 text-center text-ink-2">
+                  <td colSpan={9} className="px-5 py-8 text-center text-ink-2">
                     {t('loading')}
                   </td>
                 </tr>
@@ -186,6 +188,9 @@ export function LoanListPage() {
                     <td className="px-3 py-3 text-right tabular-nums">{inr(l.loanAmount)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{l.settlementStatus === 0 ? inr(l.interestDue ?? 0) : '—'}</td>
                     <td className="px-3 py-3 whitespace-nowrap">{formatDateIN(l.renewalDate)}</td>
+                    <td className="px-3 py-3">
+                      {l.settlementStatus === 0 ? <RiskBadge score={l.riskScore} level={l.riskLevel} reasons={l.riskReasons} /> : null}
+                    </td>
                     <td className="px-5 py-3">
                       <Badge variant={s.variant}>{s.label}</Badge>
                     </td>
@@ -194,7 +199,7 @@ export function LoanListPage() {
               })}
               {data && data.items.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-5 py-10 text-center text-ink-2">
+                  <td colSpan={9} className="px-5 py-10 text-center text-ink-2">
                     {t('list.empty')}
                   </td>
                 </tr>

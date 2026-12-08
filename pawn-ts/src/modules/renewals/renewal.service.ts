@@ -29,6 +29,7 @@ import { computeRenewalDate, formatDateOnly, parseDateOnly } from '../../lib/loa
 import { assertSecurityPin } from '../../lib/security.js';
 import { AppError } from '../../shared/errors.js';
 import { conditionToCode } from '../loans/loan.constants.js';
+import { renewalSettlement } from './renewal-summary.js';
 
 export async function getSettlementPreview(loanId: number, branchId: number, asOf?: string) {
   const loan = await getOpenLoanOrThrow(loanId, branchId);
@@ -125,6 +126,7 @@ export async function renewLoan(
     loanAmountWords: string;
     loanDate: string;
     interestDisAmt?: number;
+    renewalFee?: number;
     ltvOverride?: { reason: string };
   },
   securityPin: string | undefined,
@@ -173,6 +175,13 @@ export async function renewLoan(
     ctx
   );
   const interestDisAmt = input.interestDisAmt ?? 0;
+  const renewalFee = Math.round(Math.max(0, input.renewalFee ?? 0) * 100) / 100;
+  const settlement = renewalSettlement({
+    netPayable: calc?.netPayable ?? 0,
+    discount: interestDisAmt,
+    renewalFee,
+    newLoanAmount: input.newLoanAmount,
+  });
 
   const conditionCode = conditionToCode(loan.loanCondition);
   const { renewalDate, deadLineMonth } = computeRenewalDate(
@@ -231,6 +240,7 @@ export async function renewLoan(
           loan.advanceInterestMonths
         ),
         penalRatePerMonth: loan.penalRatePerMonth,
+        renewalFee,
         ...loanValuationColumns(valuation, override, userId),
         deadLineMonth,
         renewalDate,
@@ -276,6 +286,14 @@ export async function renewLoan(
       loanAmount: dec(result.loanAmount),
       renewalDate: formatDateOnly(result.renewalDate),
       settlementStatus: 0,
+      renewalFee,
+    },
+    settlement: {
+      ...settlement,
+      interestAmount: calc?.interestAmount ?? 0,
+      penalInterest: calc?.penalInterest ?? 0,
+      penalMonths: calc?.penalMonths ?? 0,
+      discount: interestDisAmt,
     },
   };
 }

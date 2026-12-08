@@ -50,7 +50,7 @@ dashboardRouter.get('/attention', async (req, res, next) => {
   try {
     const q = z
       .object({
-        tab: z.enum(['due', 'overdue', 'auction', 'bank']).default('due'),
+        tab: z.enum(['due', 'overdue', 'auction', 'bank', 'followup']).default('due'),
         limit: z.coerce.number().int().min(1).max(50).default(5),
       })
       .parse(req.query);
@@ -69,10 +69,23 @@ dashboardRouter.post('/attention/remind', async (req, res, next) => {
     const ent = await getEntitlements(requireTenantId());
     if (!hasFeature(ent, 'whatsapp')) throw new AppError(403, 'FEATURE_NOT_IN_PLAN', 'WhatsApp messages are not in your plan');
     const body = z
-      .object({ tab: z.enum(['due', 'overdue', 'auction']).optional(), loanId: z.number().int().positive().optional() })
+      .object({ tab: z.enum(['due', 'overdue', 'auction', 'followup']).optional(), loanId: z.number().int().positive().optional() })
       .refine((b) => b.tab || b.loanId, 'tab or loanId required')
       .parse(req.body ?? {});
     sendSuccess(res, await dashboardService.remindAttention(branchFrom(req), body));
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** Score every open pledge now (the worker also does this nightly). Owner and branch manager only. */
+dashboardRouter.post('/risk-scores/refresh', async (req, res, next) => {
+  try {
+    if (!['SUPER_ADMIN', 'BRANCH_MANAGER'].includes(req.user?.role ?? '')) {
+      throw new AppError(403, 'FORBIDDEN', 'Not allowed');
+    }
+    const { refreshRiskScores } = await import('../risk/risk.service.js');
+    sendSuccess(res, await refreshRiskScores({ branchId: branchFrom(req) }));
   } catch (e) {
     next(e);
   }

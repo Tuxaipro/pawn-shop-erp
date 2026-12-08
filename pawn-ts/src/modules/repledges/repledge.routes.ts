@@ -4,10 +4,13 @@ import { resolveBranchId } from '../../middleware/auth.js';
 import { sendSuccess } from '../../shared/response.js';
 import {
   batchBankDepositSchema,
+  batchQuoteQuerySchema,
   createBankDepositSchema,
+  depositQuoteQuerySchema,
   listBankDepositsQuerySchema,
   releaseFromBatchSchema,
   settleBankDepositSchema,
+  updateMaturitySchema,
 } from './repledge.schema.js';
 import * as repledgeService from './repledge.service.js';
 
@@ -62,11 +65,39 @@ repledgeRouter.get('/batches/:batchId', async (req, res, next) => {
   }
 });
 
+/** Suggested payoff (principal + interest to date) for releasing some pledges of a batch. */
+repledgeRouter.get('/batches/:batchId/quote', async (req, res, next) => {
+  try {
+    const q = batchQuoteQuerySchema.parse(req.query);
+    sendSuccess(res, await repledgeService.quoteBatchRelease(Number(req.params.batchId), branchFromQuery(req), q.depositIds, q.releaseDate));
+  } catch (e) {
+    next(e);
+  }
+});
+
 repledgeRouter.post('/batches/:batchId/release', async (req, res, next) => {
   try {
     const body = releaseFromBatchSchema.parse(req.body);
-    const data = await repledgeService.releaseFromBatch(Number(req.params.batchId), branchFromQuery(req), body);
+    const data = await repledgeService.releaseFromBatch(Number(req.params.batchId), branchFromQuery(req), body, req.user?.sub);
     sendSuccess(res, data);
+  } catch (e) {
+    next(e);
+  }
+});
+
+repledgeRouter.patch('/batches/:batchId/maturity', async (req, res, next) => {
+  try {
+    const { maturityDate } = updateMaturitySchema.parse(req.body);
+    sendSuccess(res, await repledgeService.updateBatchMaturity(Number(req.params.batchId), branchFromQuery(req), maturityDate));
+  } catch (e) {
+    next(e);
+  }
+});
+
+repledgeRouter.patch('/:id/maturity', async (req, res, next) => {
+  try {
+    const { maturityDate } = updateMaturitySchema.parse(req.body);
+    sendSuccess(res, await repledgeService.updateDepositMaturity(Number(req.params.id), branchFromQuery(req), maturityDate));
   } catch (e) {
     next(e);
   }
@@ -94,18 +125,22 @@ repledgeRouter.post('/', async (req, res, next) => {
   }
 });
 
+/** Suggested payoff for releasing one pledge on a date. */
+repledgeRouter.get('/:id/quote', async (req, res, next) => {
+  try {
+    const q = depositQuoteQuerySchema.parse(req.query);
+    sendSuccess(res, await repledgeService.quoteDeposit(Number(req.params.id), branchFromQuery(req), q.closingDate, q.ratePercent));
+  } catch (e) {
+    next(e);
+  }
+});
+
 repledgeRouter.post('/:id/settle', async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     const branchId = branchFromQuery(req);
     const body = settleBankDepositSchema.parse(req.body);
-    const data = await repledgeService.settleBankDeposit(
-      id,
-      branchId,
-      body.closingDate,
-      body.securityPin,
-      req.user?.sub
-    );
+    const data = await repledgeService.settleBankDeposit(id, branchId, body, req.user?.sub);
     sendSuccess(res, data);
   } catch (e) {
     next(e);

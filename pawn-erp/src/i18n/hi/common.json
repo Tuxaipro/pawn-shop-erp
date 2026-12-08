@@ -1,6 +1,7 @@
 {
   "app_name": "Pawn ERP",
   "nav": {
+    "vendors": "विक्रेता",
     "dashboard": "डैशबोर्ड",
     "customers": "ग्राहक",
     "loans": "ऋण",
@@ -315,6 +316,28 @@
     "col_collected": "Collected",
     "col_cash": "Cash in hand",
     "col_overdue": "Overdue",
-    "col_outstanding": "Outstanding"
+    "col_outstanding": "Outstanding",
+    "tab_followup": "फ़ॉलो-अप",
+    "empty_followup": "किसी गिरवी पर फ़ॉलो-अप ज़रूरी नहीं।"
+  },
+  "risk": {
+    "column": "जोखिम",
+    "title": "फ़ॉलो-अप जोखिम",
+    "level_low": "कम",
+    "level_medium": "मध्यम",
+    "level_high": "अधिक",
+    "reason_overdue": "नवीनीकरण तिथि से {{days}} दिन ऊपर",
+    "reason_ltv": "आज के धातु मूल्य का {{percent}}% बकाया",
+    "reason_no_payment": "{{days}} दिनों से कोई भुगतान नहीं",
+    "reason_renewed": "यह गिरवी नवीनीकृत है",
+    "reason_past_auction": "पहले की {{count}} गिरवी नीलामी में गई",
+    "reason_late_closures": "पहले की {{total}} में से {{count}} गिरवी देर से बंद हुई",
+    "no_concerns": "कोई चेतावनी संकेत नहीं",
+    "scored_on": "{{date}} को स्कोर किया गया।",
+    "not_scored": "अभी स्कोर नहीं हुआ।",
+    "list_hint": "40 या अधिक स्कोर वाली खुली गिरवी, सबसे अधिक पहले।",
+    "refresh": "स्कोर ताज़ा करें",
+    "refreshing": "स्कोर हो रहा है…",
+    "refreshed": "{{scored}} गिरवी स्कोर की गईं; {{flagged}} पर फ़ॉलो-अप ज़रूरी।"
   }
 }

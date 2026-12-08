@@ -132,7 +132,7 @@ export const listLoansQuerySchema = z.object({
   fatherHusbandName: z.string().trim().optional(),
   invoiceNo: z.coerce.number().int().positive().optional(),
   /** Open pledges by renew-by state (all dates): due today, overdue, ready for auction, at bank */
-  due: z.enum(['due', 'overdue', 'auction', 'bank']).optional(),
+  due: z.enum(['due', 'overdue', 'auction', 'bank', 'followup']).optional(),
   /** One customer's pledges (all dates) */
   customerId: z.coerce.number().int().positive().optional(),
   page: z.coerce.number().int().positive().default(1),

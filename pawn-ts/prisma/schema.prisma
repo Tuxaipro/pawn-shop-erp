@@ -60,19 +60,21 @@ model MetalRate {
 
 /// One bank loan covering several re-pledged customer loans.
 model BankPledgeBatch {
-  id          Int       @id @default(autoincrement())
-  tenantId    Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
-  branchId    Int       @map("branch_id")
-  bankName    String    @map("bank_name") @db.VarChar(200)
-  bankLoanNo  String    @default("") @map("bank_loan_no") @db.VarChar(100)
-  amount      Decimal   @db.Decimal(14, 2)
-  balance     Decimal   @db.Decimal(14, 2)
-  ratePercent Decimal   @default(0) @map("rate_percent") @db.Decimal(5, 2)
-  pledgeDate  DateTime  @map("pledge_date") @db.Date
-  closedDate  DateTime? @map("closed_date") @db.Date
-  status      String    @default("open") @db.VarChar(20)
-  createdOn   DateTime  @default(now()) @map("created_on")
-  createdBy   Int?      @map("created_by")
+  id           Int       @id @default(autoincrement())
+  tenantId     Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  branchId     Int       @map("branch_id")
+  bankName     String    @map("bank_name") @db.VarChar(200)
+  bankLoanNo   String    @default("") @map("bank_loan_no") @db.VarChar(100)
+  amount       Decimal   @db.Decimal(14, 2)
+  balance      Decimal   @db.Decimal(14, 2)
+  ratePercent  Decimal   @default(0) @map("rate_percent") @db.Decimal(5, 2)
+  pledgeDate   DateTime  @map("pledge_date") @db.Date
+  /// When the bank loan falls due (bank gold loans usually run 6 or 12 months)
+  maturityDate DateTime? @map("maturity_date") @db.Date
+  closedDate   DateTime? @map("closed_date") @db.Date
+  status       String    @default("open") @db.VarChar(20)
+  createdOn    DateTime  @default(now()) @map("created_on")
+  createdBy    Int?      @map("created_by")
 
   branch   Branch        @relation(fields: [branchId], references: [id])
   deposits BankDeposit[]
@@ -478,8 +480,8 @@ model Branch {
   taxSlabs          TaxDeclaration[]
   dailyCashBalances DailyCashBalance[]
   cashShopDeposits  CashShopDeposit[]
-  cashTransfersFrom CashTransfer[]     @relation("CashTransferFrom")
-  cashTransfersTo   CashTransfer[]     @relation("CashTransferTo")
+  cashTransfersFrom CashTransfer[]      @relation("CashTransferFrom")
+  cashTransfersTo   CashTransfer[]      @relation("CashTransferTo")
   pettyCashEntries  PettyCashEntry[]
   employees         Employee[]
   metalRates        MetalRate[]
@@ -489,6 +491,10 @@ model Branch {
   vaultPackets      VaultPacket[]
   vaultChecks       VaultCheck[]
   taxInvoices       TaxInvoice[]
+  vaultCashMoves    VaultCashMovement[]
+  cashAdjustments   CashAdjustment[]
+  vendors           Vendor[]
+  vendorTxns        VendorTransaction[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -498,8 +504,8 @@ model Branch {
 // ─── Auth & RBAC ───────────────────────────────────────────────────────────
 
 model User {
-  id                Int      @id @default(autoincrement())
-  tenantId          Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  id                Int       @id @default(autoincrement())
+  tenantId          Int       @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
   /// Unused since mobile + MPIN login; kept until a cleanup migration drops it.
   email             String?   @unique @db.VarChar(200)
   /// Unused since mobile + MPIN login; kept until a cleanup migration drops it.
@@ -615,6 +621,15 @@ model Loan {
   advanceInterestMonths      Int       @default(0) @map("advance_interest_months")
   advanceInterestAmount      Decimal   @default(0) @map("advance_interest_amount") @db.Decimal(12, 2)
   penalRatePerMonth          Decimal   @default(0) @map("penal_rate_per_month") @db.Decimal(5, 2)
+  /// Service charge taken when this loan was made by renewing an older one (0 otherwise)
+  renewalFee                 Decimal   @default(0) @map("renewal_fee") @db.Decimal(12, 2)
+  /// Follow-up risk 0-100 for an open loan, refreshed nightly (null until first scored)
+  riskScore                  Int?      @map("risk_score")
+  /// low | medium | high
+  riskLevel                  String?   @map("risk_level") @db.VarChar(10)
+  /// Why: [{ key, points, ...values }] for the screen to explain the score
+  riskReasons                Json?     @map("risk_reasons")
+  riskScoredOn               DateTime? @map("risk_scored_on") @db.Date
   branchId                   Int       @default(1) @map("branch_id")
   createdOn                  DateTime  @default(now()) @map("created_on")
   updatedOn                  DateTime  @default(now()) @updatedAt @map("updated_on")
@@ -636,6 +651,7 @@ model Loan {
   @@unique([branchId, invoiceNo])
   @@index([customerId])
   @@index([isSettled, renewalDate])
+  @@index([branchId, isSettled, riskScore])
   @@index([loanDate])
   @@index([branchId])
   @@index([qrCode])
@@ -701,6 +717,9 @@ model BankDeposit {
   receiptNo      String    @default("") @map("receipt_no") @db.VarChar(200)
   depositAmount  Decimal   @map("deposit_amount") @db.Decimal(12, 2)
   depositDate    DateTime? @map("deposit_date") @db.Date
+  /// When the bank wants this pledge repaid; a batch's pledges share the batch's date
+  maturityDate   DateTime? @map("maturity_date") @db.Date
+  /// The day the gold came back from the bank (set on release)
   closingDate    DateTime? @map("closing_date") @db.Date
   isBankSettled  Boolean   @default(false) @map("is_bank_settled")
   batchId        Int?      @map("batch_id")
@@ -715,6 +734,7 @@ model BankDeposit {
   @@index([loanId, isBankSettled])
   @@index([tenantId])
   @@index([batchId])
+  @@index([isBankSettled, maturityDate])
   @@map("bank_deposit_details")
 }
 
@@ -1353,4 +1373,95 @@ model TallyLedgerMap {
   @@unique([tenantId, branchId, key])
   @@index([tenantId])
   @@map("tally_ledger_map")
+}
+
+// ─── Vault cash, cash adjustments, vendors ─────────────────────────────────
+
+/// Cash moved between the counter drawer and the branch safe. The branch's cash is drawer + safe;
+/// day close counts the drawer only.
+model VaultCashMovement {
+  id           Int      @id @default(autoincrement())
+  tenantId     Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  branchId     Int      @map("branch_id")
+  movementDate DateTime @map("movement_date") @db.Date
+  /// to_vault (drawer → safe) | from_vault (safe → drawer)
+  direction    String   @db.VarChar(12)
+  amount       Decimal  @db.Decimal(15, 2)
+  description  String   @default("") @db.VarChar(500)
+  createdOn    DateTime @default(now()) @map("created_on")
+  createdBy    Int?     @map("created_by")
+
+  branch Branch @relation(fields: [branchId], references: [id])
+
+  @@index([branchId, movementDate])
+  @@index([tenantId])
+  @@map("vault_cash_movements")
+}
+
+/// A correction to the cash book (counting error, rounding, write-off), with a reason.
+/// Positive adds cash, negative removes it. Kept apart from income and expenses.
+model CashAdjustment {
+  id             Int      @id @default(autoincrement())
+  tenantId       Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  branchId       Int      @map("branch_id")
+  adjustmentDate DateTime @map("adjustment_date") @db.Date
+  amount         Decimal  @db.Decimal(15, 2)
+  reason         String   @db.VarChar(500)
+  createdOn      DateTime @default(now()) @map("created_on")
+  createdBy      Int?     @map("created_by")
+
+  branch Branch @relation(fields: [branchId], references: [id])
+
+  @@index([branchId, adjustmentDate])
+  @@index([tenantId])
+  @@map("cash_adjustments")
+}
+
+/// A supplier the shop buys from or pays (stationery, security, rent, repairs).
+model Vendor {
+  id             Int      @id @default(autoincrement())
+  tenantId       Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  branchId       Int      @map("branch_id")
+  name           String   @db.VarChar(200)
+  mobileNo       String   @default("") @map("mobile_no") @db.VarChar(20)
+  gstin          String   @default("") @db.VarChar(15)
+  address        String   @default("") @db.VarChar(500)
+  /// Amount the shop already owed this vendor when it was added
+  openingBalance Decimal  @default(0) @map("opening_balance") @db.Decimal(15, 2)
+  isActive       Boolean  @default(true) @map("is_active")
+  createdOn      DateTime @default(now()) @map("created_on")
+  createdBy      Int?     @map("created_by")
+
+  branch       Branch              @relation(fields: [branchId], references: [id])
+  transactions VendorTransaction[]
+
+  @@index([branchId])
+  @@index([tenantId])
+  @@map("vendors")
+}
+
+/// A vendor bill (the shop owes more) or a payment to the vendor (the shop owes less).
+model VendorTransaction {
+  id          Int      @id @default(autoincrement())
+  tenantId    Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  vendorId    Int      @map("vendor_id")
+  branchId    Int      @map("branch_id")
+  txnDate     DateTime @map("txn_date") @db.Date
+  /// bill | payment
+  kind        String   @db.VarChar(10)
+  amount      Decimal  @db.Decimal(15, 2)
+  /// For payments: cash (from the drawer) | bank | upi
+  paymentMode String   @default("cash") @map("payment_mode") @db.VarChar(10)
+  reference   String   @default("") @db.VarChar(100)
+  description String   @default("") @db.VarChar(500)
+  createdOn   DateTime @default(now()) @map("created_on")
+  createdBy   Int?     @map("created_by")
+
+  vendor Vendor @relation(fields: [vendorId], references: [id])
+  branch Branch @relation(fields: [branchId], references: [id])
+
+  @@index([vendorId, txnDate])
+  @@index([branchId, txnDate])
+  @@index([tenantId])
+  @@map("vendor_transactions")
 }

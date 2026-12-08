@@ -54,3 +54,24 @@ export const shopBankDepositSchema = z.object({
   notes: z.string().max(500).optional(),
   branchId: z.number().int().positive().optional(),
 });
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/** Drawer to safe (to_vault) or safe to drawer (from_vault). */
+export const vaultMoveSchema = z.object({
+  movementDate: isoDate,
+  direction: z.enum(['to_vault', 'from_vault']),
+  amount: z.number().positive(),
+  description: z.string().max(500).optional(),
+  branchId: z.number().int().positive().optional(),
+});
+
+/** Signed amount: + adds cash, - removes it. A reason is required. */
+export const cashAdjustmentSchema = z.object({
+  adjustmentDate: isoDate,
+  amount: z
+    .number()
+    .refine((n) => n !== 0, 'Amount cannot be zero'),
+  reason: z.string().trim().min(3).max(500),
+  branchId: z.number().int().positive().optional(),
+});

@@ -52,6 +52,7 @@ const ICONS: Record<string, string> = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   investors: '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
   advances: '<path d="M20 7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16" cy="14" r="1.5"/>',
+  vendors: '<path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v8h14v-8M10 21v-5h4v5"/>',
   registers: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
   ledger: '<path d="M12 3v18M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>',
   users: '<circle cx="9" cy="8" r="4"/><path d="M1 21a8 8 0 0 1 16 0"/><path d="M17 3.5a4 4 0 0 1 0 9M23 21a8 8 0 0 0-5-7.4"/>',
@@ -184,13 +185,13 @@ export function Sidebar({ collapsed, onToggle, onNavigate, className }: SidebarP
   const { data: approvalCount } = useQuery({
     queryKey: ['approvals', 'count'],
     queryFn: approvalsApi.count,
-    refetchInterval: 60_000,
+    refetchInterval: 300_000, // live updates refresh it; slow poll is the fallback
     enabled: !!user && hasFeature('approvals'),
   });
   const { data: upiCount } = useQuery({
     queryKey: ['upi', 'count'],
     queryFn: upiApi.count,
-    refetchInterval: 60_000,
+    refetchInterval: 300_000,
     enabled: !!user && hasFeature('upi'),
   });
   const shopName = org?.companyName || t('app_name');

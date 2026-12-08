@@ -1,6 +1,7 @@
 {
   "app_name": "Pawn ERP",
   "nav": {
+    "vendors": "ಮಾರಾಟಗಾರರು",
     "dashboard": "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
     "customers": "ಗ್ರಾಹಕರು",
     "loans": "ಸಾಲ",
@@ -315,6 +316,28 @@
     "col_collected": "Collected",
     "col_cash": "Cash in hand",
     "col_overdue": "Overdue",
-    "col_outstanding": "Outstanding"
+    "col_outstanding": "Outstanding",
+    "tab_followup": "ಫಾಲೋ-ಅಪ್",
+    "empty_followup": "ಫಾಲೋ-ಅಪ್ ಬೇಕಾದ ಅಡವುಗಳಿಲ್ಲ."
+  },
+  "risk": {
+    "column": "ಅಪಾಯ",
+    "title": "ಫಾಲೋ-ಅಪ್ ಅಪಾಯ",
+    "level_low": "ಕಡಿಮೆ",
+    "level_medium": "ಮಧ್ಯಮ",
+    "level_high": "ಹೆಚ್ಚು",
+    "reason_overdue": "ನವೀಕರಣ ದಿನಾಂಕ ಮೀರಿ {{days}} ದಿನಗಳು",
+    "reason_ltv": "ಇಂದಿನ ಲೋಹದ ಮೌಲ್ಯದ {{percent}}% ಬಾಕಿ",
+    "reason_no_payment": "{{days}} ದಿನಗಳಿಂದ ಪಾವತಿ ಇಲ್ಲ",
+    "reason_renewed": "ಇದು ನವೀಕರಿಸಿದ ಅಡವು",
+    "reason_past_auction": "ಹಿಂದಿನ {{count}} ಅಡವು ಹರಾಜಿಗೆ ಹೋಗಿದೆ",
+    "reason_late_closures": "ಹಿಂದಿನ {{total}} ಅಡವುಗಳಲ್ಲಿ {{count}} ತಡವಾಗಿ ಮುಚ್ಚಲಾಗಿದೆ",
+    "no_concerns": "ಯಾವುದೇ ಎಚ್ಚರಿಕೆ ಚಿಹ್ನೆಗಳಿಲ್ಲ",
+    "scored_on": "{{date}} ರಂದು ಅಂಕ ನೀಡಲಾಗಿದೆ.",
+    "not_scored": "ಇನ್ನೂ ಅಂಕ ನೀಡಿಲ್ಲ.",
+    "list_hint": "40 ಅಥವಾ ಹೆಚ್ಚು ಅಂಕದ ತೆರೆದ ಅಡವುಗಳು, ಹೆಚ್ಚಿನದು ಮೊದಲು.",
+    "refresh": "ಅಂಕಗಳನ್ನು ನವೀಕರಿಸಿ",
+    "refreshing": "ಅಂಕ ನೀಡುತ್ತಿದೆ…",
+    "refreshed": "{{scored}} ಅಡವುಗಳಿಗೆ ಅಂಕ ನೀಡಲಾಗಿದೆ; {{flagged}} ಫಾಲೋ-ಅಪ್ ಬೇಕು."
   }
 }

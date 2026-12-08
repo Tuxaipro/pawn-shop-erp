@@ -87,7 +87,11 @@
     "summary": "Renewal summary",
     "interest_months": "Interest ({{months}} months)",
     "due_now": "Due on current loan",
-    "nothing_to_settle": "Nothing to settle"
+    "nothing_to_settle": "Nothing to settle",
+    "penal_months": "Penal interest ({{months}} months overdue)",
+    "advance_credit": "Advance interest credit",
+    "fee": "Renewal fee",
+    "fee_hint": "Service charge for this renewal. Added to what the customer pays."
   },
   "close": {
     "title": "Close & release",

@@ -7,11 +7,11 @@ import { API, email, login, navLabels, tokenOf } from './helpers';
  * Customers) for the accountant and auditor.
  */
 const BUSINESS: Record<string, string[]> = {
-  owner: ['Home', 'Approvals', 'Pledges', 'Collections', 'Renew & close', 'Customers', 'Vault', 'Bank re-pledge', 'Auctions', 'Cash & close day', 'UPI payments', 'Investors', 'Staff advances', 'Reports & charts', 'State registers', 'General ledger', 'Users & roles', 'Settings'],
-  manager: ['Home', 'Approvals', 'Pledges', 'Collections', 'Renew & close', 'Customers', 'Vault', 'Bank re-pledge', 'Auctions', 'Cash & close day', 'UPI payments', 'Investors', 'Staff advances', 'Reports & charts', 'State registers', 'General ledger', 'Settings'],
+  owner: ['Home', 'Approvals', 'Pledges', 'Collections', 'Renew & close', 'Customers', 'Vault', 'Bank re-pledge', 'Auctions', 'Cash & close day', 'UPI payments', 'Investors', 'Staff advances', 'Vendors', 'Reports & charts', 'State registers', 'General ledger', 'Users & roles', 'Settings'],
+  manager: ['Home', 'Approvals', 'Pledges', 'Collections', 'Renew & close', 'Customers', 'Vault', 'Bank re-pledge', 'Auctions', 'Cash & close day', 'UPI payments', 'Investors', 'Staff advances', 'Vendors', 'Reports & charts', 'State registers', 'General ledger', 'Settings'],
   cashier: ['Home', 'Pledges', 'Collections', 'Renew & close', 'Customers', 'Cash & close day', 'UPI payments'],
   appraiser: ['Home', 'Pledges', 'Customers', 'Vault', 'Gold rate & schemes'],
-  accountant: ['Home', 'Cash & close day', 'Investors', 'Staff advances', 'Reports & charts', 'State registers', 'General ledger'],
+  accountant: ['Home', 'Cash & close day', 'Investors', 'Staff advances', 'Vendors', 'Reports & charts', 'State registers', 'General ledger'],
   auditor: ['Home', 'Reports & charts', 'State registers', 'Vault', 'Bank re-pledge'],
 };
 
@@ -42,7 +42,7 @@ test.describe('Business plan: every role', () => {
 
 test('Starter plan: owner sees no Business features, staff limit enforced', async ({ page }) => {
   await login(page, email('owner', 'starter'));
-  expect(await navLabels(page)).toEqual(['Home', 'Pledges', 'Collections', 'Renew & close', 'Customers', 'Cash & close day', 'UPI payments', 'Staff advances', 'Reports & charts', 'Users & roles', 'Settings']);
+  expect(await navLabels(page)).toEqual(['Home', 'Pledges', 'Collections', 'Renew & close', 'Customers', 'Cash & close day', 'UPI payments', 'Staff advances', 'Vendors', 'Reports & charts', 'Users & roles', 'Settings']);
   // The server refuses plan features even when called directly.
   const token = await tokenOf(page);
   for (const path of ['/vault/packets', '/auctions', '/registers/types', '/gst/invoices']) {

@@ -98,7 +98,7 @@ export function ApprovalsPage() {
   const { data, isLoading } = useQuery({
     queryKey: ['approvals', tab, page],
     queryFn: () => approvalsApi.list({ status: tab === 'all' ? undefined : tab, page }),
-    refetchInterval: 30_000,
+    refetchInterval: 300_000, // live updates refresh it; slow poll is the fallback
   });
   const { data: count } = useQuery({ queryKey: ['approvals', 'count'], queryFn: approvalsApi.count });
 

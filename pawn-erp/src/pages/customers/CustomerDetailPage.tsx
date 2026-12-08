@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { AadhaarReveal } from '../../components/customers/AadhaarReveal';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
@@ -12,12 +13,14 @@ import { todayInIndia } from '../../lib/todayIndia';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { formatDateIN, formatDateTimeIN } from '../../lib/formatDate';
+import { CustomerStatement } from './CustomerStatement';
 
 export function CustomerDetailPage() {
   const { t } = useTranslation(['customer', 'common']);
   const { t: tLoan } = useTranslation('loan');
   const { id } = useParams<{ id: string }>();
   const customerId = Number(id);
+  const [tab, setTab] = useState<'activity' | 'statement'>('activity');
 
   const { data: customer, isLoading, error } = useQuery({
     queryKey: ['customers', customerId],
@@ -176,7 +179,21 @@ export function CustomerDetailPage() {
             </table>
           </Card>
 
-          <CustomerActivityTimeline customerId={customer.id} />
+          <div role="tablist" className="flex gap-2">
+            {(['activity', 'statement'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={tab === k}
+                onClick={() => setTab(k)}
+                className={`min-h-9 rounded-full border px-4 text-sm font-bold ${tab === k ? 'border-navy bg-navy text-white' : 'border-line bg-white text-ink-2 hover:text-navy'}`}
+              >
+                {k === 'activity' ? t('activity.title') : t('statement.tab')}
+              </button>
+            ))}
+          </div>
+          {tab === 'activity' ? <CustomerActivityTimeline customerId={customer.id} /> : <CustomerStatement customerId={customer.id} />}
         </div>
 
         <div className="space-y-5">

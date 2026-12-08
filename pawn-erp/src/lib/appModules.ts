@@ -62,6 +62,8 @@ export const APP_MODULES: AppModule[] = [
   { path: '/upi', labelKey: 'nav.upi', icon: 'upi', feature: 'upi', group: 'money', roles: [SA, BM, C] },
   { path: '/investments', labelKey: 'nav.investors', icon: 'investors', optional: 'investments', group: 'money', roles: [SA, BM, AC] },
   { path: '/pay-advances', labelKey: 'nav.staff_advances', icon: 'advances', group: 'money', roles: [SA, BM, AC] },
+  // The auditor reads vendors and ledgers only, so finds them under Look-up.
+  { path: '/vendors', labelKey: 'nav.vendors', icon: 'vendors', group: 'money', roles: [SA, BM, AC, AU], lookupFor: [AU] },
   // Reports: daily report first, then monthly and statutory books.
   { path: '/reports', labelKey: 'nav.reports_charts', icon: 'reports', group: 'reports', roles: [SA, BM, C, AC, AU] },
   { path: '/registers', labelKey: 'nav.registers', icon: 'registers', feature: 'registers', group: 'reports', roles: [SA, BM, AC, AU] },
