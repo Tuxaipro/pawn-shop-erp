@@ -22,7 +22,7 @@ export function Button({ variant = 'primary', size = 'md', className, children, 
     <button
       className={cn(
         'inline-flex items-center justify-center gap-2 rounded-[10px] text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50',
-        size === 'md' ? 'min-h-11 px-4' : 'min-h-9 px-3 text-[13px]',
+        size === 'md' ? 'min-h-10 px-3.5' : 'min-h-8 px-2.5 text-[13px]',
         variants[variant],
         className
       )}

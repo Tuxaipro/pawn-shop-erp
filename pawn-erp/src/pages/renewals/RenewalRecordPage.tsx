@@ -264,7 +264,7 @@ export function RenewalRecordPage() {
               <Field label={t('record.security_pin')} required>
                 <Input type="password" autoComplete="off" value={securityPin} onChange={(e) => setSecurityPin(e.target.value)} data-testid="renew-pin" />
               </Field>
-              <Button type="submit" className="min-h-11 w-full" disabled={renewMutation.isPending} data-testid="renew-submit">
+              <Button type="submit" className="min-h-10 w-full" disabled={renewMutation.isPending} data-testid="renew-submit">
                 {renewMutation.isPending ? t('record.submitting') : t('record.submit')}
               </Button>
             </CounterSummary>

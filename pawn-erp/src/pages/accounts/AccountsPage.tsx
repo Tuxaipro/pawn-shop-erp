@@ -592,7 +592,7 @@ export function AccountsPage() {
                   <button
                     type="button"
                     onClick={() => setTab('book')}
-                    className="flex min-h-11 w-full items-center justify-center rounded-[10px] border border-navy text-sm font-semibold text-ink"
+                    className="flex min-h-10 w-full items-center justify-center rounded-[10px] border border-navy text-sm font-semibold text-ink"
                   >
                     + {t('close.add_expense')}
                   </button>

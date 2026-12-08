@@ -35,7 +35,7 @@ export function LabelsPrintPage() {
         <Link to="/vault" className="text-sm font-semibold">
           {t('labels.back')}
         </Link>
-        <button type="button" onClick={() => window.print()} className="min-h-11 rounded-[10px] bg-gold px-4 text-sm font-bold text-navy">
+        <button type="button" onClick={() => window.print()} className="min-h-10 rounded-[10px] bg-gold px-4 text-sm font-bold text-navy">
           {t('labels.print_now')}
         </button>
       </div>

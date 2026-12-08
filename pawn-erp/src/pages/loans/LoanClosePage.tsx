@@ -193,7 +193,7 @@ export function LoanClosePage() {
               <Field label={t('record.security_pin')} required>
                 <Input type="password" autoComplete="off" value={securityPin} onChange={(e) => setSecurityPin(e.target.value)} data-testid="close-pin" />
               </Field>
-              <Button type="submit" className="min-h-11 w-full" disabled={mutation.isPending} data-testid="close-submit">
+              <Button type="submit" className="min-h-10 w-full" disabled={mutation.isPending} data-testid="close-submit">
                 {mutation.isPending ? t('close.submitting') : t('close.submit', { amount: inr(received) })}
               </Button>
             </CounterSummary>

@@ -7,6 +7,7 @@ import { loansApi } from '../../api/loans';
 import { Link } from 'react-router-dom';
 import { Card } from '../../components/ui/Card';
 import { cn } from '../../lib/cn';
+import { localizedName } from '../../lib/localizedName';
 import { useAuth } from '../../context/AuthContext';
 import { useBranch } from '../../context/BranchContext';
 import { useToast } from '../../context/ToastContext';
@@ -58,6 +59,11 @@ export function MetalRatesPage() {
     queryFn: async () => (await Promise.all((formOptions?.commodityTypes ?? []).map((c) => mastersApi.interestDeclarations.list(branchId, c.id)))).flat(),
     enabled: !!formOptions,
   });
+  /** Item type (Gold, Silver) in the UI language, from the item masters. */
+  const commodityName = (id: number, fallback: string) => {
+    const c = formOptions?.commodityTypes.find((x) => x.id === id);
+    return c ? localizedName(c, i18n.language) : fallback;
+  };
 
   const { data: day } = useQuery({
     queryKey: ['rates', branchId, date],
@@ -233,7 +239,7 @@ export function MetalRatesPage() {
               <tbody>
                 {slabs.map((sl) => (
                   <tr key={sl.id} className="border-b border-line last:border-0">
-                    <td className="px-5 py-2">{sl.commodityTypeName} · {t('rates.general')}</td>
+                    <td className="px-5 py-2">{commodityName(sl.commodityTypeId, sl.commodityTypeName)} · {t('rates.general')}</td>
                     <td className="px-3 py-2 tabular-nums">{inr(sl.minAmount)} – {inr(sl.maxAmount)}</td>
                     <td className="px-3 py-2 tabular-nums">
                       {sl.taxPercentageGenCus}%
@@ -253,7 +259,7 @@ export function MetalRatesPage() {
             </table>
             {canManage && (
               <div className="px-5 py-4">
-                <Link to="/masters/interest-declarations" className="flex min-h-11 items-center justify-center rounded-[10px] border border-navy text-sm font-semibold text-ink no-underline hover:no-underline">
+                <Link to="/masters/interest-declarations" className="flex min-h-10 items-center justify-center rounded-[10px] border border-navy text-sm font-semibold text-ink no-underline hover:no-underline">
                   {t('rates.edit_schemes')}
                 </Link>
               </div>

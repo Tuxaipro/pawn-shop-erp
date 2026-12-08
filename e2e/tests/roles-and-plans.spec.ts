@@ -1,14 +1,18 @@
 import { expect, test } from '@playwright/test';
 import { API, email, login, navLabels, tokenOf } from './helpers';
 
-/** Sidebar per role and plan, as in the redesign's "who sees what" matrix. */
+/**
+ * Left menu per role on the Business plan, in each role's order of use. Groups a role rarely opens
+ * start folded, so their items are not listed: Reports for the cashier, Look-up (Pledges,
+ * Customers) for the accountant and auditor.
+ */
 const BUSINESS: Record<string, string[]> = {
-  owner: ['Dashboard', 'Approvals', 'Pledges', 'Collections', 'Renew & close', 'Customers', 'UPI payments', 'Vault', 'Bank re-pledge', 'Auctions', 'Cash & close day', 'Investments', 'Pay advances', 'Reports & charts', 'State registers', 'General ledger', 'Gold rate & schemes', 'WhatsApp messages', 'Branches', 'Users & roles', 'Import data', 'Subscription & billing', 'Shop settings'],
-  manager: ['Dashboard', 'Approvals', 'Pledges', 'Collections', 'Renew & close', 'Customers', 'UPI payments', 'Vault', 'Bank re-pledge', 'Auctions', 'Cash & close day', 'Investments', 'Pay advances', 'Reports & charts', 'State registers', 'General ledger', 'Gold rate & schemes', 'WhatsApp messages'],
-  cashier: ['Dashboard', 'Pledges', 'Collections', 'Renew & close', 'Customers', 'UPI payments', 'Cash & close day', 'Reports & charts'],
-  appraiser: ['Dashboard', 'Pledges', 'Customers', 'Vault', 'Gold rate & schemes'],
-  accountant: ['Dashboard', 'Pledges', 'Customers', 'Cash & close day', 'Investments', 'Pay advances', 'Reports & charts', 'State registers', 'General ledger'],
-  auditor: ['Dashboard', 'Pledges', 'Customers', 'Vault', 'Bank re-pledge', 'Reports & charts', 'State registers'],
+  owner: ['Home', 'Approvals', 'Pledges', 'Collections', 'Renew & close', 'Customers', 'Vault', 'Bank re-pledge', 'Auctions', 'Cash & close day', 'UPI payments', 'Investors', 'Staff advances', 'Reports & charts', 'State registers', 'General ledger', 'Users & roles', 'Settings'],
+  manager: ['Home', 'Approvals', 'Pledges', 'Collections', 'Renew & close', 'Customers', 'Vault', 'Bank re-pledge', 'Auctions', 'Cash & close day', 'UPI payments', 'Investors', 'Staff advances', 'Reports & charts', 'State registers', 'General ledger', 'Settings'],
+  cashier: ['Home', 'Pledges', 'Collections', 'Renew & close', 'Customers', 'Cash & close day', 'UPI payments'],
+  appraiser: ['Home', 'Pledges', 'Customers', 'Vault', 'Gold rate & schemes'],
+  accountant: ['Home', 'Cash & close day', 'Investors', 'Staff advances', 'Reports & charts', 'State registers', 'General ledger'],
+  auditor: ['Home', 'Reports & charts', 'State registers', 'Vault', 'Bank re-pledge'],
 };
 
 /** Dashboard blocks each role sees. */
@@ -38,7 +42,7 @@ test.describe('Business plan: every role', () => {
 
 test('Starter plan: owner sees no Business features, staff limit enforced', async ({ page }) => {
   await login(page, email('owner', 'starter'));
-  expect(await navLabels(page)).toEqual(['Dashboard', 'Pledges', 'Collections', 'Renew & close', 'Customers', 'UPI payments', 'Cash & close day', 'Pay advances', 'Reports & charts', 'Gold rate & schemes', 'WhatsApp messages', 'Branches', 'Users & roles', 'Import data', 'Subscription & billing', 'Shop settings']);
+  expect(await navLabels(page)).toEqual(['Home', 'Pledges', 'Collections', 'Renew & close', 'Customers', 'Cash & close day', 'UPI payments', 'Staff advances', 'Reports & charts', 'Users & roles', 'Settings']);
   // The server refuses plan features even when called directly.
   const token = await tokenOf(page);
   for (const path of ['/vault/packets', '/auctions', '/registers/types', '/gst/invoices']) {
@@ -50,8 +54,8 @@ test('Starter plan: owner sees no Business features, staff limit enforced', asyn
   await page.goto(new URL('/settings/users', page.url()).toString());
   await page.getByTestId('invite-user').click();
   await page.getByLabel(/name/i).first().fill('Extra Staff');
-  await page.getByLabel(/email/i).fill(`extra${Date.now()}@demo-starter.test`);
-  await page.getByLabel(/password/i).fill('Extra-pass-123');
+  // New staff sign in with a mobile number; the form fills in an MPIN to hand over.
+  await page.getByTestId('user-mobile').fill(`97${String(Date.now()).slice(-8)}`);
   await page.getByRole('button', { name: /save/i }).click();
   await expect(page.getByText(/allows 2 staff login/i)).toBeVisible();
 });

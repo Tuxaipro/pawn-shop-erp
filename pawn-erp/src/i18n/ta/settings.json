@@ -2,17 +2,19 @@
   "title": "அமைப்புகள்",
   "subtitle": "நிறுவனம், கிளைகள், பயன்பாட்டு விருப்பங்கள் மற்றும் பாதுகாப்பு",
   "nav": {
-    "organization": "நிறுவனம்",
+    "organization": "கடை விவரங்கள்",
     "branches": "கிளைகள்",
     "preferences": "பயன்பாடு",
     "security": "பயனர் மேலாண்மை & பாதுகாப்பு",
     "lending": "கடன் விதிகள்",
-    "whatsapp": "WhatsApp & மின்னஞ்சல்",
+    "whatsapp": "WhatsApp",
     "approvals": "ஒப்புதல் விதிகள்",
     "import": "தரவு இறக்குமதி",
     "upi": "UPI",
     "subscription": "சந்தா மற்றும் கட்டணம்",
-    "vault": "பெட்டகம்"
+    "vault": "பெட்டகம்",
+    "rates": "தங்க விலை & திட்டங்கள்",
+    "title": "அமைப்புப் பிரிவுகள்"
   },
   "organization": {
     "title": "நிறுவன விவரம்",

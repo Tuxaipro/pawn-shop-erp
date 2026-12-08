@@ -192,7 +192,7 @@ export function WhatsappSettingsPage() {
               </tbody>
             </table>
             <div className="px-5 py-4">
-              <Link to="/notifications?tab=templates" className="flex min-h-11 items-center justify-center rounded-[10px] border border-navy text-sm font-semibold text-ink no-underline hover:no-underline">
+              <Link to="/notifications?tab=templates" className="flex min-h-10 items-center justify-center rounded-[10px] border border-navy text-sm font-semibold text-ink no-underline hover:no-underline">
                 {t('whatsapp.templates_link')}
               </Link>
             </div>

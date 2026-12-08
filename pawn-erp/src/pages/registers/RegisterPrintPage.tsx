@@ -32,7 +32,7 @@ export function RegisterPrintPage() {
         <Link to="/registers" className="text-sm font-semibold">
           {t('back')}
         </Link>
-        <button type="button" onClick={() => window.print()} className="ml-auto min-h-11 rounded-[10px] bg-gold px-4 text-sm font-bold text-navy">
+        <button type="button" onClick={() => window.print()} className="ml-auto min-h-10 rounded-[10px] bg-gold px-4 text-sm font-bold text-navy">
           {t('print_now')}
         </button>
       </div>

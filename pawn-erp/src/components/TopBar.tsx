@@ -8,7 +8,7 @@ import { useBranch } from '../context/BranchContext';
 import { BranchSelector } from './BranchSelector';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
-const CAN_PLEDGE = ['SUPER_ADMIN', 'BRANCH_MANAGER', 'CASHIER', 'APPRAISER'];
+import { CAN_PLEDGE, type AppRole } from '../lib/appModules';
 
 /** Header from the redesign: search (/), today's rate, branch, language and New pledge (F2). */
 export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
@@ -19,7 +19,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const [q, setQ] = useState('');
   const search = useRef<HTMLInputElement>(null);
   const { data: today } = useQuery({ queryKey: ['rates', 'today', branchId], queryFn: () => ratesApi.today(branchId), staleTime: 60_000 });
-  const canPledge = !!user && CAN_PLEDGE.includes(user.role);
+  const canPledge = !!user && CAN_PLEDGE.includes(user.role as AppRole);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -57,7 +57,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
       </button>
       <form
         role="search"
-        className="flex min-h-11 min-w-0 flex-[1_1_320px] items-center gap-2.5 rounded-[10px] border border-line-2 bg-page px-3"
+        className="flex min-h-10 min-w-0 flex-[1_1_320px] items-center gap-2.5 rounded-[10px] border border-line-2 bg-page px-3"
         onSubmit={(e) => {
           e.preventDefault();
           const v = q.trim();
@@ -99,7 +99,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
       {canPledge && (
         <Link
           to="/loans/new"
-          className="inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-gold px-4 text-[15px] font-bold text-navy no-underline hover:bg-[#d9a838] hover:no-underline"
+          className="inline-flex min-h-10 items-center gap-2 rounded-[10px] bg-gold px-3.5 text-sm font-bold text-navy no-underline hover:bg-[#d9a838] hover:no-underline"
         >
           <svg className="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
             <path strokeLinecap="round" d="M12 5v14M5 12h14" />

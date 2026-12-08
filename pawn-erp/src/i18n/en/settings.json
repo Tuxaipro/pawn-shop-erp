@@ -2,17 +2,19 @@
   "title": "Settings",
   "subtitle": "Organization, branches, application preferences, and security",
   "nav": {
-    "organization": "Organization",
+    "organization": "Shop details",
     "branches": "Branches",
     "preferences": "Application",
     "security": "User Management & Security",
     "lending": "Lending rules",
-    "whatsapp": "WhatsApp & email",
+    "whatsapp": "WhatsApp",
     "approvals": "Approval rules",
     "import": "Data import",
     "upi": "UPI",
     "subscription": "Subscription & billing",
-    "vault": "Vault"
+    "vault": "Vault",
+    "rates": "Gold rate & schemes",
+    "title": "Settings sections"
   },
   "organization": {
     "title": "Organization profile",

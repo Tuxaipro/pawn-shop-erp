@@ -2,7 +2,7 @@ import { Children, cloneElement, isValidElement, useId, type InputHTMLAttributes
 import { cn } from '../../lib/cn';
 
 const fieldClass =
-  'block w-full min-h-11 rounded-[10px] border border-line-2 bg-white px-3 py-2 text-sm text-ink placeholder:text-[#6B7589] focus:border-navy focus:outline-none focus:ring-2 focus:ring-gold/60 disabled:bg-page disabled:text-ink-2';
+  'block w-full min-h-10 rounded-[10px] border border-line-2 bg-white px-3 py-2 text-sm text-ink placeholder:text-[#6B7589] focus:border-navy focus:outline-none focus:ring-2 focus:ring-gold/60 disabled:bg-page disabled:text-ink-2';
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(fieldClass, className)} {...props} />;

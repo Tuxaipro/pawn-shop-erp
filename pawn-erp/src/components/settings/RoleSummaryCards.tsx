@@ -76,7 +76,7 @@ export function ApprovalRulesSummary() {
           <span className="font-semibold text-ink">{r.approverRoles.map((x) => t(`security.roles.${x}`)).join(' / ')}</span>
         </div>
       ))}
-      <Link to="/settings/approvals" className="mt-3 flex min-h-11 items-center justify-center rounded-[10px] border border-navy text-sm font-semibold text-ink no-underline hover:bg-navy hover:text-white hover:no-underline">
+      <Link to="/settings/approvals" className="mt-3 flex min-h-10 items-center justify-center rounded-[10px] border border-navy text-sm font-semibold text-ink no-underline hover:bg-navy hover:text-white hover:no-underline">
         {t('page.rules_edit')}
       </Link>
     </Card>

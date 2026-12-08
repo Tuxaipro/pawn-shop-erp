@@ -162,14 +162,14 @@ export function PartPaymentRecordPage() {
               {choice === 'close' ? (
                 <Link
                   to={`/renewals/close?loanId=${loan.id}`}
-                  className="flex min-h-11 items-center justify-center rounded-[10px] bg-gold text-sm font-semibold text-navy no-underline hover:bg-[#d9a838] hover:no-underline"
+                  className="flex min-h-10 items-center justify-center rounded-[10px] bg-gold text-sm font-semibold text-navy no-underline hover:bg-[#d9a838] hover:no-underline"
                 >
                   {t('collect.open_close')}
                 </Link>
               ) : method === 'cash' ? (
                 <Button
                   type="button"
-                  className="min-h-11 w-full"
+                  className="min-h-10 w-full"
                   disabled={receiving <= 0 || mutation.isPending}
                   onClick={() => mutation.mutate(receiving)}
                   data-testid="confirm-payment"

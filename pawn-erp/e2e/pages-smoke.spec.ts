@@ -43,7 +43,7 @@ test.describe('Page smoke tests', () => {
     { path: '/pay-advances', heading: 'Pay Advances' },
     { path: '/reports', heading: 'Reports' },
     { path: '/settings/organization', heading: /Organization profile/i },
-    { path: '/settings/branches', heading: 'Branches' },
+    { path: '/settings/branches', heading: 'Shop settings' },
     { path: '/settings/preferences', heading: /Application preferences/i },
     { path: '/settings/security/users', heading: 'System users' },
     { path: '/settings/security/roles', heading: 'Permission', tableHeader: true },

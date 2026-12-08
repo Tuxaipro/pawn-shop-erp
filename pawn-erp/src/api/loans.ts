@@ -225,7 +225,7 @@ export interface LoanDetail extends LoanListItem {
 }
 
 export interface FormOptions {
-  commodityTypes: Array<{ id: number; name: string; nameEn: string; nameTa?: string; code: CommodityType }>;
+  commodityTypes: Array<{ id: number; name: string; nameEn: string; nameTa?: string; names?: Record<string, string>; code: CommodityType }>;
   loanConditions: Array<{ id: number; nameEn: string; nameTn: string }>;
   customerTypes: Array<{ id: number; nameTn: string; code: LoanCustomerType }>;
   conditionTimeTypes: Array<{ id: number; code: string; label: string }>;

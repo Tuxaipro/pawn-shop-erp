@@ -88,7 +88,7 @@ export function ScanInput({
           input.current?.focus();
         }}
       >
-        <label className="flex min-h-11 min-w-0 flex-[1_1_260px] items-center gap-2 rounded-[10px] border border-line-2 bg-white px-3 focus-within:border-navy">
+        <label className="flex min-h-10 min-w-0 flex-[1_1_260px] items-center gap-2 rounded-[10px] border border-line-2 bg-white px-3 focus-within:border-navy">
           <svg className="h-[18px] w-[18px] shrink-0 text-ink-2" fill="none" viewBox="0 0 24 24" strokeWidth={1.8} stroke="currentColor" aria-hidden="true">
             <path strokeLinecap="round" d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M7 12h10" />
           </svg>

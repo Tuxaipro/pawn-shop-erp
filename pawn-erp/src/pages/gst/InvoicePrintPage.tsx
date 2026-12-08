@@ -25,7 +25,7 @@ export function InvoicePrintPage() {
         <Link to="/gst" className="text-sm font-semibold">
           {t('print.back')}
         </Link>
-        <button type="button" onClick={() => window.print()} className="ml-auto min-h-11 rounded-[10px] bg-gold px-4 text-sm font-bold text-navy">
+        <button type="button" onClick={() => window.print()} className="ml-auto min-h-10 rounded-[10px] bg-gold px-4 text-sm font-bold text-navy">
           {t('print.print')}
         </button>
       </div>

@@ -39,7 +39,10 @@
     "users_roles": "Users & roles",
     "import": "Import data",
     "subscription": "Subscription & billing",
-    "shop_settings": "Shop settings"
+    "shop_settings": "Shop settings",
+    "home": "Home",
+    "investors": "Investors",
+    "staff_advances": "Staff advances"
   },
   "branches": {
     "title": "Branches",
@@ -220,9 +223,10 @@
   },
   "nav_group": {
     "counter": "Counter",
-    "vault": "Vault & bank",
-    "books": "Books",
-    "setup": "Setup"
+    "vault": "Gold & vault",
+    "money": "Money",
+    "reports": "Reports",
+    "lookup": "Look-up"
   },
   "topbar": {
     "search": "Search",

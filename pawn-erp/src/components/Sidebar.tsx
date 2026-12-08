@@ -1,4 +1,5 @@
-import { Link, NavLink } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { approvalsApi } from '../api/approvals';
@@ -8,7 +9,18 @@ import { useModuleSettings } from '../context/ModuleSettingsContext';
 import { useHelp } from '../context/HelpContext';
 import { useBranch } from '../context/BranchContext';
 import { settingsApi } from '../api/settings';
-import { filterNavModules, NAV_GROUPS } from '../lib/appModules';
+import {
+  CAN_PLEDGE,
+  filterNavModules,
+  GROUPS_FOLDED_BY_DEFAULT,
+  groupFor,
+  groupsForRole,
+  isNavActive,
+  pathFor,
+  type AppModule,
+  type AppRole,
+  type NavGroup,
+} from '../lib/appModules';
 import { cn } from '../lib/cn';
 
 interface SidebarProps {
@@ -38,6 +50,12 @@ const ICONS: Record<string, string> = {
   branches: '<path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  investors: '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
+  advances: '<path d="M20 7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16" cy="14" r="1.5"/>',
+  registers: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+  ledger: '<path d="M12 3v18M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>',
+  users: '<circle cx="9" cy="8" r="4"/><path d="M1 21a8 8 0 0 1 16 0"/><path d="M17 3.5a4 4 0 0 1 0 9M23 21a8 8 0 0 0-5-7.4"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
   help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
   collapse: '<path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/>',
@@ -66,6 +84,7 @@ function SidebarLink({
   collapsed,
   onNavigate,
   badge,
+  active,
 }: {
   to: string;
   label: string;
@@ -73,21 +92,24 @@ function SidebarLink({
   collapsed: boolean;
   onNavigate?: () => void;
   badge?: number;
+  active?: boolean;
 }) {
   return (
     <NavLink
       to={to}
       end={to === '/'}
+      aria-current={active ? 'page' : undefined}
       title={collapsed ? label : undefined}
       data-testid={to === '/masters' ? 'nav-masters' : to === '/' ? 'nav-dashboard' : undefined}
       onClick={onNavigate}
-      className={({ isActive }) =>
-        cn(
+      className={({ isActive: routeActive }) => {
+        const isActive = active ?? routeActive;
+        return cn(
           'relative flex min-h-9 items-center gap-3 rounded-[10px] px-2.5 py-2 text-sm no-underline hover:no-underline',
           collapsed && 'justify-center',
           isActive ? 'bg-navy-2 font-semibold text-white hover:text-white [&_svg]:text-gold' : 'text-[#E6EAF1] hover:bg-white/5 hover:text-white'
-        )
-      }
+        );
+      }}
     >
       {icon && <NavIcon name={icon} />}
       {!collapsed && <span className="truncate">{label}</span>}
@@ -115,7 +137,36 @@ const ROLE_KEY: Record<string, string> = {
   AUDITOR: 'roles.AUDITOR',
 };
 
-/** Navy sidebar from the redesign: shop and branch, four groups, help, collapse and the signed-in person. */
+/** Which groups are folded, remembered per person and role on this device. */
+function useFoldedGroups(userId: number | undefined, role: string | undefined) {
+  const key = `pawn_nav_folded_${userId ?? 0}_${role ?? ''}`;
+  const read = () => {
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved) return new Set(JSON.parse(saved) as NavGroup[]);
+    } catch {
+      /* ignore a damaged value */
+    }
+    return new Set(GROUPS_FOLDED_BY_DEFAULT[role as AppRole] ?? []);
+  };
+  const [folded, setFolded] = useState<Set<NavGroup>>(read);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => setFolded(read()), [key]);
+  const toggle = (g: NavGroup) =>
+    setFolded((prev) => {
+      const next = new Set(prev);
+      if (next.has(g)) next.delete(g);
+      else next.add(g);
+      localStorage.setItem(key, JSON.stringify([...next]));
+      return next;
+    });
+  return { folded, toggle };
+}
+
+/**
+ * Navy left menu: shop and branch, New pledge, Home, the role's groups in its order of use
+ * (folding), Users & roles and Settings, then help, collapse and the signed-in person.
+ */
 export function Sidebar({ collapsed, onToggle, onNavigate, className }: SidebarProps) {
   const { t } = useTranslation();
   const { t: th } = useTranslation('help');
@@ -125,6 +176,11 @@ export function Sidebar({ collapsed, onToggle, onNavigate, className }: SidebarP
   const { modules, logoUrl, hasFeature } = useModuleSettings();
   const { data: org } = useQuery({ queryKey: ['settings', 'organization'], queryFn: () => settingsApi.getOrganization() });
   const navModules = filterNavModules(modules, user?.role, (f) => hasFeature(f as never));
+  const role = user?.role;
+  const { pathname } = useLocation();
+  const { folded, toggle } = useFoldedGroups(user?.id, role);
+  const canPledge = !!role && CAN_PLEDGE.includes(role as AppRole);
+  const inGroup = (g: NavGroup) => navModules.filter((m) => groupFor(m, role) === g);
   const { data: approvalCount } = useQuery({
     queryKey: ['approvals', 'count'],
     queryFn: approvalsApi.count,
@@ -138,6 +194,18 @@ export function Sidebar({ collapsed, onToggle, onNavigate, className }: SidebarP
     enabled: !!user && hasFeature('upi'),
   });
   const shopName = org?.companyName || t('app_name');
+  const link = (m: AppModule) => (
+    <SidebarLink
+      key={m.path}
+      to={pathFor(m, role)}
+      label={t(m.labelKey)}
+      icon={m.icon}
+      collapsed={collapsed}
+      onNavigate={onNavigate}
+      active={isNavActive(m, role, pathname)}
+      badge={m.path === '/approvals' ? approvalCount?.pending : m.path === '/upi' ? upiCount?.submitted : undefined}
+    />
+  );
 
   return (
     <aside
@@ -168,27 +236,51 @@ export function Sidebar({ collapsed, onToggle, onNavigate, className }: SidebarP
         )}
       </NavLink>
 
-      <nav aria-label={t('nav.main')} className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 [scrollbar-width:thin]">
-        {NAV_GROUPS.map((g) => {
-          const items = navModules.filter((m) => m.group === g);
+      {canPledge && (
+        <Link
+          to="/loans/new"
+          onClick={onNavigate}
+          title={collapsed ? t('topbar.new_pledge') : undefined}
+          data-testid="nav-new-pledge"
+          className={cn(
+            'flex min-h-8 items-center gap-2 rounded-lg bg-gold px-2.5 text-[13px] font-bold text-navy no-underline hover:bg-[#d9a838] hover:no-underline',
+            collapsed && 'justify-center px-0'
+          )}
+        >
+          <NavIcon name="plus" />
+          {!collapsed && <span>{t('topbar.new_pledge')}</span>}
+        </Link>
+      )}
+
+      <nav aria-label={t('nav.main')} className="-mx-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-1 [scrollbar-width:thin]">
+        {inGroup('top').map(link)}
+        {groupsForRole(role).map((g) => {
+          const items = inGroup(g);
           if (!items.length) return null;
+          // A folded group still opens when it holds the page you are on.
+          const open = collapsed || !folded.has(g) || items.some((m) => isNavActive(m, role, pathname));
           return (
-            <div key={g} className="flex flex-col gap-0.5">
-              {!collapsed && <div className="px-2.5 pb-1 text-[11px] font-bold uppercase tracking-[.08em] text-[#9AA6BA]">{t(`nav_group.${g}`)}</div>}
-              {items.map((m) => (
-                <SidebarLink
-                  key={m.path}
-                  to={m.path}
-                  label={t(m.labelKey)}
-                  icon={m.icon}
-                  collapsed={collapsed}
-                  onNavigate={onNavigate}
-                  badge={m.path === '/approvals' ? approvalCount?.pending : m.path === '/upi' ? upiCount?.submitted : undefined}
-                />
-              ))}
+            <div key={g} className="flex flex-col gap-0.5" data-testid={`nav-group-${g}`}>
+              {collapsed ? (
+                <div className="mx-2 my-1 border-t border-navy-3" aria-hidden="true" />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => toggle(g)}
+                  aria-expanded={open}
+                  className="flex items-center justify-between rounded-md px-2.5 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-[.08em] text-[#9AA6BA] hover:text-white"
+                >
+                  {t(`nav_group.${g}`)}
+                  <NavIcon name="chevron" className={cn('h-3.5 w-3.5 transition-transform', !open && '-rotate-90')} />
+                </button>
+              )}
+              {open && items.map(link)}
             </div>
           );
         })}
+        {inGroup('bottom').length > 0 && (
+          <div className="mt-auto flex flex-col gap-0.5 border-t border-navy-3 pt-2">{inGroup('bottom').map(link)}</div>
+        )}
       </nav>
 
       <div className="flex flex-col gap-0.5">

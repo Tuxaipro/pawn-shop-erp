@@ -468,7 +468,7 @@ export function DashboardPage() {
                 <Row label={t('dash.drawer_paid')} value={`− ${inr(d.paidOut)}`} tone="red" />
                 <Row label={t('dash.drawer_in_hand')} value={inr(d.inHand)} strong />
                 {role !== 'AUDITOR' && (
-                  <Link to="/accounts" className="mt-3 flex min-h-11 items-center justify-center rounded-[10px] border border-navy text-sm font-semibold text-ink no-underline hover:bg-navy hover:text-white hover:no-underline">
+                  <Link to="/accounts" className="mt-3 flex min-h-10 items-center justify-center rounded-[10px] border border-navy text-sm font-semibold text-ink no-underline hover:bg-navy hover:text-white hover:no-underline">
                     {d.isClosed ? t('dash.drawer_view') : t('dash.drawer_close')}
                   </Link>
                 )}
