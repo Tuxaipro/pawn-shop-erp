@@ -99,21 +99,21 @@
       "name": "പേര്",
       "father_husband": "അച്ഛൻ/ഭർത്താവ്",
       "status": "നില",
-      "town": "Town",
-      "open_loans": "Open loans",
+      "town": "സ്ഥലം",
+      "open_loans": "തുറന്ന വായ്പകൾ",
       "kyc": "KYC",
-      "last_visit": "Last visit"
+      "last_visit": "അവസാന സന്ദർശനം"
     },
     "status": {
       "active": "സജീവം"
     },
-    "chip_all": "All",
-    "chip_open_loans": "With open loans",
-    "chip_kyc_incomplete": "KYC incomplete",
-    "chip_watchlist": "Watch-list",
-    "chip_no_whatsapp": "WhatsApp not opted in",
-    "kyc_done": "Done",
-    "kyc_missing": "Incomplete"
+    "chip_all": "എല്ലാം",
+    "chip_open_loans": "തുറന്ന വായ്പയുള്ളവർ",
+    "chip_kyc_incomplete": "KYC പൂർത്തിയാകാത്തവർ",
+    "chip_watchlist": "നിരീക്ഷണ പട്ടിക",
+    "chip_no_whatsapp": "WhatsApp സമ്മതം നൽകാത്തവർ",
+    "kyc_done": "പൂർത്തിയായി",
+    "kyc_missing": "അപൂർണം"
   },
   "aadhaar": {
     "replace": "മാറ്റുക",
@@ -138,6 +138,28 @@
     "use": "ഈ ഒപ്പ് ഉപയോഗിക്കുക",
     "clear": "മായ്ക്കുക",
     "cancel": "റദ്ദാക്കുക"
+  },
+  "profile": {
+    "since": "{{date}} മുതൽ ഉപഭോക്താവ് · ID {{id}}",
+    "edit": "മാറ്റുക",
+    "loans": "വായ്പകൾ",
+    "net_g": "നെറ്റ് ഗ്രാം",
+    "no_loans": "ഇതുവരെ പണയങ്ങളില്ല.",
+    "kyc_documents": "KYC രേഖകൾ",
+    "document": "രേഖ",
+    "detail": "വിവരം",
+    "verified": "പരിശോധിച്ചു",
+    "missing": "ഇല്ല",
+    "not_given": "നൽകിയിട്ടില്ല",
+    "on_file": "ഫയലിലുണ്ട്",
+    "not_captured": "എടുത്തിട്ടില്ല",
+    "summary": "സംഗ്രഹം",
+    "open_loans": "തുറന്ന വായ്പകൾ",
+    "gold_pledged": "പണയം വെച്ച സ്വർണം",
+    "all_loans": "എല്ലാ പണയങ്ങളും",
+    "watch_list": "നിരീക്ഷണ പട്ടിക",
+    "yes": "അതെ",
+    "no": "ഇല്ല"
   },
   "statement": {
     "tab": "അക്കൗണ്ട് സ്റ്റേറ്റ്മെന്റ്",

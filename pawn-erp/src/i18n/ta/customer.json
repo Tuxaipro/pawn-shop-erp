@@ -99,10 +99,10 @@
       "name": "பெயர்",
       "father_husband": "தந்தை/கணவர்",
       "status": "நிலை",
-      "town": "Town",
-      "open_loans": "Open loans",
+      "town": "ஊர்",
+      "open_loans": "திறந்த கடன்கள்",
       "kyc": "KYC",
-      "last_visit": "Last visit"
+      "last_visit": "கடைசி வருகை"
     },
     "status": {
       "active": "செயலில்"
@@ -140,25 +140,25 @@
     "cancel": "ரத்து"
   },
   "profile": {
-    "since": "Customer since {{date}} · ID {{id}}",
+    "since": "{{date}} முதல் வாடிக்கையாளர் · ID {{id}}",
     "edit": "திருத்து",
     "loans": "கடன்கள்",
-    "net_g": "Net g",
-    "no_loans": "No pledges yet.",
+    "net_g": "நிகர கி",
+    "no_loans": "இன்னும் அடகுகள் இல்லை.",
     "kyc_documents": "KYC ஆவணங்கள்",
-    "document": "Document",
-    "detail": "Detail",
+    "document": "ஆவணம்",
+    "detail": "விவரம்",
     "verified": "சரிபார்க்கப்பட்டது",
     "missing": "இல்லை",
-    "not_given": "Not given",
-    "on_file": "On file",
-    "not_captured": "Not captured",
+    "not_given": "கொடுக்கவில்லை",
+    "on_file": "பதிவில் உள்ளது",
+    "not_captured": "எடுக்கவில்லை",
     "summary": "சுருக்கம்",
     "open_loans": "திறந்த கடன்கள்",
     "gold_pledged": "அடகு தங்கம்",
-    "all_loans": "All pledges",
-    "watch_list": "Watch-list",
-    "yes": "Yes",
+    "all_loans": "எல்லா அடகுகளும்",
+    "watch_list": "கண்காணிப்புப் பட்டியல்",
+    "yes": "ஆம்",
     "no": "No"
   },
   "statement": {

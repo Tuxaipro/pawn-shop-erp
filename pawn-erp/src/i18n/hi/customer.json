@@ -99,21 +99,21 @@
       "name": "नाम",
       "father_husband": "पिता/पति",
       "status": "स्थिति",
-      "town": "Town",
-      "open_loans": "Open loans",
+      "town": "शहर/गाँव",
+      "open_loans": "खुले ऋण",
       "kyc": "KYC",
-      "last_visit": "Last visit"
+      "last_visit": "पिछली बार आए"
     },
     "status": {
       "active": "सक्रिय"
     },
-    "chip_all": "All",
-    "chip_open_loans": "With open loans",
-    "chip_kyc_incomplete": "KYC incomplete",
-    "chip_watchlist": "Watch-list",
-    "chip_no_whatsapp": "WhatsApp not opted in",
-    "kyc_done": "Done",
-    "kyc_missing": "Incomplete"
+    "chip_all": "सभी",
+    "chip_open_loans": "खुले ऋण वाले",
+    "chip_kyc_incomplete": "KYC अधूरा",
+    "chip_watchlist": "निगरानी सूची",
+    "chip_no_whatsapp": "WhatsApp की सहमति नहीं",
+    "kyc_done": "पूरा",
+    "kyc_missing": "अधूरा"
   },
   "aadhaar": {
     "replace": "बदलें",
@@ -138,6 +138,28 @@
     "use": "यह हस्ताक्षर रखें",
     "clear": "मिटाएँ",
     "cancel": "रद्द करें"
+  },
+  "profile": {
+    "since": "{{date}} से ग्राहक · ID {{id}}",
+    "edit": "बदलें",
+    "loans": "ऋण",
+    "net_g": "शुद्ध वज़न (ग्रा)",
+    "no_loans": "अभी कोई गिरवी नहीं।",
+    "kyc_documents": "KYC दस्तावेज़",
+    "document": "दस्तावेज़",
+    "detail": "विवरण",
+    "verified": "सत्यापित",
+    "missing": "नहीं है",
+    "not_given": "नहीं दिया",
+    "on_file": "रिकॉर्ड में है",
+    "not_captured": "दर्ज नहीं",
+    "summary": "सारांश",
+    "open_loans": "खुले ऋण",
+    "gold_pledged": "गिरवी रखा सोना",
+    "all_loans": "सभी गिरवी",
+    "watch_list": "निगरानी सूची",
+    "yes": "हाँ",
+    "no": "नहीं"
   },
   "statement": {
     "tab": "खाता विवरण",

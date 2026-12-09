@@ -14,7 +14,8 @@
     "subscription": "Subscription & billing",
     "vault": "Vault",
     "rates": "Gold rate & schemes",
-    "title": "Settings sections"
+    "title": "Settings sections",
+    "opening_capital": "Opening capital"
   },
   "organization": {
     "title": "Organization profile",
@@ -306,5 +307,21 @@
     "rules_title": "Approval rules",
     "rules_none": "No approval rules are switched on.",
     "rules_edit": "Edit rules"
+  },
+  "opening_capital": {
+    "title": "Opening capital and earlier profit",
+    "help": "Enter what each branch already had when it started using the app. The balance sheet adds these figures so both sides can match.",
+    "help_date": "As on: the date the figures are for (balances at the start of that day), usually the day the branch started using the app.",
+    "help_capital": "Opening capital: the owner's money in the business on that date.",
+    "help_retained": "Earlier years' profit: profit kept in the business up to that date. Profit recorded in the app after that date is added automatically.",
+    "current": "Saved: as on {{date}}, capital {{capital}}, earlier profit {{retained}}",
+    "not_set": "Not entered yet.",
+    "as_of": "As on date",
+    "capital": "Opening capital (₹)",
+    "retained": "Earlier years' profit (₹)",
+    "notes": "Notes",
+    "save": "Save",
+    "saved": "Opening figures saved",
+    "date_required": "Enter the as-on date."
   }
 }

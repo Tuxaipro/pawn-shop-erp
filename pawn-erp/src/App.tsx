@@ -41,6 +41,7 @@ import {
   AtRiskLoansPage,
   BankBatchesPage,
   LendingSettingsPage,
+  OpeningCapitalSettingsPage,
   WhatsappSettingsPage,
   ApprovalsPage,
   UpiPage,
@@ -51,6 +52,7 @@ import {
   PortalLoginPage,
   PortalLoansPage,
   PortalPayPage,
+  PortalStatementPage,
   ApprovalRulesPage,
   DataImportPage,
   MastersLayout,
@@ -91,11 +93,13 @@ export default function App() {
           <Route index element={<PortalLoginPage />} />
           <Route path="loans" element={<PortalLoansPage />} />
           <Route path="pay/:intentId" element={<PortalPayPage />} />
+          <Route path="statement" element={<PortalStatementPage />} />
         </Route>
         <Route path="/p/:shop" element={<PortalLayout />}>
           <Route index element={<PortalLoginPage />} />
           <Route path="loans" element={<PortalLoansPage />} />
           <Route path="pay/:intentId" element={<PortalPayPage />} />
+          <Route path="statement" element={<PortalStatementPage />} />
         </Route>
         <Route element={<ProtectedRoute />}>
           <Route
@@ -250,6 +254,7 @@ export default function App() {
               <Route path="lending" element={<LendingSettingsPage />} />
               <Route path="whatsapp" element={<WhatsappSettingsPage />} />
               <Route path="approvals" element={<ApprovalRulesPage />} />
+              <Route path="opening-capital" element={<OpeningCapitalSettingsPage />} />
               <Route path="upi" element={<UpiSettingsPage />} />
               <Route path="subscription" element={<SubscriptionPage />} />
               <Route path="import" element={<DataImportPage />} />

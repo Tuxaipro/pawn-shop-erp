@@ -2,6 +2,11 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { branchForRequest, entitiesForRequest } from './entities.js';
 import { publishChange, subscribe, visibleTo } from './event-bus.js';
 import { startPgBridge } from './pg-bridge.js';
+import { openSse } from './sse.js';
+import { acquireStream, STAFF_STREAMS_PER_USER } from './stream-limits.js';
+import { PLAN_ENTITY } from './job-events.js';
+import { invalidateEntitlements } from '../../lib/entitlements.js';
+import { invalidateTenantStatus } from '../../lib/tenant-cache.js';
 
 /**
  * Live updates (Server-Sent Events). Mounted on the protected API, after `authenticate`:
@@ -12,7 +17,13 @@ import { startPgBridge } from './pg-bridge.js';
  */
 export const eventsRouter = Router();
 
-const HEARTBEAT_MS = 25_000;
+// The worker pulled a changed plan: drop this process's cached plan and shop status now
+// (instead of after the cache's minute), so feature checks and read-only mode follow at once.
+subscribe((event) => {
+  if (!event.entities.includes(PLAN_ENTITY)) return;
+  invalidateEntitlements(event.tenantId);
+  invalidateTenantStatus(event.tenantId);
+});
 
 eventsRouter.get('/events', (req: Request, res: Response) => {
   startPgBridge();
@@ -20,39 +31,21 @@ eventsRouter.get('/events', (req: Request, res: Response) => {
   const tenantId = req.tenant!.id;
   const userBranchId = user.branchId ?? null;
 
-  res.status(200);
-  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-  // no-transform: proxies and compression must not buffer or gzip the stream.
-  res.setHeader('Cache-Control', 'no-cache, no-transform');
-  res.setHeader('Connection', 'keep-alive');
-  res.setHeader('X-Accel-Buffering', 'no'); // nginx: do not buffer
-  res.flushHeaders();
-  req.socket.setTimeout(0);
-  req.socket.setNoDelay(true);
-
-  const send = (chunk: string) => {
-    if (!res.writableEnded) res.write(chunk);
-  };
-  send(`retry: 5000\n\n`);
-  send(`data: ${JSON.stringify({ type: 'ready' })}\n\n`);
-
-  const unsubscribe = subscribe((event) => {
-    if (!visibleTo(event, tenantId, userBranchId)) return;
-    send(`data: ${JSON.stringify({ type: 'changed', entities: event.entities, branchId: event.branchId })}\n\n`);
-  });
-  const heartbeat = setInterval(() => send(`: ping\n\n`), HEARTBEAT_MS);
-
-  // Close when the token expires; the app reconnects with its new token (or signs out).
-  const exp = (user as { exp?: number }).exp;
-  const expiry = exp ? setTimeout(() => res.end(), Math.min(Math.max(0, exp * 1000 - Date.now()), 2 ** 31 - 1)) : null;
-
-  const cleanup = () => {
-    clearInterval(heartbeat);
-    if (expiry) clearTimeout(expiry);
+  const release = acquireStream(`staff:${tenantId}:${user.sub}`, STAFF_STREAMS_PER_USER);
+  if (!release) {
+    res.status(429).json({ success: false, error: { code: 'TOO_MANY_STREAMS', message: 'Too many live-update connections' } });
+    return;
+  }
+  let unsubscribe = () => {};
+  const send = openSse(req, res, (user as { exp?: number }).exp, () => {
     unsubscribe();
-  };
-  req.on('close', cleanup);
-  res.on('close', cleanup);
+    release();
+  });
+  send({ type: 'ready' });
+  unsubscribe = subscribe((event) => {
+    if (!visibleTo(event, tenantId, userBranchId)) return;
+    send({ type: 'changed', entities: event.entities, branchId: event.branchId });
+  });
 });
 
 /** After a successful write, tell the shop's open streams what changed. */

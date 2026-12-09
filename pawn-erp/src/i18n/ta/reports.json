@@ -31,11 +31,11 @@
     "interest": "வட்டி வருமானம் (₹ ஆயிரம்)",
     "by_item": "பொருள் வாரியாக",
     "reports": "அறிக்கைகள்",
-    "status_open": "Open",
-    "status_due_week": "Due wk",
-    "status_overdue": "Overdue",
-    "status_bank": "At bank",
-    "status_auction": "Auction"
+    "status_open": "திறந்தவை",
+    "status_due_week": "வார கெடு",
+    "status_overdue": "தாமதம்",
+    "status_bank": "வங்கியில்",
+    "status_auction": "ஏலம்"
   },
   "annual": {
     "fy": "நிதியாண்டு",
@@ -99,7 +99,9 @@
       "owner_cash_introduced": "உரிமையாளர் செலுத்திய ரொக்கம்",
       "current_year_profit": "இந்த ஆண்டின் லாபம்",
       "interest_receivable": "பெற வேண்டிய வட்டி (சேர்ந்தது)",
-      "repledged_loans": "வங்கியில் மறு அடமானம் வைத்த கடன்கள்"
+      "repledged_loans": "வங்கியில் மறு அடமானம் வைத்த கடன்கள்",
+      "opening_capital": "தொடக்க மூலதனம்",
+      "retained_earnings": "முந்தைய ஆண்டுகளின் லாபம்"
     },
     "totals": {
       "loansGivenCount": "வழங்கிய கடன்கள்",
@@ -126,6 +128,9 @@
       "overdueCount": "தவணை தாண்டியவை",
       "goldWeight": "உள்ள தங்கம்",
       "cashClosing": "இறுதி ரொக்கம்"
-    }
+    },
+    "unexplained_difference": "விளக்கமில்லாத வித்தியாசம்",
+    "unexplained_hint": "எல்லாக் கிளைகளுக்கும் தொடக்க மூலதனம் பதிவு செய்யப்பட்டுள்ளது; ஆகவே இந்த வித்தியாசத்தைச் செயலியால் விளக்க முடியவில்லை. ரொக்க எண்ணிக்கை, வங்கி இருப்பு, செயலிக்கு வெளியே செய்த பதிவுகளைச் சரிபார்க்கவும்.",
+    "opening_equity_hint": "இந்த வித்தியாசத்தை நீக்க, ஒவ்வொரு கிளையின் தொடக்க மூலதனத்தையும் முந்தைய ஆண்டுகளின் லாபத்தையும் அமைப்புகள் → தொடக்க மூலதனம் பக்கத்தில் பதிவு செய்யவும்."
   }
 }

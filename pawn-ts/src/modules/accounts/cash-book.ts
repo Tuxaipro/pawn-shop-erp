@@ -28,6 +28,8 @@ export interface DrawerFlows {
   adjustments: number;
   /** Vendor payments made in cash */
   vendorCashPayments: number;
+  /** Principal repaid to the bank in cash on re-pledge releases (the interest is in `expense`) */
+  bankLoanCashRepayments?: number;
 }
 
 /** Cash that should be in the drawer at the end of the day. */
@@ -46,7 +48,8 @@ export function expectedDrawerCash(f: DrawerFlows): number {
       f.transfersOut -
       f.shopBankDeposits -
       f.vaultToSafe -
-      f.vendorCashPayments
+      f.vendorCashPayments -
+      (f.bankLoanCashRepayments ?? 0)
   );
 }
 

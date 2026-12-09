@@ -102,6 +102,8 @@ type CashPosition = {
   adjustmentsAdded?: number;
   adjustmentsRemoved?: number;
   vendorCashPayments?: number;
+  /** Principal repaid to the bank in cash (re-pledge releases) */
+  bankLoanCashRepayments?: number;
   denominations?: Array<{ denomination: number; quantity: number; subtotal: number }>;
 };
 
@@ -431,7 +433,7 @@ export function AccountsPage() {
       {tab === 'book' && (
         <>
           <div className="mb-6 grid gap-6 lg:grid-cols-2">
-            <Card>
+            {canAdjust && (<Card>
               <CardTitle>{t('sections.set_opening')}</CardTitle>
               <p className="mt-1 text-sm text-zinc-500">{t('hints.opening_help')}</p>
               <div className="mt-4 grid gap-3">
@@ -451,7 +453,7 @@ export function AccountsPage() {
                   {t('buttons.save_opening')}
                 </Button>
               </div>
-            </Card>
+            </Card>)}
 
             <Card>
               <CardTitle>{t('sections.add_entry')}</CardTitle>
@@ -790,6 +792,12 @@ export function AccountsPage() {
                 <div className="flex justify-between">
                   <dt className="text-ink-2">{t('cash.vendor_cash')}</dt>
                   <dd className="tabular-nums text-[#B03A2E]">− {formatMoney(Number(pos?.vendorCashPayments ?? 0))}</dd>
+                </div>
+              )}
+              {Number(pos?.bankLoanCashRepayments ?? 0) > 0 && (
+                <div className="flex justify-between">
+                  <dt className="text-ink-2">{t('cash.bank_loan_cash')}</dt>
+                  <dd className="tabular-nums text-[#B03A2E]">− {formatMoney(Number(pos?.bankLoanCashRepayments ?? 0))}</dd>
                 </div>
               )}
               <div className="flex justify-between border-t border-line pt-2">

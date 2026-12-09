@@ -35,6 +35,8 @@ export interface BalanceSheet {
   totalLiabilities: number;
   difference: number;
   balanced: boolean;
+  /** Opening capital is entered for every branch in the report, so any difference is unexplained */
+  openingEquityComplete?: boolean;
   memo: { interestReceivable: number; repledgedLoans: number };
 }
 

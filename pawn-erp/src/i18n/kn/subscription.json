@@ -62,8 +62,9 @@
   "licence_state": "ಸ್ಥಿತಿ",
   "licensed_to": "ಪರವಾನಗಿದಾರ",
   "not_connected": "ಈ ಸ್ಥಾಪನೆಯಲ್ಲಿ ಬಿಲ್ಲಿಂಗ್ ಜೋಡಿಸಿಲ್ಲ.",
+  "help": "ಬಿಲ್ಲಿಂಗ್ ಬಗ್ಗೆ ಪ್ರಶ್ನೆಗಳಿವೆಯೇ? {{phone}} ಗೆ ಕರೆ ಮಾಡಿ ಅಥವಾ WhatsApp ಮಾಡಿ.",
   "support_banner": "Cyberzio ಸಹಾಯ ({{name}}) ನಿಮಗೆ ಸಹಾಯ ಮಾಡಲು ಸೈನ್ ಇನ್ ಆಗಿದ್ದಾರೆ. ಪ್ರತಿ ಕ್ರಿಯೆ ಚಟುವಟಿಕೆ ಲಾಗ್‌ನಲ್ಲಿ ದಾಖಲಾಗುತ್ತದೆ.",
   "read_only_banner": "ಚಂದಾದಾರಿಕೆ ಪಾವತಿ ಬಾಕಿ: ಹೊಸ ಸಾಲಗಳು ತಡೆಹಿಡಿಯಲ್ಪಟ್ಟಿವೆ.",
   "read_only_link": "ಈಗ ಪಾವತಿಸಿ",
-  "not_linked": "This shop is not linked to a Cyberzio subscription (on-premise or a local test shop), so there is no plan or bill to show."
+  "not_linked": "ಈ ಅಂಗಡಿ Cyberzio ಚಂದಾದಾರಿಕೆಗೆ ಜೋಡಣೆಯಾಗಿಲ್ಲ (ಸ್ವಂತ ಸರ್ವರ್ ಅಥವಾ ಸ್ಥಳೀಯ ಪರೀಕ್ಷಾ ಅಂಗಡಿ), ಆದ್ದರಿಂದ ತೋರಿಸಲು ಯೋಜನೆ ಅಥವಾ ಬಿಲ್ ಇಲ್ಲ."
 }

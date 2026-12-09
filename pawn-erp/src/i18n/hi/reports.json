@@ -25,6 +25,18 @@
     "branch_monthly": "शाखा-वार मासिक रिपोर्ट"
   },
   "report_types": "रिपोर्ट प्रकार",
+  "charts": {
+    "new_loans": "नए ऋण, पिछले 6 महीने (₹ लाख)",
+    "loan_status": "ऋण स्थिति (संख्या)",
+    "interest": "अर्जित ब्याज (₹ हज़ार)",
+    "by_item": "वस्तु अनुसार गिरवी (संख्या)",
+    "reports": "रिपोर्ट",
+    "status_open": "खुले",
+    "status_due_week": "इस हफ़्ते देय",
+    "status_overdue": "अतिदेय",
+    "status_bank": "बैंक में",
+    "status_auction": "नीलामी"
+  },
   "annual": {
     "fy": "वित्त वर्ष",
     "month": "महीना",
@@ -87,7 +99,9 @@
       "owner_cash_introduced": "मालिक द्वारा लाया गया नकद",
       "current_year_profit": "वर्ष का लाभ",
       "interest_receivable": "प्राप्य ब्याज (उपार्जित)",
-      "repledged_loans": "बैंकों में पुनः गिरवी रखे ऋण"
+      "repledged_loans": "बैंकों में पुनः गिरवी रखे ऋण",
+      "opening_capital": "आरंभिक पूँजी",
+      "retained_earnings": "पिछले वर्षों का लाभ"
     },
     "totals": {
       "loansGivenCount": "दिए गए ऋण",
@@ -114,6 +128,9 @@
       "overdueCount": "अतिदेय",
       "goldWeight": "रखा सोना",
       "cashClosing": "अंतिम नकद"
-    }
+    },
+    "unexplained_difference": "अस्पष्ट अंतर",
+    "unexplained_hint": "हर शाखा की आरंभिक पूँजी दर्ज है, इसलिए ऐप इस अंतर को नहीं समझा सकता। नकद गिनती, बैंक शेष और ऐप के बाहर की गई प्रविष्टियाँ जाँचें।",
+    "opening_equity_hint": "इस अंतर को दूर करने के लिए हर शाखा की आरंभिक पूँजी और पिछले वर्षों का लाभ सेटिंग्स → आरंभिक पूँजी में दर्ज करें।"
   }
 }

@@ -49,5 +49,7 @@
   "rejected": "The shop could not find this payment ({{reason}}). Please contact the branch.",
   "expired": "This QR has expired. Go back to see today's amount.",
   "ticket_download": "Download pawn ticket (PDF)",
-  "ticket_downloading": "Preparing…"
+  "ticket_downloading": "Preparing…",
+  "statement": "Statement",
+  "statement_subtitle": "Every rupee you borrowed and paid on your loans at this shop."
 }

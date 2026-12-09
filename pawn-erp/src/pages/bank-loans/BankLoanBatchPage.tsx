@@ -31,6 +31,7 @@ export function BankLoanBatchPage() {
   const [maturityInput, setMaturityInput] = useState('');
   const maturityDate = maturityInput || suggestedMaturity(depositDate);
   const [receiptNo, setReceiptNo] = useState('');
+  const [ratePercent, setRatePercent] = useState('');
   const [error, setError] = useState('');
   const [successCount, setSuccessCount] = useState<number | null>(null);
 
@@ -46,6 +47,7 @@ export function BankLoanBatchPage() {
         depositDate,
         maturityDate: maturityDate || undefined,
         receiptNo: receiptNo || undefined,
+        ...(Number(ratePercent) > 0 ? { ratePercent: Number(ratePercent) } : {}),
         items: Object.entries(selected).map(([loanId, depositAmount]) => ({
           loanId: Number(loanId),
           depositAmount,
@@ -223,6 +225,17 @@ export function BankLoanBatchPage() {
           </Field>
           <Field label={t('batch.bank_receipt')}>
             <Input value={receiptNo} onChange={(e) => setReceiptNo(e.target.value)} />
+          </Field>
+          <Field label={t('payoff.rate')}>
+            <Input
+              type="number"
+              min={0}
+              max={100}
+              step="0.01"
+              value={ratePercent}
+              onChange={(e) => setRatePercent(e.target.value)}
+              data-testid="batch-rate"
+            />
           </Field>
           <Button type="submit" disabled={mutation.isPending || selectedCount === 0}>
             {mutation.isPending ? t('batch.submitting') : t('batch.submit')}

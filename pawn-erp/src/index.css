@@ -71,4 +71,19 @@
   .no-print {
     display: none !important;
   }
+  /* printSection(): print only the marked card (e.g. a vendor ledger), not the menu and page around it */
+  body.print-section-only * {
+    visibility: hidden;
+  }
+  body.print-section-only .print-area,
+  body.print-section-only .print-area * {
+    visibility: visible;
+  }
+  body.print-section-only .print-area {
+    position: absolute;
+    inset: 0 0 auto 0;
+    width: 100%;
+    box-shadow: none;
+    border: 0;
+  }
 }

@@ -5,6 +5,8 @@ import { parseDateOnly, formatDateOnly } from '../../lib/loan-dates.js';
 import { sumDenominations, type DenominationInput } from '../../lib/cash-denominations.js';
 import { AppError } from '../../shared/errors.js';
 import { logAudit } from '../../lib/audit.service.js';
+import { cashAdjustmentLines } from '../../lib/gl-accounts.js';
+import { postAppJournal } from '../../lib/gl-posting.js';
 import type { Prisma } from '@prisma/client';
 import {
   cashPosition,
@@ -72,6 +74,7 @@ function computeBookClosingBalance(
     vaultFromSafe: number;
     adjustments: number;
     vendorCashPayments: number;
+    bankLoanCashRepayments: number;
   }
 ) {
   return expectedDrawerCash({
@@ -89,6 +92,7 @@ function computeBookClosingBalance(
     vaultToSafe: txns.vaultToSafe,
     adjustments: txns.adjustments,
     vendorCashPayments: txns.vendorCashPayments,
+    bankLoanCashRepayments: txns.bankLoanCashRepayments,
   });
 }
 
@@ -331,7 +335,7 @@ async function getDayTransactions(date: string, branchId: number) {
   ]);
 
   // Drawer ↔ safe moves, cash adjustments and vendor cash payments for the day.
-  const [vaultMoves, adjustmentRows, vendorCash] = await Promise.all([
+  const [vaultMoves, adjustmentRows, vendorCash, bankRepaid] = await Promise.all([
     prisma.vaultCashMovement.groupBy({
       by: ['direction'],
       where: { branchId, movementDate: { gte: start, lt: end } },
@@ -344,6 +348,11 @@ async function getDayTransactions(date: string, branchId: number) {
     prisma.vendorTransaction.aggregate({
       where: { branchId, kind: 'payment', paymentMode: 'cash', txnDate: { gte: start, lt: end } },
       _sum: { amount: true },
+    }),
+    // Only the principal: cash interest to the bank is already an expense entry.
+    prisma.bankLoanRepayment.aggregate({
+      where: { branchId, paymentMode: 'cash', repaymentDate: { gte: start, lt: end } },
+      _sum: { principal: true },
     }),
   ]);
   const vaultSum = (dir: VaultDirection) =>
@@ -376,6 +385,7 @@ async function getDayTransactions(date: string, branchId: number) {
     adjustmentsAdded: adjustmentTotals.added,
     adjustmentsRemoved: adjustmentTotals.removed,
     vendorCashPayments: dec(vendorCash._sum.amount ?? 0),
+    bankLoanCashRepayments: dec(bankRepaid._sum.principal ?? 0),
     // Shown for information: UPI money is in the bank, not in the cash drawer.
     upiCollections: dec(upi._sum.amount ?? 0),
     upiCollectionCount: upi._count,
@@ -828,12 +838,15 @@ export async function getUnifiedLedger(date: string, branchId: number) {
   ];
 
   // Drawer ↔ safe moves, cash adjustments and vendor cash payments.
-  const [vaultMoves, adjustments, vendorPayments] = await Promise.all([
+  const [vaultMoves, adjustments, vendorPayments, bankRepayments] = await Promise.all([
     prisma.vaultCashMovement.findMany({ where: { branchId, movementDate: { gte: start, lt: end } } }),
     prisma.cashAdjustment.findMany({ where: { branchId, adjustmentDate: { gte: start, lt: end } } }),
     prisma.vendorTransaction.findMany({
       where: { branchId, kind: 'payment', paymentMode: 'cash', txnDate: { gte: start, lt: end } },
       include: { vendor: { select: { name: true } } },
+    }),
+    prisma.bankLoanRepayment.findMany({
+      where: { branchId, paymentMode: 'cash', principal: { gt: 0 }, repaymentDate: { gte: start, lt: end } },
     }),
   ]);
   ledger.push(
@@ -868,6 +881,16 @@ export async function getUnifiedLedger(date: string, branchId: number) {
         direction: 'out',
         ref: `VP-${v.id}`,
       })
+    ),
+    ...bankRepayments.map((b) =>
+      ledgerRow({
+        sortAt: b.createdOn,
+        type: 'bank_loan_repayment',
+        description: `Bank loan principal repaid — ${b.bankName}${b.batchId ? ` (batch #${b.batchId})` : ''}`,
+        amount: dec(b.principal),
+        direction: 'out',
+        ref: `BR-${b.id}`,
+      })
     )
   );
 
@@ -889,7 +912,7 @@ export async function assertDayOpen(branchId: number, date: string) {
 }
 
 /** Expected drawer cash for a date, from all of that day's flows. */
-async function expectedDrawerFor(branchId: number, date: string) {
+export async function expectedDrawerFor(branchId: number, date: string) {
   const row = await ensureDailyBalanceRow(branchId, parseDateOnly(date));
   const summary = await getDailySummary(date, branchId);
   const txns = await getDayTransactions(date, branchId);
@@ -991,14 +1014,26 @@ export async function createAdjustment(
       throw new AppError(422, 'VALIDATION_ERROR', 'Adjustment would make the drawer cash negative');
     }
   }
-  const row = await prisma.cashAdjustment.create({
-    data: {
+  // GL: + Dr Cash / Cr Cash over-short; − the reverse. Saved together with the adjustment.
+  const row = await prisma.$transaction(async (tx) => {
+    const r = await tx.cashAdjustment.create({
+      data: {
+        branchId,
+        adjustmentDate: parseDateOnly(input.adjustmentDate),
+        amount: input.amount,
+        reason: input.reason.trim(),
+        createdBy: userId,
+      },
+    });
+    await postAppJournal(tx, {
       branchId,
-      adjustmentDate: parseDateOnly(input.adjustmentDate),
-      amount: input.amount,
-      reason: input.reason.trim(),
-      createdBy: userId,
-    },
+      date: r.adjustmentDate,
+      description: `Cash adjustment: ${r.reason}`,
+      lines: cashAdjustmentLines(input.amount),
+      ref: { type: 'cash_adjustment', id: String(r.id) },
+      userId,
+    });
+    return r;
   });
   await logAudit(userId, 'CASH_ADJUSTMENT', 'cash_adjustment', String(row.id), {
     branchId,

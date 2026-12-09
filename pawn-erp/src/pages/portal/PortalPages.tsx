@@ -11,6 +11,9 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { formatDateIN } from '../../lib/formatDate';
 import { cn } from '../../lib/cn';
+import { PORTAL_FALLBACK_POLL_MS, usePortalLiveUpdates } from '../../lib/portalLiveUpdates';
+import { describeStatementEvent, downloadStatementCsv, inr as inrPaise, printStatement } from '../../lib/statementExport';
+import { todayInIndia } from '../../lib/todayIndia';
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 const isPhone = () => /Android|iPhone|iPad/i.test(navigator.userAgent);
@@ -32,7 +35,9 @@ function useShop() {
 /** Mobile-first frame for the customer portal (no staff menu). */
 export function PortalLayout() {
   const { t } = useTranslation('portal');
-  const { info, ready, missing } = useShop();
+  const { shop, info, ready, missing } = useShop();
+  // Live updates for the signed-in customer (their own loans and payments only).
+  usePortalLiveUpdates(shop, shop ? portalToken(shop) : null);
   if (info.isError || missing) {
     return (
       <div className="mx-auto max-w-md p-6 text-center text-sm text-zinc-600">{t('not_found')}</div>
@@ -257,8 +262,9 @@ export function PortalLoansPage() {
   const { t } = useTranslation('portal');
   const { shop, base } = useShop();
   const navigate = useNavigate();
-  const loans = useQuery({ queryKey: ['portal', shop, 'loans'], queryFn: () => portalApi.loans(shop) });
-  const payments = useQuery({ queryKey: ['portal', shop, 'payments'], queryFn: () => portalApi.payments(shop) });
+  // The live stream refreshes these; the slow poll is the fallback.
+  const loans = useQuery({ queryKey: ['portal', shop, 'loans'], queryFn: () => portalApi.loans(shop), refetchInterval: PORTAL_FALLBACK_POLL_MS });
+  const payments = useQuery({ queryKey: ['portal', shop, 'payments'], queryFn: () => portalApi.payments(shop), refetchInterval: PORTAL_FALLBACK_POLL_MS });
   useEffect(() => {
     if ((loans.error as { status?: number } | null)?.status === 401) navigate(base, { replace: true });
   }, [loans.error, navigate, shop]);
@@ -267,16 +273,21 @@ export function PortalLoansPage() {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-semibold text-zinc-950">{t('my_loans')}</h1>
-          <button
-            type="button"
-            className="text-sm text-zinc-500 underline"
-            onClick={() => {
-              setPortalToken(shop, null);
-              navigate(base);
-            }}
-          >
-            {t('sign_out')}
-          </button>
+          <div className="flex items-center gap-4">
+            <Link to={`${base}/statement`} className="text-sm font-semibold text-navy underline" data-testid="portal-statement-link">
+              {t('statement')}
+            </Link>
+            <button
+              type="button"
+              className="text-sm text-zinc-500 underline"
+              onClick={() => {
+                setPortalToken(shop, null);
+                navigate(base);
+              }}
+            >
+              {t('sign_out')}
+            </button>
+          </div>
         </div>
         {loans.isLoading && <p className="text-sm text-zinc-500">…</p>}
         {loans.data?.length === 0 && <p className="text-sm text-zinc-500">{t('no_loans')}</p>}
@@ -313,7 +324,8 @@ export function PortalPayPage() {
   const intent = useQuery({
     queryKey: ['portal', shop, 'intent', intentId],
     queryFn: () => portalApi.intent(shop, Number(intentId)),
-    refetchInterval: (q) => (q.state.data?.status === 'submitted' ? 15_000 : false),
+    // The live stream tells us when the shop confirms; the slow poll is the fallback.
+    refetchInterval: (q) => (q.state.data?.status === 'submitted' ? PORTAL_FALLBACK_POLL_MS : false),
   });
   const paid = useMutation({
     mutationFn: () => portalApi.paid(shop, Number(intentId), utr.trim() || undefined),
@@ -371,5 +383,159 @@ export function PortalPayPage() {
         )}
       </div>
     </RequireCustomer>
+  );
+}
+
+/** The signed-in customer's statement of account: date range, CSV download and print. */
+export function PortalStatementPage() {
+  const { t } = useTranslation('portal');
+  const { t: tc } = useTranslation('customer');
+  const { shop, base } = useShop();
+  const navigate = useNavigate();
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState(todayInIndia());
+  // The customer comes from the portal token on the server; only the dates are sent.
+  const statement = useQuery({
+    queryKey: ['portal', shop, 'statement', from, to],
+    queryFn: () => portalApi.statement(shop, { from: from || undefined, to: to || undefined }),
+  });
+  useEffect(() => {
+    if ((statement.error as { status?: number } | null)?.status === 401) navigate(base, { replace: true });
+  }, [statement.error, navigate, base]);
+  const s = statement.data;
+  const outstanding = s?.openLoans.reduce((a, l) => a + l.payableToday, 0) ?? 0;
+  return (
+    <RequireCustomer>
+      <div className="space-y-4">
+        <Link to={`${base}/loans`} className="text-sm text-zinc-500">
+          ← {t('my_loans')}
+        </Link>
+        <section className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-zinc-950/5" data-testid="portal-statement">
+          <div>
+            <h1 className="text-xl font-semibold text-zinc-950">{t('statement')}</h1>
+            <p className="mt-1 text-sm text-zinc-600">{t('statement_subtitle')}</p>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block text-sm text-zinc-700">
+              {tc('statement.from')}
+              <Input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+            </label>
+            <label className="block text-sm text-zinc-700">
+              {tc('statement.to')}
+              <Input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+            </label>
+          </div>
+          <p className="text-xs text-zinc-500">{tc('statement.from_hint')}</p>
+          {s && (
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="secondary" className="py-3" onClick={() => downloadStatementCsv(tc, s)} data-testid="portal-statement-csv">
+                {tc('statement.csv')}
+              </Button>
+              <Button variant="secondary" className="py-3" onClick={() => printStatement(tc, s)}>
+                {tc('statement.print')}
+              </Button>
+            </div>
+          )}
+        </section>
+
+        {statement.isLoading && <p className="text-sm text-zinc-500">{tc('statement.loading')}</p>}
+        {statement.error && <p className="text-sm text-red-600">{(statement.error as Error).message}</p>}
+
+        {s && (
+          <>
+            <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-zinc-950/5">
+              <div className="flex justify-between border-b border-zinc-100 pb-2 text-sm font-semibold">
+                <span>
+                  {formatDateIN(s.from)} · {tc('statement.opening')}
+                </span>
+                <span className="tabular-nums">{inrPaise(s.openingBalance)}</span>
+              </div>
+              {s.events.length === 0 && <p className="py-4 text-center text-sm text-zinc-500">{tc('statement.empty')}</p>}
+              <ul className="divide-y divide-zinc-100 text-sm">
+                {s.events.map((e, i) => (
+                  <li key={`${e.loanId}-${e.type}-${i}`} className="py-2">
+                    <div className="flex justify-between gap-3">
+                      <span className="text-zinc-500">
+                        {formatDateIN(e.date)} · {tc('statement.col_receipt')} {e.invoiceNo}
+                      </span>
+                      <span className="whitespace-nowrap text-right tabular-nums">
+                        {e.debit ? <span title={tc('statement.col_debit')}>{inrPaise(e.debit)}</span> : null}
+                        {e.credit ? (
+                          <span className="text-emerald-700" title={tc('statement.col_credit')}>
+                            {inrPaise(e.credit)}
+                          </span>
+                        ) : null}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 flex justify-between gap-3">
+                      <span className="text-zinc-700">{describeStatementEvent(tc, e)}</span>
+                      <span className="whitespace-nowrap tabular-nums text-zinc-500">{inrPaise(e.balance)}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex justify-between border-t border-zinc-200 pt-2 text-sm font-semibold">
+                <span>
+                  {formatDateIN(s.to)} · {tc('statement.closing')}
+                </span>
+                <span className="tabular-nums">{inrPaise(s.closingBalance)}</span>
+              </div>
+              <p className="mt-2 text-xs text-zinc-500">{tc('statement.legend')}</p>
+            </section>
+
+            <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-zinc-950/5">
+              <h2 className="text-sm font-semibold text-zinc-950">{tc('statement.summary_title')}</h2>
+              <dl className="mt-2 space-y-1.5 text-sm">
+                <SumRow k={tc('statement.borrowed')} v={inrPaise(s.totals.borrowed)} />
+                <SumRow k={tc('statement.repaid')} v={inrPaise(s.totals.repaid)} />
+                <SumRow k={tc('statement.principal_repaid')} v={inrPaise(s.totals.principalRepaid)} />
+                <SumRow k={tc('statement.interest_paid')} v={inrPaise(s.totals.interestPaid)} />
+                {s.totals.fees > 0 && <SumRow k={tc('statement.fees')} v={inrPaise(s.totals.fees)} />}
+                {s.totals.refunded > 0 && <SumRow k={tc('statement.refunded')} v={inrPaise(s.totals.refunded)} />}
+              </dl>
+            </section>
+
+            <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-zinc-950/5">
+              <h2 className="text-sm font-semibold text-zinc-950">
+                {tc('statement.open_title')} ({formatDateIN(s.asOf)})
+              </h2>
+              {s.openLoans.length === 0 ? (
+                <p className="mt-2 text-sm text-zinc-500">{tc('statement.open_none')}</p>
+              ) : (
+                <ul className="mt-2 divide-y divide-zinc-100 text-sm">
+                  {s.openLoans.map((l) => (
+                    <li key={l.loanId} className="py-2">
+                      <div className="flex justify-between">
+                        <span>
+                          {tc('statement.col_receipt')} {l.invoiceNo}
+                        </span>
+                        <span className="font-medium tabular-nums">{inrPaise(l.payableToday)}</span>
+                      </div>
+                      <div className="text-xs text-zinc-500">
+                        {tc('statement.due_date')} {formatDateIN(l.dueDate)} · {tc('statement.principal')} {inrPaise(l.principal)} ·{' '}
+                        {tc('statement.interest_due')} {inrPaise(l.interestDue)}
+                      </div>
+                    </li>
+                  ))}
+                  <li className="flex justify-between py-2 font-semibold">
+                    <span>{tc('statement.outstanding_total')}</span>
+                    <span className="tabular-nums">{inrPaise(outstanding)}</span>
+                  </li>
+                </ul>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+    </RequireCustomer>
+  );
+}
+
+function SumRow({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <dt className="text-zinc-500">{k}</dt>
+      <dd className="m-0 text-right font-semibold tabular-nums">{v}</dd>
+    </div>
   );
 }

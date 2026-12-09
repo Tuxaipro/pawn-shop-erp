@@ -99,21 +99,21 @@
       "name": "పేరు",
       "father_husband": "తండ్రి/భర్త",
       "status": "స్థితి",
-      "town": "Town",
-      "open_loans": "Open loans",
+      "town": "ఊరు",
+      "open_loans": "తెరిచిన రుణాలు",
       "kyc": "KYC",
-      "last_visit": "Last visit"
+      "last_visit": "చివరి సందర్శన"
     },
     "status": {
       "active": "క్రియాశీలం"
     },
-    "chip_all": "All",
-    "chip_open_loans": "With open loans",
-    "chip_kyc_incomplete": "KYC incomplete",
-    "chip_watchlist": "Watch-list",
-    "chip_no_whatsapp": "WhatsApp not opted in",
-    "kyc_done": "Done",
-    "kyc_missing": "Incomplete"
+    "chip_all": "అన్నీ",
+    "chip_open_loans": "తెరిచిన రుణాలు ఉన్నవారు",
+    "chip_kyc_incomplete": "KYC అసంపూర్ణం",
+    "chip_watchlist": "నిఘా జాబితా",
+    "chip_no_whatsapp": "WhatsApp అంగీకారం లేదు",
+    "kyc_done": "పూర్తి",
+    "kyc_missing": "అసంపూర్ణం"
   },
   "aadhaar": {
     "replace": "మార్చు",
@@ -138,6 +138,28 @@
     "use": "ఈ సంతకం వాడండి",
     "clear": "తుడిచివేయి",
     "cancel": "రద్దు చేయి"
+  },
+  "profile": {
+    "since": "{{date}} నుండి కస్టమర్ · ID {{id}}",
+    "edit": "మార్చు",
+    "loans": "రుణాలు",
+    "net_g": "నికరం (గ్రా)",
+    "no_loans": "ఇంకా తాకట్లు లేవు.",
+    "kyc_documents": "KYC పత్రాలు",
+    "document": "పత్రం",
+    "detail": "వివరం",
+    "verified": "ధృవీకరించబడింది",
+    "missing": "లేదు",
+    "not_given": "ఇవ్వలేదు",
+    "on_file": "ఫైల్‌లో ఉంది",
+    "not_captured": "తీసుకోలేదు",
+    "summary": "సారాంశం",
+    "open_loans": "తెరిచి ఉన్న రుణాలు",
+    "gold_pledged": "తాకట్టు పెట్టిన బంగారం",
+    "all_loans": "అన్ని తాకట్లు",
+    "watch_list": "నిఘా జాబితా",
+    "yes": "అవును",
+    "no": "కాదు"
   },
   "statement": {
     "tab": "ఖాతా వివరణ",

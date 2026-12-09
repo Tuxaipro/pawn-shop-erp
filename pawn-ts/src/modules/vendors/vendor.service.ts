@@ -1,16 +1,51 @@
-import type { Vendor } from '@prisma/client';
+import type { Vendor, VendorTransaction } from '@prisma/client';
 import { prisma } from '../../lib/prisma.js';
 import { dec } from '../../lib/loan-helper.js';
 import { formatDateOnly, parseDateOnly } from '../../lib/loan-dates.js';
+import { logAudit } from '../../lib/audit.service.js';
+import { vendorTxnLines } from '../../lib/gl-accounts.js';
+import { postAppJournal, reverseAppJournal } from '../../lib/gl-posting.js';
 import { AppError } from '../../shared/errors.js';
-import { assertDayOpen } from '../accounts/accounts.service.js';
-import { buildVendorLedger, vendorBalance } from './vendor-ledger.js';
+import { assertDayOpen, expectedDrawerFor } from '../accounts/accounts.service.js';
+import { buildVendorLedger, cashPaymentProblem, vendorBalance } from './vendor-ledger.js';
 
 /*
  * Vendors and their bills / payments. Cash payments come out of the drawer and show in the
  * day book (accounts module); bank and UPI payments do not touch the drawer.
- * Income / expense entries are not posted to the GL in this app, so vendor entries are not either.
+ * They are kept out of the income / expense book (the year-end P&L reads vendor bills
+ * directly), but each bill and payment is posted to the GL:
+ *   bill:    Dr 5100 General expenses / Cr 2110 Vendors payable
+ *   payment: Dr 2110 Vendors payable / Cr 1000 Cash, or 1010 Bank for bank and UPI
  */
+
+type TxnInput = {
+  txnDate: string;
+  amount: number;
+  reference?: string;
+  description?: string;
+  paymentMode?: 'cash' | 'bank' | 'upi';
+};
+
+const glRef = (txnId: number) => ({ type: 'vendor_txn', id: String(txnId) });
+
+function glDescription(vendorName: string, kind: string, reference: string) {
+  return `Vendor ${kind === 'bill' ? 'bill' : 'payment'}: ${vendorName}${reference ? ` (${reference})` : ''}`;
+}
+
+/** Cash the drawer should hold on a date, for the vendor payment form. */
+export async function cashAvailable(branchId: number, date: string) {
+  return { date, drawerCash: await expectedDrawerFor(branchId, date) };
+}
+
+/**
+ * Refuses a cash payment larger than the drawer's expected cash on that date. `addBack` is a
+ * cash payment being replaced on the same date (it is already taken out of the drawer figure).
+ */
+async function assertCashCovers(branchId: number, date: string, amount: number, addBack = 0) {
+  const drawer = await expectedDrawerFor(branchId, date);
+  const problem = cashPaymentProblem(amount, drawer + addBack);
+  if (problem) throw new AppError(422, 'INSUFFICIENT_CASH', problem, { drawerCash: drawer + addBack });
+}
 
 function vendorDto(v: Vendor, balanceDue: number) {
   return {
@@ -145,23 +180,35 @@ export async function addTransaction(
   const v = await getVendorOrThrow(id);
   if (!v.isActive) throw new AppError(409, 'VENDOR_INACTIVE', 'Vendor is inactive');
   const paymentMode = kind === 'payment' ? (input.paymentMode ?? 'cash') : 'cash';
-  // Cash payments change the drawer, so the day must still be open.
+  // Cash payments change the drawer, so the day must still be open and hold enough cash.
   if (kind === 'payment' && paymentMode === 'cash') {
     await assertDayOpen(v.branchId, input.txnDate);
+    await assertCashCovers(v.branchId, input.txnDate, input.amount);
   }
-  const row = await prisma.vendorTransaction.create({
-    data: {
-      vendorId: id,
+  const row = await prisma.$transaction(async (tx) => {
+    const r = await tx.vendorTransaction.create({
+      data: {
+        vendorId: id,
+        branchId: v.branchId,
+        txnDate: parseDateOnly(input.txnDate),
+        kind,
+        amount: input.amount,
+        // Bills carry no payment; the column default is kept.
+        paymentMode,
+        reference: input.reference ?? '',
+        description: input.description ?? '',
+        createdBy: userId,
+      },
+    });
+    await postAppJournal(tx, {
       branchId: v.branchId,
-      txnDate: parseDateOnly(input.txnDate),
-      kind,
-      amount: input.amount,
-      // Bills carry no payment; the column default is kept.
-      paymentMode,
-      reference: input.reference ?? '',
-      description: input.description ?? '',
-      createdBy: userId,
-    },
+      date: r.txnDate,
+      description: glDescription(v.name, kind, r.reference),
+      lines: vendorTxnLines(kind, input.amount, paymentMode),
+      ref: glRef(r.id),
+      userId,
+    });
+    return r;
   });
   return {
     id: row.id,
@@ -171,6 +218,108 @@ export async function addTransaction(
     txnDate: formatDateOnly(row.txnDate),
     vendor: await getVendor(id),
   };
+}
+
+async function getTxnOrThrow(vendorId: number, txnId: number) {
+  const t = await prisma.vendorTransaction.findFirst({ where: { id: txnId, vendorId } });
+  if (!t) throw new AppError(404, 'NOT_FOUND', 'Vendor entry not found');
+  return t;
+}
+
+const isCashPayment = (t: { kind: string; paymentMode: string }) => t.kind === 'payment' && t.paymentMode === 'cash';
+
+function txnSnapshot(t: VendorTransaction) {
+  return {
+    txnDate: formatDateOnly(t.txnDate),
+    kind: t.kind,
+    amount: dec(t.amount),
+    paymentMode: t.kind === 'payment' ? t.paymentMode : null,
+    reference: t.reference,
+    description: t.description,
+  };
+}
+
+/**
+ * Corrects a bill or payment. A cash payment cannot be moved off or onto a closed day, and
+ * may not exceed the drawer's cash. The GL entry is reversed and posted again.
+ */
+export async function updateTransaction(vendorId: number, txnId: number, input: TxnInput, userId: number) {
+  const v = await getVendorOrThrow(vendorId);
+  const old = await getTxnOrThrow(vendorId, txnId);
+  const kind = old.kind as 'bill' | 'payment';
+  const paymentMode = kind === 'payment' ? (input.paymentMode ?? (old.paymentMode as 'cash' | 'bank' | 'upi')) : 'cash';
+  const oldDate = formatDateOnly(old.txnDate);
+
+  if (isCashPayment(old)) await assertDayOpen(v.branchId, oldDate);
+  if (kind === 'payment' && paymentMode === 'cash') {
+    await assertDayOpen(v.branchId, input.txnDate);
+    const addBack = isCashPayment(old) && oldDate === input.txnDate ? dec(old.amount) : 0;
+    await assertCashCovers(v.branchId, input.txnDate, input.amount, addBack);
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const r = await tx.vendorTransaction.update({
+      where: { id: old.id },
+      data: {
+        txnDate: parseDateOnly(input.txnDate),
+        amount: input.amount,
+        paymentMode,
+        reference: input.reference ?? old.reference,
+        description: input.description ?? old.description,
+      },
+    });
+    await reverseAppJournal(tx, {
+      branchId: v.branchId,
+      date: old.txnDate,
+      description: `Reversed (edited) ${glDescription(v.name, kind, old.reference)}`,
+      ref: glRef(old.id),
+      userId,
+    });
+    await postAppJournal(tx, {
+      branchId: v.branchId,
+      date: r.txnDate,
+      description: glDescription(v.name, kind, r.reference),
+      lines: vendorTxnLines(kind, input.amount, paymentMode),
+      ref: glRef(r.id),
+      userId,
+    });
+    return r;
+  });
+
+  await logAudit(userId, 'VENDOR_TXN_UPDATE', 'vendor_transaction', String(old.id), {
+    branchId: v.branchId,
+    vendorId,
+    vendorName: v.name,
+    before: txnSnapshot(old),
+    after: txnSnapshot(updated),
+  });
+  return { ...txnSnapshot(updated), id: updated.id, vendor: await getVendor(vendorId) };
+}
+
+/** Deletes a bill or payment (not a cash payment on a closed day) and reverses its GL entry. */
+export async function deleteTransaction(vendorId: number, txnId: number, userId: number) {
+  const v = await getVendorOrThrow(vendorId);
+  const old = await getTxnOrThrow(vendorId, txnId);
+  if (isCashPayment(old)) await assertDayOpen(v.branchId, formatDateOnly(old.txnDate));
+
+  await prisma.$transaction(async (tx) => {
+    await reverseAppJournal(tx, {
+      branchId: v.branchId,
+      date: old.txnDate,
+      description: `Reversed (deleted) ${glDescription(v.name, old.kind, old.reference)}`,
+      ref: glRef(old.id),
+      userId,
+    });
+    await tx.vendorTransaction.delete({ where: { id: old.id } });
+  });
+
+  await logAudit(userId, 'VENDOR_TXN_DELETE', 'vendor_transaction', String(old.id), {
+    branchId: v.branchId,
+    vendorId,
+    vendorName: v.name,
+    deleted: txnSnapshot(old),
+  });
+  return { id: old.id, deleted: true, vendor: await getVendor(vendorId) };
 }
 
 /** Ledger for a period, with the balance carried in from before `fromDate`. */

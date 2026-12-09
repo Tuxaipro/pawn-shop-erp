@@ -69,7 +69,7 @@
     "enabled": "இயக்கம்",
     "saved": "விதி சேமிக்கப்பட்டது."
   },
-  "requested_by": "Requested by {{name}} · {{time}}",
-  "view_loan": "View loan",
-  "rules_hint": "Rules are set in Users & roles → Approval rules. Pending requests expire at day close."
+  "requested_by": "கேட்டவர் {{name}} · {{time}}",
+  "view_loan": "கடனைப் பார்",
+  "rules_hint": "விதிகளை பயனர்கள் & பங்குகள் → ஒப்புதல் விதிகள் பகுதியில் அமைக்கலாம். நிலுவைக் கோரிக்கைகள் நாள் முடிவில் காலாவதியாகும்."
 }

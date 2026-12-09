@@ -54,7 +54,7 @@
     "wastage_wt": "சேதாரம் (கி)",
     "value": "மதிப்பு",
     "add_item": "பொருள் சேர்",
-    "net_hint": "Net weight fills in automatically: Net = Gross − Stone − Wastage. Values use today's rate for each purity."
+    "net_hint": "நிகர எடை தானாக நிரம்பும்: நிகர = மொத்தம் − கல் − சேதாரம். மதிப்புகள் ஒவ்வொரு தூய்மைக்கும் இன்றைய விலையில் கணக்கிடப்படும்."
   },
   "commodity": {
     "gold": "தங்கம்",
@@ -274,7 +274,7 @@
     "value_today": "இன்றைய தங்க மதிப்பு"
   },
   "list": {
-    "subtitle": "{{count}} open · {{amount}} outstanding",
+    "subtitle": "{{count}} திறந்தவை · {{amount}} நிலுவை",
     "export": "Excel பதிவிறக்கு",
     "chip_open": "திறந்தவை",
     "chip_due": "இன்று செலுத்த வேண்டியவை",
@@ -287,22 +287,22 @@
     "col_loan": "கடன்",
     "col_interest_due": "வட்டி நிலுவை",
     "col_renew_by": "புதுப்பிக்க வேண்டியது",
-    "at_bank": "At {{bank}}",
-    "notice_sent": "Notice sent",
+    "at_bank": "{{bank}}-ல்",
+    "notice_sent": "நோட்டீஸ் அனுப்பியது",
     "due_today": "இன்று",
-    "days_overdue_one": "{{count}} day overdue",
-    "days_overdue_other": "{{count}} days overdue",
-    "due_in_one": "Due in {{count}} day",
-    "due_in_other": "Due in {{count}} days",
-    "empty": "No pledges here.",
-    "showing": "Showing {{from}}–{{to}} of {{total}}",
+    "days_overdue_one": "{{count}} நாள் தாமதம்",
+    "days_overdue_other": "{{count}} நாட்கள் தாமதம்",
+    "due_in_one": "{{count}} நாளில் கெடு",
+    "due_in_other": "{{count}} நாட்களில் கெடு",
+    "empty": "இங்கே அடகுகள் இல்லை.",
+    "showing": "{{total}}-ல் {{from}}–{{to}} காட்டப்படுகிறது",
     "previous": "முந்தைய",
     "next": "அடுத்து",
     "chip_followup": "பின்தொடர"
   },
   "summary": {
     "gold_value": "தங்க மதிப்பு ({{weight}} கி நிகர)",
-    "silver_value": "Silver value ({{weight}} g net)",
+    "silver_value": "வெள்ளி மதிப்பு ({{weight}} கி நிகர)",
     "eligible": "{{cap}}% இல் தகுதி",
     "ltv_of_limit": "{{cap}}% வரம்பில் {{pct}}%",
     "scheme": "வட்டித் திட்டம்",

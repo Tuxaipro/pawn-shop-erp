@@ -468,33 +468,35 @@ model Branch {
   isActive           Boolean   @default(true) @map("is_active")
   createdOn          DateTime  @default(now()) @map("created_on")
 
-  loans             Loan[]
-  paymentIntents    PaymentIntent[]
-  users             User[]
-  glAccounts        GlAccount[]
-  journalEntries    JournalEntry[]
-  investments       Investment[]
-  payAdvances       PayAdvance[]
-  notifications     Notification[]
-  incomeExpenses    IncomeExpense[]
-  taxSlabs          TaxDeclaration[]
-  dailyCashBalances DailyCashBalance[]
-  cashShopDeposits  CashShopDeposit[]
-  cashTransfersFrom CashTransfer[]      @relation("CashTransferFrom")
-  cashTransfersTo   CashTransfer[]      @relation("CashTransferTo")
-  pettyCashEntries  PettyCashEntry[]
-  employees         Employee[]
-  metalRates        MetalRate[]
-  bankPledgeBatches BankPledgeBatch[]
-  approvalRequests  ApprovalRequest[]
-  importBatches     ImportBatch[]
-  vaultPackets      VaultPacket[]
-  vaultChecks       VaultCheck[]
-  taxInvoices       TaxInvoice[]
-  vaultCashMoves    VaultCashMovement[]
-  cashAdjustments   CashAdjustment[]
-  vendors           Vendor[]
-  vendorTxns        VendorTransaction[]
+  loans              Loan[]
+  paymentIntents     PaymentIntent[]
+  users              User[]
+  glAccounts         GlAccount[]
+  journalEntries     JournalEntry[]
+  investments        Investment[]
+  payAdvances        PayAdvance[]
+  notifications      Notification[]
+  incomeExpenses     IncomeExpense[]
+  taxSlabs           TaxDeclaration[]
+  dailyCashBalances  DailyCashBalance[]
+  cashShopDeposits   CashShopDeposit[]
+  cashTransfersFrom  CashTransfer[]      @relation("CashTransferFrom")
+  cashTransfersTo    CashTransfer[]      @relation("CashTransferTo")
+  pettyCashEntries   PettyCashEntry[]
+  employees          Employee[]
+  metalRates         MetalRate[]
+  bankPledgeBatches  BankPledgeBatch[]
+  approvalRequests   ApprovalRequest[]
+  importBatches      ImportBatch[]
+  vaultPackets       VaultPacket[]
+  vaultChecks        VaultCheck[]
+  taxInvoices        TaxInvoice[]
+  vaultCashMoves     VaultCashMovement[]
+  cashAdjustments    CashAdjustment[]
+  vendors            Vendor[]
+  vendorTxns         VendorTransaction[]
+  bankLoanRepayments BankLoanRepayment[]
+  openingEquity      OpeningEquity?
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -1464,4 +1466,47 @@ model VendorTransaction {
   @@index([branchId, txnDate])
   @@index([tenantId])
   @@map("vendor_transactions")
+}
+
+/// Money paid back to the bank on a re-pledge release: interest first, the rest is principal.
+/// Cash-mode principal comes out of the drawer (the interest is already in the expense book).
+model BankLoanRepayment {
+  id            Int      @id @default(autoincrement())
+  tenantId      Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  branchId      Int      @map("branch_id")
+  repaymentDate DateTime @map("repayment_date") @db.Date
+  bankName      String   @default("") @map("bank_name") @db.VarChar(200)
+  batchId       Int?     @map("batch_id")
+  depositId     BigInt?  @map("deposit_id")
+  principal     Decimal  @db.Decimal(14, 2)
+  interest      Decimal  @db.Decimal(14, 2)
+  /// cash (from the drawer) | bank
+  paymentMode   String   @map("payment_mode") @db.VarChar(10)
+  createdOn     DateTime @default(now()) @map("created_on")
+  createdBy     Int?     @map("created_by")
+
+  branch Branch @relation(fields: [branchId], references: [id])
+
+  @@index([branchId, repaymentDate])
+  @@index([tenantId])
+  @@map("bank_loan_repayments")
+}
+
+/// Owner's capital and profit kept from earlier years, per branch, as on a date (usually the
+/// day the branch started using the app). Used by the balance sheet.
+model OpeningEquity {
+  id               Int      @id @default(autoincrement())
+  tenantId         Int      @default(dbgenerated("(NULLIF(current_setting('app.tenant_id', true), ''))::integer")) @map("tenant_id")
+  branchId         Int      @unique @map("branch_id")
+  asOfDate         DateTime @map("as_of_date") @db.Date
+  openingCapital   Decimal  @default(0) @map("opening_capital") @db.Decimal(15, 2)
+  retainedEarnings Decimal  @default(0) @map("retained_earnings") @db.Decimal(15, 2)
+  notes            String   @default("") @db.VarChar(500)
+  updatedOn        DateTime @default(now()) @updatedAt @map("updated_on")
+  updatedBy        Int?     @map("updated_by")
+
+  branch Branch @relation(fields: [branchId], references: [id])
+
+  @@index([tenantId])
+  @@map("opening_equity")
 }

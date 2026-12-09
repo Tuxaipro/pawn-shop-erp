@@ -50,3 +50,15 @@ export function buildVendorLedger<T extends VendorTxnLike>(
     closingBalance: balance,
   };
 }
+
+/**
+ * Checks a cash payment against the drawer's expected cash for its date.
+ * Returns an error message, or null when the drawer holds enough.
+ */
+export function cashPaymentProblem(amount: number, drawerCash: number): string | null {
+  const available = round2(Math.max(0, drawerCash));
+  if (amount > available + 0.001) {
+    return `Cash payment is more than the drawer holds on that date (₹${available.toLocaleString('en-IN')})`;
+  }
+  return null;
+}

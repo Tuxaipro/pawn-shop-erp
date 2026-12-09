@@ -31,6 +31,8 @@ export const ENTITY_QUERY_KEYS: Record<string, string[]> = {
   gst: ['gst'],
   registers: ['registers', 'register-print'],
   dashboard: ['dashboard'],
+  // Plan or shop status changed (worker's plan sync)
+  subscription: ['entitlements', 'subscription'],
 };
 
 export function queryKeysFor(entities: string[]): string[] {
@@ -39,10 +41,10 @@ export function queryKeysFor(entities: string[]): string[] {
   return [...keys];
 }
 
-type LiveEvent = { type: 'ready' } | { type: 'changed'; entities: string[]; branchId: number | null };
+export type LiveEvent = { type: 'ready' } | { type: 'changed'; entities: string[]; branchId: number | null };
 
 /** Calls onEvent for each `data:` message in an SSE stream until it ends. */
-async function readStream(body: ReadableStream<Uint8Array>, onEvent: (e: LiveEvent) => void) {
+export async function readStream<E = LiveEvent>(body: ReadableStream<Uint8Array>, onEvent: (e: E) => void) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
@@ -61,7 +63,7 @@ async function readStream(body: ReadableStream<Uint8Array>, onEvent: (e: LiveEve
         .join('\n');
       if (!data) continue; // heartbeat comment or retry line
       try {
-        onEvent(JSON.parse(data) as LiveEvent);
+        onEvent(JSON.parse(data) as E);
       } catch {
         /* ignore bad messages */
       }

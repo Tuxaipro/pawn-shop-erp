@@ -99,7 +99,9 @@
       "owner_cash_introduced": "Owner cash introduced",
       "current_year_profit": "Profit for the year",
       "interest_receivable": "Interest receivable (accrued)",
-      "repledged_loans": "Loans re-pledged with banks"
+      "repledged_loans": "Loans re-pledged with banks",
+      "opening_capital": "Opening capital",
+      "retained_earnings": "Profit of earlier years"
     },
     "totals": {
       "loansGivenCount": "Loans given",
@@ -126,6 +128,9 @@
       "overdueCount": "Overdue",
       "goldWeight": "Gold held",
       "cashClosing": "Closing cash"
-    }
+    },
+    "unexplained_difference": "Unexplained difference",
+    "unexplained_hint": "Opening capital is entered for every branch, so the app cannot explain this gap. Check cash counts, bank balances and entries made outside the app.",
+    "opening_equity_hint": "Enter each branch's opening capital and earlier years' profit in Settings → Opening capital to close this gap."
   }
 }

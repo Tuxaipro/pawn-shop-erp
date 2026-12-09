@@ -1,7 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { printSection } from '../../lib/printSection';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type PaymentMode, type Vendor, type VendorLedger, vendorsApi } from '../../api/vendors';
+import {
+  type PaymentMode,
+  type Vendor,
+  type VendorLedger,
+  type VendorLedgerRow,
+  vendorTxnApi,
+  vendorsApi,
+} from '../../api/vendors';
 import { PageHeader } from '../../components/PageHeader';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -42,6 +50,8 @@ export function VendorsPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [range, setRange] = useState({ fromDate: '', toDate: '' });
   const [txnKind, setTxnKind] = useState<TxnKind | null>(null);
+  /** The bill or payment being corrected (null when adding a new one). */
+  const [editing, setEditing] = useState<VendorLedgerRow | null>(null);
   const [txn, setTxn] = useState({
     txnDate: todayInIndia(),
     amount: '',
@@ -60,6 +70,21 @@ export function VendorsPage() {
     queryFn: () => vendorsApi.ledger(selectedId!, range.fromDate || undefined, range.toDate || undefined),
     enabled: selectedId != null,
   });
+
+  const vendorBranchId = ledger?.vendor.branchId ?? branchId;
+  const isCashPayment = txnKind === 'payment' && txn.paymentMode === 'cash';
+  const { data: cash } = useQuery({
+    queryKey: ['vendors', 'cash-available', vendorBranchId, txn.txnDate],
+    queryFn: () => vendorTxnApi.cashAvailable(vendorBranchId, txn.txnDate),
+    enabled: isCashPayment && /^\d{4}-\d{2}-\d{2}$/.test(txn.txnDate),
+  });
+  // A cash payment being corrected on the same date is already out of the drawer figure.
+  const addBack =
+    editing && editing.kind === 'payment' && editing.paymentMode === 'cash' && editing.txnDate === txn.txnDate
+      ? editing.amount
+      : 0;
+  const drawerAvailable = cash ? Math.round((cash.drawerCash + addBack) * 100) / 100 : null;
+  const cashShort = isCashPayment && drawerAvailable != null && Number(txn.amount) > drawerAvailable + 0.001;
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['vendors'] });
@@ -101,16 +126,54 @@ export function VendorsPage() {
         reference: txn.reference.trim(),
         description: txn.description.trim(),
       };
+      if (editing) {
+        return vendorTxnApi.update(selectedId!, editing.id, {
+          ...base,
+          ...(txnKind === 'payment' ? { paymentMode: txn.paymentMode } : {}),
+        });
+      }
       return txnKind === 'payment'
         ? vendorsApi.addPayment(selectedId!, { ...base, paymentMode: txn.paymentMode })
         : vendorsApi.addBill(selectedId!, base);
     },
     onSuccess: () => {
       invalidate();
-      setTxnKind(null);
-      setTxn((f) => ({ ...f, amount: '', reference: '', description: '' }));
+      closeTxnForm();
     },
   });
+
+  const deleteTxn = useMutation({
+    mutationFn: (r: VendorLedgerRow) => vendorTxnApi.remove(selectedId!, r.id),
+    onSuccess: invalidate,
+  });
+
+  function closeTxnForm() {
+    setTxnKind(null);
+    setEditing(null);
+    setTxn((f) => ({ ...f, txnDate: todayInIndia(), amount: '', reference: '', description: '' }));
+  }
+
+  function startNewTxn(kind: TxnKind) {
+    setEditing(null);
+    setTxn((f) => ({ ...f, txnDate: todayInIndia(), amount: '', reference: '', description: '' }));
+    setTxnKind(kind);
+  }
+
+  function startEditTxn(r: VendorLedgerRow) {
+    setEditing(r);
+    setTxn({
+      txnDate: r.txnDate,
+      amount: String(r.amount),
+      paymentMode: r.paymentMode ?? 'cash',
+      reference: r.reference,
+      description: r.description,
+    });
+    setTxnKind(r.kind);
+  }
+
+  function confirmDeleteTxn(r: VendorLedgerRow) {
+    if (window.confirm(t('txn.delete_confirm', { amount: formatMoneyIN(r.amount) }))) deleteTxn.mutate(r);
+  }
 
   const vendors = list?.items ?? [];
   const selected = ledger?.vendor ?? vendors.find((v) => v.id === selectedId) ?? null;
@@ -323,10 +386,10 @@ export function VendorsPage() {
               <div className="flex flex-wrap gap-2 print:hidden">
                 {canManage && selected.isActive && (
                   <>
-                    <Button type="button" size="sm" onClick={() => setTxnKind('bill')}>
+                    <Button type="button" size="sm" onClick={() => startNewTxn('bill')}>
                       + {t('detail.add_bill')}
                     </Button>
-                    <Button type="button" size="sm" onClick={() => setTxnKind('payment')}>
+                    <Button type="button" size="sm" onClick={() => startNewTxn('payment')}>
                       + {t('detail.add_payment')}
                     </Button>
                   </>
@@ -336,7 +399,7 @@ export function VendorsPage() {
                     <Button type="button" size="sm" variant="secondary" onClick={() => downloadCsv(ledger)}>
                       {t('detail.download_csv')}
                     </Button>
-                    <Button type="button" size="sm" variant="secondary" onClick={() => window.print()}>
+                    <Button type="button" size="sm" variant="secondary" onClick={printSection}>
                       {t('detail.print')}
                     </Button>
                   </>
@@ -374,7 +437,13 @@ export function VendorsPage() {
           {txnKind && canManage && (
             <form onSubmit={submitTxn} className="mt-4 grid gap-3 rounded-lg border border-line p-4 sm:grid-cols-3 print:hidden">
               <p className="font-semibold sm:col-span-3">
-                {txnKind === 'bill' ? t('txn.bill_title') : t('txn.payment_title')}
+                {editing
+                  ? txnKind === 'bill'
+                    ? t('txn.edit_bill_title')
+                    : t('txn.edit_payment_title')
+                  : txnKind === 'bill'
+                    ? t('txn.bill_title')
+                    : t('txn.payment_title')}
               </p>
               <Field label={t('txn.date')}>
                 <Input
@@ -415,14 +484,23 @@ export function VendorsPage() {
                   onChange={(e) => setTxn((f) => ({ ...f, description: e.target.value }))}
                 />
               </Field>
-              {txnKind === 'payment' && txn.paymentMode === 'cash' && (
-                <p className="text-xs text-ink-2 sm:col-span-3">{t('txn.cash_hint')}</p>
+              {isCashPayment && (
+                <p className="text-xs text-ink-2 sm:col-span-3">
+                  {t('txn.cash_hint')}
+                  {drawerAvailable != null && <> {t('txn.drawer_cash', { amount: formatMoneyIN(drawerAvailable) })}</>}
+                </p>
               )}
+              {cashShort && (
+                <p className="text-sm font-semibold text-red-700 sm:col-span-3" role="alert">
+                  {t('txn.cash_over', { amount: formatMoneyIN(drawerAvailable ?? 0) })}
+                </p>
+              )}
+              {editing && <p className="text-xs text-ink-2 sm:col-span-3">{t('txn.edit_hint')}</p>}
               <div className="flex gap-2 sm:col-span-3">
-                <Button type="submit" disabled={saveTxn.isPending || !(Number(txn.amount) > 0)}>
+                <Button type="submit" disabled={saveTxn.isPending || !(Number(txn.amount) > 0) || cashShort}>
                   {t('txn.save')}
                 </Button>
-                <Button type="button" variant="secondary" onClick={() => setTxnKind(null)}>
+                <Button type="button" variant="secondary" onClick={closeTxnForm}>
                   {t('form.cancel')}
                 </Button>
               </div>
@@ -460,6 +538,7 @@ export function VendorsPage() {
                   <TH className="text-right">{t('ledger.bill')}</TH>
                   <TH className="text-right">{t('ledger.payment')}</TH>
                   <TH className="text-right">{t('ledger.balance')}</TH>
+                  {canManage && <TH className="print:hidden">{t('cols.actions')}</TH>}
                 </tr>
               </THead>
               <TBody>
@@ -467,10 +546,11 @@ export function VendorsPage() {
                   <TD>{ledger?.fromDate ? formatDateIN(ledger.fromDate) : '—'}</TD>
                   <TD colSpan={6} className="font-semibold">{t('detail.opening_row')}</TD>
                   <TD className="text-right tabular-nums">{formatMoneyIN(ledger?.openingBalance ?? 0)}</TD>
+                  {canManage && <TD className="print:hidden">{null}</TD>}
                 </tr>
                 {(ledger?.items ?? []).length === 0 ? (
                   <tr>
-                    <TD colSpan={8} className="text-zinc-500">{t('ledger.empty')}</TD>
+                    <TD colSpan={canManage ? 9 : 8} className="text-zinc-500">{t('ledger.empty')}</TD>
                   </tr>
                 ) : (
                   ledger!.items.map((r) => (
@@ -483,6 +563,23 @@ export function VendorsPage() {
                       <TD className="text-right tabular-nums">{r.bill ? formatMoneyIN(r.bill) : ''}</TD>
                       <TD className="text-right tabular-nums">{r.payment ? formatMoneyIN(r.payment) : ''}</TD>
                       <TD className="text-right tabular-nums">{formatMoneyIN(r.balance)}</TD>
+                      {canManage && (
+                        <TD className="print:hidden">
+                          <div className="flex gap-3">
+                            <Button type="button" variant="plain" onClick={() => startEditTxn(r)}>
+                              {t('detail.edit')}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="plain"
+                              disabled={deleteTxn.isPending}
+                              onClick={() => confirmDeleteTxn(r)}
+                            >
+                              {t('txn.delete')}
+                            </Button>
+                          </div>
+                        </TD>
+                      )}
                     </tr>
                   ))
                 )}
@@ -492,10 +589,12 @@ export function VendorsPage() {
                   <TD className="text-right tabular-nums">{formatMoneyIN(ledger?.totalBills ?? 0)}</TD>
                   <TD className="text-right tabular-nums">{formatMoneyIN(ledger?.totalPayments ?? 0)}</TD>
                   <TD className="text-right tabular-nums">{formatMoneyIN(ledger?.closingBalance ?? 0)}</TD>
+                  {canManage && <TD className="print:hidden">{null}</TD>}
                 </tr>
               </TBody>
             </DataTable>
           </TableCard>
+          {deleteTxn.error && <p className="mt-2 text-sm text-red-700">{(deleteTxn.error as Error).message}</p>}
         </Card>
       )}
     </div>

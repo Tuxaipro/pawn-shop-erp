@@ -3,8 +3,9 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma.js';
 import { dec, getOpenLoanOrThrow } from '../../lib/loan-helper.js';
 import { formatDateOnly, parseDateOnly, todayInIndia } from '../../lib/loan-dates.js';
-import { postJournalEntry } from '../../lib/gl-posting.js';
-import { createEntry } from '../accounts/accounts.service.js';
+import { postAppJournal } from '../../lib/gl-posting.js';
+import { bankBorrowingLines, bankInterestLines, bankPrincipalLines } from '../../lib/gl-accounts.js';
+import { assertDayOpen } from '../accounts/accounts.service.js';
 import { batchAccruedInterest, daysBetween, releasePrincipal, simpleInterest, splitRepayment } from './bank-interest.js';
 import { assertSecurityPin } from '../../lib/security.js';
 import { AppError } from '../../shared/errors.js';
@@ -124,17 +125,30 @@ export async function createBankDeposit(input: {
     throw new AppError(409, 'BANK_DEPOSIT_EXISTS', 'Loan already has an open bank deposit');
   }
 
-  const row = await prisma.bankDeposit.create({
-    data: {
-      loanId: loan.id,
-      customerId: input.customerId ? BigInt(input.customerId) : loan.customerId,
-      bankName: input.bankName,
-      receiptNo: input.receiptNo ?? '',
-      depositAmount: input.depositAmount,
-      depositDate: parseDateOnly(input.depositDate),
-      maturityDate: maturityFor(input.depositDate, input.maturityDate),
-      createdBy: BigInt(userId),
-    },
+  // The deposit and its GL entry (the bank lends against the gold: Dr Bank, Cr Bank
+  // borrowings) are saved together; a posting failure undoes the deposit.
+  const row = await prisma.$transaction(async (tx) => {
+    const r = await tx.bankDeposit.create({
+      data: {
+        loanId: loan.id,
+        customerId: input.customerId ? BigInt(input.customerId) : loan.customerId,
+        bankName: input.bankName,
+        receiptNo: input.receiptNo ?? '',
+        depositAmount: input.depositAmount,
+        depositDate: parseDateOnly(input.depositDate),
+        maturityDate: maturityFor(input.depositDate, input.maturityDate),
+        createdBy: BigInt(userId),
+      },
+    });
+    await postAppJournal(tx, {
+      branchId,
+      date: r.depositDate ?? parseDateOnly(input.depositDate),
+      description: `Bank loan received ${r.bankName}${r.receiptNo ? ` ${r.receiptNo}` : ''}, loan #${loan.invoiceNo}`,
+      lines: bankBorrowingLines(dec(r.depositAmount)),
+      ref: { type: 'bank_borrowing', id: `deposit-${r.id}` },
+      userId,
+    });
+    return r;
   });
 
   await onVaultLoanEvent(loan.id, 'to_bank', userId);
@@ -228,26 +242,47 @@ export async function settleBankDeposit(
   if (row.depositDate && date < row.depositDate) {
     throw new AppError(422, 'VALIDATION_ERROR', 'Release date is before the deposit date');
   }
-  if (mode === 'cash' && split.interest > 0) await assertCashDayOpen(branchId, date);
+  if (mode === 'cash' && amountRepaid > 0) await assertCashDayOpen(branchId, date);
+  const userName = await staffName(userId);
 
+  // Release, repayment split, cash-book interest and both GL entries succeed or fail together.
   const updated = await prisma.$transaction(async (tx) => {
     const u = await tx.bankDeposit.update({
       where: { id: row.id },
       data: { isBankSettled: true, closingDate: date, releasedAmount: amountRepaid },
     });
     if (row.batchId) await reduceBatch(tx, row.batchId, split.principal, date);
+    await recordRepayment(tx, {
+      branchId,
+      date,
+      bankName: row.bankName,
+      batchId: row.batchId,
+      depositId: row.id,
+      split,
+      mode,
+      userId,
+    });
+    await postPrincipalRepaid(tx, {
+      branchId,
+      date,
+      principal: split.principal,
+      mode,
+      description: `Bank loan principal repaid ${row.bankName}${row.receiptNo ? ` ${row.receiptNo}` : ''}, loan #${row.loan.invoiceNo}`,
+      ref: `deposit-${row.id}`,
+      userId,
+    });
+    // The rate is not stored on a single pledge, so it goes into the expense description.
+    await recordInterestExpense(tx, {
+      branchId,
+      date,
+      interest: split.interest,
+      mode,
+      description: `Bank interest ${row.bankName}${row.receiptNo ? ` ${row.receiptNo}` : ''}, loan #${row.loan.invoiceNo} (₹${q.principal} @ ${q.ratePercent}% p.a., ${q.days} days)`,
+      ref: `deposit-${row.id}`,
+      userId,
+      userName,
+    });
     return u;
-  });
-
-  // The rate is not stored on a single pledge, so it goes into the expense description.
-  await recordInterestExpense({
-    branchId,
-    date,
-    interest: split.interest,
-    mode,
-    description: `Bank interest ${row.bankName}${row.receiptNo ? ` ${row.receiptNo}` : ''}, loan #${row.loan.invoiceNo} (₹${q.principal} @ ${q.ratePercent}% p.a., ${q.days} days)`,
-    ref: `deposit-${row.id}`,
-    userId,
   });
 
   await onVaultLoanEvent(updated.loanId, 'from_bank', userId);
@@ -393,7 +428,18 @@ export async function createBankDepositBatch(
     }
     const total = created.reduce((sum, c) => sum + c.depositAmount, 0);
     await tx.bankPledgeBatch.update({ where: { id: batch.id }, data: { amount: total, balance: total } });
-  });
+    // Money received from the bank for the whole batch, saved with the batch.
+    if (total > 0) {
+      await postAppJournal(tx, {
+        branchId,
+        date: parseDateOnly(input.depositDate),
+        description: `Bank loan received ${input.bankName}${input.receiptNo ? ` ${input.receiptNo}` : ''} batch #${batch.id}`,
+        lines: bankBorrowingLines(round2(total)),
+        ref: { type: 'bank_borrowing', id: `batch-${batch.id}` },
+        userId,
+      });
+    }
+  }, { timeout: 30_000 });
 
   if (created.length === 0) {
     throw new AppError(422, 'BATCH_FAILED', 'No deposits were created', { errors });
@@ -425,59 +471,122 @@ async function reduceBatch(tx: Tx, batchId: number, principalRepaid: number, dat
   });
 }
 
-/** Cash-book entries cannot go on a day that is already closed. */
+/**
+ * Cash-book entries cannot go on a day that is already closed. Also makes sure the day's
+ * cash-book row exists before the release transaction writes to that day.
+ */
 async function assertCashDayOpen(branchId: number, date: Date) {
-  const day = await prisma.dailyCashBalance.findUnique({
-    where: { branchId_balanceDate: { branchId, balanceDate: date } },
+  try {
+    await assertDayOpen(branchId, formatDateOnly(date));
+  } catch (e) {
+    if (e instanceof AppError && e.code === 'DAY_CLOSED') {
+      throw new AppError(409, 'DAY_CLOSED', 'Cannot pay the bank in cash on a closed day');
+    }
+    throw e;
+  }
+}
+
+async function staffName(userId: number) {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
+  return user?.name ?? 'Staff';
+}
+
+/**
+ * Keeps the split of a repayment to the bank. Cash-mode principal leaves the drawer through
+ * this row (the cash book reads it); the interest part is only stored for reference, because
+ * cash interest already reaches the cash book as an expense entry.
+ */
+async function recordRepayment(
+  tx: Tx,
+  p: {
+    branchId: number;
+    date: Date;
+    bankName: string;
+    batchId: number | null;
+    depositId?: bigint | null;
+    split: { interest: number; principal: number };
+    mode: PaymentMode;
+    userId: number;
+  }
+) {
+  if (p.split.interest <= 0 && p.split.principal <= 0) return;
+  await tx.bankLoanRepayment.create({
+    data: {
+      branchId: p.branchId,
+      repaymentDate: p.date,
+      bankName: p.bankName.slice(0, 200),
+      batchId: p.batchId,
+      depositId: p.depositId ?? null,
+      principal: p.split.principal,
+      interest: p.split.interest,
+      paymentMode: p.mode,
+      createdBy: p.userId,
+    },
   });
-  if (day?.isClosed) throw new AppError(409, 'DAY_CLOSED', 'Cannot pay bank interest in cash on a closed day');
+}
+
+/** GL for principal repaid to the bank: Dr 2200 Bank borrowings, Cr 1000 Cash or 1010 Bank. */
+async function postPrincipalRepaid(tx: Tx, p: {
+  branchId: number;
+  date: Date;
+  principal: number;
+  mode: PaymentMode;
+  description: string;
+  ref: string;
+  userId: number;
+}) {
+  if (p.principal <= 0) return;
+  await postAppJournal(tx, {
+    branchId: p.branchId,
+    date: p.date,
+    description: `${p.description}, paid by ${p.mode}`,
+    lines: bankPrincipalLines(p.principal, p.mode),
+    ref: { type: 'bank_principal', id: p.ref },
+    userId: p.userId,
+  });
 }
 
 /**
  * Books bank interest as an expense. Cash: a cash-book expense entry plus GL (Dr 5000 Interest
  * Expense, Cr 1000 Cash). Bank: GL only (Cr 1010 bank), so the cash drawer is not touched.
  */
-async function recordInterestExpense(p: {
-  branchId: number;
-  date: Date;
-  interest: number;
-  mode: PaymentMode;
-  description: string;
-  ref: string;
-  userId: number;
-}) {
+async function recordInterestExpense(
+  tx: Tx,
+  p: {
+    branchId: number;
+    date: Date;
+    interest: number;
+    mode: PaymentMode;
+    description: string;
+    ref: string;
+    userId: number;
+    userName: string;
+  }
+) {
   if (p.interest <= 0) return;
   const description = `${p.description}, paid by ${p.mode}`.slice(0, 250);
   if (p.mode === 'cash') {
-    const user = await prisma.user.findUnique({ where: { id: p.userId }, select: { name: true } });
-    await createEntry(
-      {
-        userName: user?.name ?? 'Staff',
+    // Same row the expense book's createEntry writes (the day was checked open before the transaction).
+    await tx.incomeExpense.create({
+      data: {
+        userName: p.userName,
         description,
         category: 2,
         amount: p.interest,
-        entryDate: formatDateOnly(p.date),
+        entryDate: p.date,
         branchId: p.branchId,
+        createdBy: BigInt(p.userId),
       },
-      p.userId
-    );
+    });
   }
-  try {
-    await postJournalEntry(
-      p.branchId,
-      p.date,
-      description,
-      [
-        { accountCode: '5000', debit: p.interest },
-        { accountCode: p.mode === 'cash' ? '1000' : '1010', credit: p.interest },
-      ],
-      { type: 'bank_interest', id: p.ref },
-      p.userId
-    );
-  } catch (e) {
-    // The release is already saved; a branch without GL accounts should not undo it.
-    console.warn('Bank interest GL posting skipped:', (e as Error).message);
-  }
+  await postAppJournal(tx, {
+    branchId: p.branchId,
+    date: p.date,
+    description,
+    lines: bankInterestLines(p.interest, p.mode),
+    ref: { type: 'bank_interest', id: p.ref },
+    userId: p.userId,
+  });
 }
 
 async function loadBatch(batchId: number, branchId: number) {
@@ -567,9 +676,12 @@ async function applyBatchRelease(
       interest: split.interest,
     });
   }
-  if (input.paymentMode === 'cash' && split.interest > 0) await assertCashDayOpen(batch.branchId, date);
+  if (input.paymentMode === 'cash' && input.amountRepaid > 0) await assertCashDayOpen(batch.branchId, date);
+  const userName = await staffName(userId);
+  const acc = batchAccrual(batch, input.releaseDate);
 
   const selectedTotal = deposits.reduce((s, d) => s + dec(d.depositAmount), 0);
+  // Releases, repayment split, cash-book interest and both GL entries succeed or fail together.
   await prisma.$transaction(async (tx) => {
     let remaining = input.amountRepaid;
     for (const [i, d] of deposits.entries()) {
@@ -584,18 +696,36 @@ async function applyBatchRelease(
       });
     }
     await reduceBatch(tx, batch.id, split.principal, date);
-  });
-
-  // Rate and period are not stored per repayment, so they go into the expense description.
-  const acc = batchAccrual(batch, input.releaseDate);
-  await recordInterestExpense({
-    branchId: batch.branchId,
-    date,
-    interest: split.interest,
-    mode: input.paymentMode,
-    description: `Bank interest ${batch.bankName}${batch.bankLoanNo ? ` ${batch.bankLoanNo}` : ''} batch #${batch.id} (₹${dec(batch.balance)} @ ${dec(batch.ratePercent)}% p.a., ${acc.days} days from ${acc.interestFrom ?? '-'})`,
-    ref: `batch-${batch.id}-${input.releaseDate}`,
-    userId,
+    await recordRepayment(tx, {
+      branchId: batch.branchId,
+      date,
+      bankName: batch.bankName,
+      batchId: batch.id,
+      depositId: deposits.length === 1 ? deposits[0].id : null,
+      split,
+      mode: input.paymentMode,
+      userId,
+    });
+    await postPrincipalRepaid(tx, {
+      branchId: batch.branchId,
+      date,
+      principal: split.principal,
+      mode: input.paymentMode,
+      description: `Bank loan principal repaid ${batch.bankName}${batch.bankLoanNo ? ` ${batch.bankLoanNo}` : ''} batch #${batch.id}`,
+      ref: `batch-${batch.id}-${input.releaseDate}`,
+      userId,
+    });
+    // Rate and period are not stored per repayment, so they go into the expense description.
+    await recordInterestExpense(tx, {
+      branchId: batch.branchId,
+      date,
+      interest: split.interest,
+      mode: input.paymentMode,
+      description: `Bank interest ${batch.bankName}${batch.bankLoanNo ? ` ${batch.bankLoanNo}` : ''} batch #${batch.id} (₹${dec(batch.balance)} @ ${dec(batch.ratePercent)}% p.a., ${acc.days} days from ${acc.interestFrom ?? '-'})`,
+      ref: `batch-${batch.id}-${input.releaseDate}`,
+      userId,
+      userName,
+    });
   });
   for (const d of deposits) await onVaultLoanEvent(d.loanId, 'from_bank', userId);
   return split;

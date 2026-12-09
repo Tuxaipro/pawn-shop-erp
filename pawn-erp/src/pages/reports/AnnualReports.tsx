@@ -40,6 +40,11 @@ function pnlRows(t: TFunction, p: ProfitLoss): Cell[][] {
   ];
 }
 
+/** With opening capital entered for every branch, any gap left is unexplained. */
+function differenceLabel(t: TFunction, b: BalanceSheet) {
+  return b.openingEquityComplete ? t('annual.unexplained_difference') : t('annual.difference');
+}
+
 function bsRows(t: TFunction, b: BalanceSheet): Cell[][] {
   return [
     [t('annual.section'), t('annual.item'), t('annual.amount')],
@@ -47,7 +52,7 @@ function bsRows(t: TFunction, b: BalanceSheet): Cell[][] {
     [t('annual.assets'), t('annual.total_assets'), plain(b.totalAssets)],
     ...b.liabilities.map((l) => [t('annual.liabilities'), t(`annual.lines.${l.key}`), plain(l.amount)]),
     [t('annual.liabilities'), t('annual.total_liabilities'), plain(b.totalLiabilities)],
-    ['', t('annual.difference'), plain(b.difference)],
+    ...(b.balanced ? [] : [['', differenceLabel(t, b), plain(b.difference)]]),
     [t('annual.memo'), t('annual.lines.interest_receivable'), plain(b.memo.interestReceivable)],
     [t('annual.memo'), t('annual.lines.repledged_loans'), plain(b.memo.repledgedLoans)],
   ];
@@ -146,9 +151,11 @@ function BsView({ b }: { b: BalanceSheet }) {
         ) : (
           <>
             <p className="m-0 font-bold text-ink">
-              {t('annual.difference')}: {inr(b.difference)}
+              {differenceLabel(t, b)}: {inr(b.difference)}
             </p>
-            <p className="mt-1 text-sm text-ink-2">{t('annual.difference_hint')}</p>
+            <p className="mt-1 text-sm text-ink-2">
+              {b.openingEquityComplete ? t('annual.unexplained_hint') : t('annual.opening_equity_hint')}
+            </p>
           </>
         )}
         <p className="mt-3 text-sm font-semibold text-ink">{t('annual.memo')}</p>

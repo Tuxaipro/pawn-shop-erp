@@ -167,7 +167,8 @@
     "reason_placeholder": "e.g. ₹10 coin short in yesterday's count",
     "save_adjustment": "Save adjustment",
     "adjust_owner_only": "Only the owner or branch manager can record a cash adjustment.",
-    "no_adjustments": "No adjustments for this date."
+    "no_adjustments": "No adjustments for this date.",
+    "bank_loan_cash": "Bank loan repaid (cash)"
   },
   "ledger_types": {
     "income": "Income",
@@ -183,6 +184,7 @@
     "vault_in": "Drawer → safe",
     "vault_out": "Safe → drawer",
     "adjustment": "Cash adjustment",
-    "vendor_payment": "Vendor payment"
+    "vendor_payment": "Vendor payment",
+    "bank_loan_repayment": "Bank loan repayment"
   }
 }

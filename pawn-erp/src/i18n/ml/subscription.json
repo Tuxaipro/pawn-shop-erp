@@ -62,8 +62,9 @@
   "licence_state": "നില",
   "licensed_to": "ലൈസൻസ് ഉടമ",
   "not_connected": "ഈ ഇൻസ്റ്റലേഷനിൽ ബില്ലിംഗ് ബന്ധിപ്പിച്ചിട്ടില്ല.",
+  "help": "ബില്ലിംഗിനെക്കുറിച്ച് സംശയങ്ങളുണ്ടോ? {{phone}}-ൽ വിളിക്കുക അല്ലെങ്കിൽ WhatsApp ചെയ്യുക.",
   "support_banner": "Cyberzio സഹായം ({{name}}) നിങ്ങളെ സഹായിക്കാൻ സൈൻ ഇൻ ചെയ്തിരിക്കുന്നു. ഓരോ പ്രവർത്തനവും പ്രവർത്തന ലോഗിൽ രേഖപ്പെടുത്തും.",
   "read_only_banner": "സബ്‌സ്‌ക്രിപ്‌ഷൻ അടവ് കുടിശ്ശിക: പുതിയ വായ്പകൾ നിർത്തിവെച്ചു.",
   "read_only_link": "ഇപ്പോൾ അടയ്ക്കുക",
-  "not_linked": "This shop is not linked to a Cyberzio subscription (on-premise or a local test shop), so there is no plan or bill to show."
+  "not_linked": "ഈ കട ഒരു Cyberzio സബ്‌സ്‌ക്രിപ്‌ഷനുമായി ബന്ധിപ്പിച്ചിട്ടില്ല (ഓൺ-പ്രിമൈസ് അല്ലെങ്കിൽ ലോക്കൽ ടെസ്റ്റ് കട), അതിനാൽ പ്ലാനോ ബില്ലോ കാണിക്കാനില്ല."
 }

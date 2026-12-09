@@ -45,7 +45,8 @@
   },
   "categories": {
     "add_title": "Add commodity category",
-    "list_title": "Commodity categories"
+    "list_title": "Commodity categories",
+    "metal_only": "Only gold and silver can be pledged. Electronics, vehicles, documents and other goods are not accepted, so categories are limited to Gold and Silver."
   },
   "sub_categories": {
     "add_title": "Add sub category",

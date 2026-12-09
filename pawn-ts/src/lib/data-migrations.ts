@@ -13,6 +13,58 @@ export async function runDataMigrations(log: (msg: string) => void = console.log
   await upgradeMessageTemplates(log);
   await phase4(log);
   await extraMasters(log);
+  await glAccounts(log);
+  await openingBankBorrowings(log);
+  await redactAuditSecrets(log);
+}
+
+/**
+ * Audit rows written before the audit log hid PINs, tokens and Aadhaar numbers (only
+ * `password` was hidden) get those fields blanked. Rows already clean are not touched.
+ */
+export async function redactAuditSecrets(log: (msg: string) => void) {
+  const { sanitizeBody } = await import('../middleware/audit.js');
+  const rows = await basePrisma.$queryRawUnsafe<{ id: bigint; details: unknown }[]>(`
+    SELECT id, details FROM audit_logs
+    WHERE details::text ~* '"([a-z]*pin|[a-z]*password|[a-z]*otp|[a-z]*token|[a-z]*secret|[a-z]*apikey|aadhaar[a-z]*)"\\s*:\\s*"[^"\\[]'`);
+  let fixed = 0;
+  for (const r of rows) {
+    const clean = sanitizeBody(r.details);
+    if (JSON.stringify(clean) === JSON.stringify(r.details)) continue;
+    await basePrisma.$executeRawUnsafe(`UPDATE audit_logs SET details = $1::jsonb WHERE id = $2`, JSON.stringify(clean), r.id);
+    fixed++;
+  }
+  log(`Audit log: ${fixed} older row(s) had PINs, tokens or Aadhaar numbers blanked.`);
+}
+
+/**
+ * Open bank re-pledges taken before GL postings get one opening entry (Dr 3900 / Cr 2200) so
+ * repaying them does not drive Bank borrowings negative. Runs after glAccounts (needs 3900).
+ */
+export async function openingBankBorrowings(log: (msg: string) => void) {
+  const { postOpeningBorrowings } = await import('../modules/repledges/opening-borrowings.js');
+  const tenants = await basePrisma.tenant.findMany({ select: { id: true } });
+  let posted = 0;
+  for (const t of tenants) await runWithTenant(t.id, async () => (posted += await postOpeningBorrowings()));
+  log(`Bank re-pledges: ${posted} opening GL entr${posted === 1 ? 'y' : 'ies'} posted across ${tenants.length} shop(s).`);
+}
+
+/** Every branch of every shop gets the standard GL accounts it is missing (new ones: 2110, 2200, 4300, 5100, 5900). */
+export async function glAccounts(log: (msg: string) => void) {
+  const { ensureGlAccounts } = await import('./gl-posting.js');
+  const { prisma } = await import('./prisma.js');
+  const tenants = await basePrisma.tenant.findMany({ select: { id: true } });
+  let created = 0;
+  let branches = 0;
+  for (const t of tenants) {
+    await runWithTenant(t.id, async () => {
+      for (const b of await prisma.branch.findMany({ select: { id: true } })) {
+        branches++;
+        created += await ensureGlAccounts(b.id);
+      }
+    });
+  }
+  log(`GL accounts: ${created} added across ${branches} branch(es) in ${tenants.length} shop(s).`);
 }
 
 /** Every shop gets the extra ornament types (diamond / stone-set gold, silver pooja articles). */

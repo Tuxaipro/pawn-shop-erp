@@ -1,6 +1,6 @@
 import { prisma } from '../../lib/prisma.js';
 import { buildLoanInterestCalc, dec } from '../../lib/loan-helper.js';
-import { parseDateOnly } from '../../lib/loan-dates.js';
+import { formatDateOnly, parseDateOnly } from '../../lib/loan-dates.js';
 import {
   asAtDate,
   buildBalanceSheet,
@@ -9,7 +9,11 @@ import {
   fyRange,
   fyStartYearOf,
   monthRange,
+  openingEquityApplies,
   outstandingPrincipal,
+  priorProfitRange,
+  repledgeBankEffect,
+  repledgeOwedAt,
   round2,
   settlementInterest,
   sumRows,
@@ -90,7 +94,7 @@ async function periodActivity(branchIds: number[], from: string, to: string) {
   const out = initMap(branchIds, zeroActivity);
   const range = { gte: parseDateOnly(from), lte: parseDateOnly(to) };
 
-  const [newLoans, settled, partPays, book, vendorBills] = await Promise.all([
+  const [newLoans, settled, partPays, book, vendorBills, bankInterest] = await Promise.all([
     prisma.loan.groupBy({
       by: ['branchId'],
       where: { branchId: { in: branchIds }, loanDate: range },
@@ -128,6 +132,12 @@ async function periodActivity(branchIds: number[], from: string, to: string) {
       by: ['branchId'],
       where: { branchId: { in: branchIds }, kind: 'bill', txnDate: range },
       _sum: { amount: true },
+    }),
+    // Bank interest paid from the bank account is not in the expense book (cash interest is).
+    prisma.bankLoanRepayment.groupBy({
+      by: ['branchId'],
+      where: { branchId: { in: branchIds }, paymentMode: 'bank', repaymentDate: range },
+      _sum: { interest: true },
     }),
   ]);
 
@@ -185,6 +195,10 @@ async function periodActivity(branchIds: number[], from: string, to: string) {
   for (const r of vendorBills) {
     const a = out.get(r.branchId);
     if (a) a.vendorBills += dec(r._sum.amount ?? 0);
+  }
+  for (const r of bankInterest) {
+    const a = out.get(r.branchId);
+    if (a) a.expenseBankInterest += dec(r._sum.interest ?? 0);
   }
 
   for (const a of out.values()) for (const k of ACTIVITY_KEYS) a[k] = round2(a[k]);
@@ -253,6 +267,7 @@ async function snapshotAt(branchIds: number[], date: string, opts: { withAccrual
       prisma.bankPledgeBatch.findMany({
         where: { branchId: { in: branchIds }, pledgeDate: lte },
         select: {
+          id: true,
           branchId: true,
           amount: true,
           balance: true,
@@ -352,20 +367,70 @@ async function snapshotAt(branchIds: number[], date: string, opts: { withAccrual
     if (s) s.bank -= dec(r._sum.amount ?? 0);
   }
 
+  // Re-pledge loans: single pledges outside a batch, and every repayment split so far.
+  const [singles, repayments] = await Promise.all([
+    prisma.bankDeposit.findMany({
+      where: { batchId: null, loan: { branchId: { in: branchIds } }, depositDate: lte },
+      select: { id: true, depositAmount: true, isBankSettled: true, closingDate: true, loan: { select: { branchId: true } } },
+    }),
+    prisma.bankLoanRepayment.findMany({
+      where: { branchId: { in: branchIds }, repaymentDate: lte },
+      select: { branchId: true, batchId: true, depositId: true, principal: true, interest: true, paymentMode: true, repaymentDate: true },
+    }),
+  ]);
+  const repaymentRows = repayments.map((r) => ({
+    branchId: r.branchId,
+    batchId: r.batchId,
+    depositId: r.depositId,
+    date: formatDateOnly(r.repaymentDate),
+    principal: dec(r.principal),
+    interest: dec(r.interest),
+    paymentMode: r.paymentMode,
+  }));
+
   for (const b of batches) {
     const s = out.get(b.branchId);
     if (!s) continue;
-    let owed: number;
-    if (isCurrent) owed = b.status === 'open' ? dec(b.balance) : 0;
-    else if (b.closedDate && b.closedDate <= D) owed = 0;
-    else {
-      // Rebuild the balance on that date from what was repaid by then.
-      const repaid = b.deposits
-        .filter((d) => d.isBankSettled && d.closingDate && d.closingDate <= D)
-        .reduce((x, d) => x + dec(d.releasedAmount), 0);
-      owed = Math.max(0, dec(b.amount) - repaid);
-    }
-    s.bankRepledgeLoans += owed;
+    const own = repaymentRows.filter((r) => r.batchId === b.id);
+    const splitDates = new Set(own.map((r) => r.date));
+    s.bankRepledgeLoans += repledgeOwedAt(
+      {
+        amount: dec(b.amount),
+        currentBalance: b.status === 'open' ? dec(b.balance) : 0,
+        closedOn: b.closedDate ? formatDateOnly(b.closedDate) : null,
+        repayments: own,
+        // Releases from before repayments were split: their whole released amount counts.
+        legacyReleases: b.deposits
+          .filter((d) => d.isBankSettled && d.closingDate && !splitDates.has(formatDateOnly(d.closingDate)))
+          .map((d) => ({ date: formatDateOnly(d.closingDate!), amount: dec(d.releasedAmount) })),
+      },
+      date,
+      isCurrent
+    );
+    s.bank += repledgeBankEffect([dec(b.amount)], []);
+  }
+
+  for (const d of singles) {
+    const s = out.get(d.loan.branchId);
+    if (!s) continue;
+    s.bankRepledgeLoans += repledgeOwedAt(
+      {
+        amount: dec(d.depositAmount),
+        currentBalance: d.isBankSettled ? 0 : dec(d.depositAmount),
+        closedOn: d.isBankSettled && d.closingDate ? formatDateOnly(d.closingDate) : null,
+        repayments: repaymentRows.filter((r) => r.batchId == null && r.depositId === d.id),
+        legacyReleases: [],
+      },
+      date,
+      isCurrent
+    );
+    s.bank += repledgeBankEffect([dec(d.depositAmount)], []);
+  }
+
+  // Repayments made from the bank account (principal and interest) lower the bank figure.
+  for (const r of repaymentRows) {
+    const s = out.get(r.branchId);
+    if (s) s.bank += repledgeBankEffect([], [r]);
   }
 
   for (const d of repledged) {
@@ -434,8 +499,52 @@ function pnlFrom(a: Activity) {
   });
 }
 
-function balanceSheetFrom(s: Snapshot, currentYearProfit: number) {
-  return buildBalanceSheet({
+interface OpeningEquityTotals {
+  openingCapital: number;
+  retainedEarnings: number;
+  /** Every branch in the report has opening figures that apply on the balance sheet date */
+  complete: boolean;
+}
+
+/**
+ * Opening capital and earlier years' profit for the branches (entered per branch in
+ * Settings → Opening capital). Earlier years' profit = the entered figure plus the profit
+ * the app recorded from the as-of date up to the start of this financial year.
+ */
+async function openingEquityFor(branchIds: number[], fyFrom: string, asAt: string): Promise<OpeningEquityTotals> {
+  const rows = await prisma.openingEquity.findMany({ where: { branchId: { in: branchIds } } });
+  let openingCapital = 0;
+  let retainedEarnings = 0;
+  const byRange = new Map<string, { from: string; to: string; branchIds: number[] }>();
+  let applied = 0;
+  for (const r of rows) {
+    const asOf = formatDateOnly(r.asOfDate);
+    if (!openingEquityApplies(asOf, asAt)) continue;
+    applied++;
+    openingCapital += dec(r.openingCapital);
+    retainedEarnings += dec(r.retainedEarnings);
+    const range = priorProfitRange(asOf, fyFrom);
+    if (range) {
+      const key = `${range.from}|${range.to}`;
+      const g = byRange.get(key) ?? { ...range, branchIds: [] };
+      g.branchIds.push(r.branchId);
+      byRange.set(key, g);
+    }
+  }
+  for (const g of byRange.values()) {
+    retainedEarnings += pnlFrom(totalActivity(await periodActivity(g.branchIds, g.from, g.to))).netProfit;
+  }
+  return {
+    openingCapital: round2(openingCapital),
+    retainedEarnings: round2(retainedEarnings),
+    complete: branchIds.length > 0 && applied === branchIds.length,
+  };
+}
+
+function balanceSheetFrom(s: Snapshot, currentYearProfit: number, equity?: OpeningEquityTotals) {
+  const bs = buildBalanceSheet({
+    openingCapital: equity?.openingCapital,
+    retainedEarnings: equity?.retainedEarnings,
     cashInHand: s.drawerCash + s.safeCash,
     bank: s.bank,
     loansOutstanding: s.loansOutstanding,
@@ -449,6 +558,8 @@ function balanceSheetFrom(s: Snapshot, currentYearProfit: number) {
     currentYearProfit,
     memo: { interestReceivable: s.interestReceivable, repledgedLoans: s.repledgedLoans },
   });
+  // Without opening figures the difference is expected; with them it is unexplained.
+  return { ...bs, openingEquityComplete: equity?.complete ?? false };
 }
 
 function header(startYear: number, branchIds: number[], allBranches: boolean) {
@@ -482,12 +593,13 @@ export async function profitAndLoss(startYear: number, branchIds: number[], allB
 
 export async function balanceSheet(startYear: number, branchIds: number[], allBranches = false) {
   const h = header(startYear, branchIds, allBranches);
-  const [activity, snap] = await Promise.all([
+  const [activity, snap, equity] = await Promise.all([
     periodActivity(branchIds, h.fromDate, h.asAt),
     snapshotAt(branchIds, h.asAt, { withAccrual: true }),
+    openingEquityFor(branchIds, h.fromDate, h.asAt),
   ]);
   const pnl = pnlFrom(totalActivity(activity));
-  return { ...h, ...balanceSheetFrom(totalSnapshot(snap), pnl.netProfit) };
+  return { ...h, ...balanceSheetFrom(totalSnapshot(snap), pnl.netProfit, equity) };
 }
 
 async function gstCollected(branchIds: number[], from: string, to: string) {
@@ -505,10 +617,11 @@ async function gstCollected(branchIds: number[], from: string, to: string) {
 /** Year totals with the P&L and balance sheet, for one screen. */
 export async function annualPack(startYear: number, branchIds: number[], allBranches = false) {
   const h = header(startYear, branchIds, allBranches);
-  const [activityMap, snapMap, gst] = await Promise.all([
+  const [activityMap, snapMap, gst, equity] = await Promise.all([
     periodActivity(branchIds, h.fromDate, h.toDate),
     snapshotAt(branchIds, h.asAt, { withAccrual: true }),
     gstCollected(branchIds, h.fromDate, h.toDate),
+    openingEquityFor(branchIds, h.fromDate, h.asAt),
   ]);
   const a = totalActivity(activityMap);
   const s = totalSnapshot(snapMap);
@@ -530,7 +643,7 @@ export async function annualPack(startYear: number, branchIds: number[], allBran
       netProfit: pnl.netProfit,
     },
     profitLoss: pnl,
-    balanceSheet: balanceSheetFrom(s, pnl.netProfit),
+    balanceSheet: balanceSheetFrom(s, pnl.netProfit, equity),
   };
 }
 

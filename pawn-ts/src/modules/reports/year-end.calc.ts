@@ -136,6 +136,10 @@ export interface BalanceSheetInput {
   auctionSurplusPayable: number;
   /** Profit of the year from the P&L */
   currentYearProfit: number;
+  /** Owner's capital entered in settings (opening figures) */
+  openingCapital?: number;
+  /** Profit kept from earlier years: the entered opening figure plus profit since then up to this year */
+  retainedEarnings?: number;
   /** Shown for information only, not added to the totals */
   memo: { interestReceivable: number; repledgedLoans: number };
 }
@@ -155,6 +159,9 @@ export function buildBalanceSheet(i: BalanceSheetInput) {
     { key: 'auction_surplus_payable', amount: round2(i.auctionSurplusPayable) },
     { key: 'investor_capital', amount: round2(i.investorCapital) },
     { key: 'owner_cash_introduced', amount: round2(i.ownerCashIntroduced) },
+    // Only when entered, so shops that never set opening figures see the same report as before.
+    ...(i.openingCapital ? [{ key: 'opening_capital', amount: round2(i.openingCapital) }] : []),
+    ...(i.retainedEarnings ? [{ key: 'retained_earnings', amount: round2(i.retainedEarnings) }] : []),
     { key: 'current_year_profit', amount: round2(i.currentYearProfit) },
   ];
   const totalAssets = sum(assets.map((l) => l.amount));
@@ -173,6 +180,70 @@ export function buildBalanceSheet(i: BalanceSheetInput) {
       repledgedLoans: round2(i.memo.repledgedLoans),
     },
   };
+}
+
+/** A bank re-pledge loan (a batch, or a single pledge outside a batch). */
+export interface RepledgeLoanInput {
+  /** Money received from the bank */
+  amount: number;
+  /** Owed today (0 once the batch is closed or the pledge settled) */
+  currentBalance: number;
+  /** Date the loan was fully repaid (batch closed / pledge settled), if it was */
+  closedOn: string | null;
+  /** Principal repaid, from bank_loan_repayments */
+  repayments: Array<{ date: string; principal: number }>;
+  /** Releases from before repayments were split (their whole released amount counts) */
+  legacyReleases: Array<{ date: string; amount: number }>;
+}
+
+/**
+ * Bank re-pledge principal still owed on a date. For today it is the live balance; for an
+ * earlier date it is rebuilt from the amount received less principal repaid by then.
+ */
+export function repledgeOwedAt(l: RepledgeLoanInput, asAt: string, isCurrent: boolean): number {
+  if (isCurrent) return round2(Math.max(0, l.currentBalance));
+  if (l.closedOn && l.closedOn <= asAt) return 0;
+  const repaid =
+    l.repayments.filter((r) => r.date <= asAt).reduce((x, r) => x + r.principal, 0) +
+    l.legacyReleases.filter((r) => r.date <= asAt).reduce((x, r) => x + r.amount, 0);
+  return round2(Math.max(0, l.amount - repaid));
+}
+
+/**
+ * Bank account effect of re-pledges up to a date: + money received from the bank,
+ * − principal and interest repaid from the bank account (cash repayments leave the drawer instead).
+ */
+export function repledgeBankEffect(
+  received: number[],
+  repayments: Array<{ paymentMode: string; principal: number; interest: number }>
+): number {
+  const inflow = received.reduce((x, a) => x + a, 0);
+  const outflow = repayments
+    .filter((r) => r.paymentMode === 'bank')
+    .reduce((x, r) => x + r.principal + r.interest, 0);
+  return round2(inflow - outflow);
+}
+
+/** The day before a YYYY-MM-DD date. */
+export function dayBefore(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Opening figures are balances at the start of `asOfDate`. Profit earned in the app from that
+ * date up to the start of the financial year belongs to earlier years (retained earnings).
+ * Returns that range, or null when the opening date is in (or after) this financial year.
+ */
+export function priorProfitRange(asOfDate: string, fyFrom: string): { from: string; to: string } | null {
+  if (asOfDate >= fyFrom) return null;
+  return { from: asOfDate, to: dayBefore(fyFrom) };
+}
+
+/** Opening figures count only on a balance sheet dated on or after their as-of date. */
+export function openingEquityApplies(asOfDate: string, asAt: string): boolean {
+  return asOfDate <= asAt;
 }
 
 /** Adds up rows of numbers field by field (for a totals row). Kept to 3 decimals so gold grams survive. */

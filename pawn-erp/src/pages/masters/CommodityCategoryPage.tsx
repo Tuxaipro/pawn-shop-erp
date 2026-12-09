@@ -57,6 +57,10 @@ export function CommodityCategoryPage() {
     onSuccess: invalidate,
   });
 
+  // Only Gold and Silver can be pledged: a category can be added only to restore a missing one.
+  const metals = new Set(items.map((r) => /^\s*(gold|silver)\b/i.exec(r.nameEn)?.[1].toLowerCase()).filter(Boolean));
+  const canAdd = !isLoading && metals.size < 2;
+
   const handleCreate = (e: FormEvent) => {
     e.preventDefault();
     setError('');
@@ -65,6 +69,9 @@ export function CommodityCategoryPage() {
 
   return (
     <div data-testid="master-category-page">
+      <Alert variant="info">{t('categories.metal_only')}</Alert>
+      {canAdd && (
+      <div className="mt-6">
       <Section title={t('categories.add_title')}>
         <form onSubmit={handleCreate} className="flex flex-wrap items-end gap-3" data-testid="category-add-form">
           <Field label={t('fields.name_en')} className="min-w-[200px] flex-1" required>
@@ -88,8 +95,10 @@ export function CommodityCategoryPage() {
             {t('actions.add')}
           </Button>
         </form>
-        {error && <div className="mt-3"><Alert>{error}</Alert></div>}
       </Section>
+      </div>
+      )}
+      {error && <div className="mt-3"><Alert>{error}</Alert></div>}
 
       <div className="mt-8">
       <Section title={t('categories.list_title')}>

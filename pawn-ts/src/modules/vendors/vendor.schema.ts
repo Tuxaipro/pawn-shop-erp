@@ -57,3 +57,12 @@ export const ledgerQuerySchema = z.object({
   fromDate: isoDate.optional(),
   toDate: isoDate.optional(),
 });
+
+/** Correcting a bill or payment: the kind cannot change; payment mode only for payments. */
+export const updateVendorTxnSchema = vendorBillSchema.extend({
+  paymentMode: z.enum(['cash', 'bank', 'upi']).optional(),
+});
+
+export const cashAvailableQuerySchema = z.object({
+  date: isoDate,
+});

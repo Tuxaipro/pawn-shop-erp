@@ -76,3 +76,13 @@ export const vendorsApi = {
   addPayment: (id: number, data: VendorTxnInput & { paymentMode: PaymentMode }) =>
     api.post(`/vendors/${id}/payments`, data),
 };
+
+export const vendorTxnApi = {
+  /** Correct a bill or payment (the kind cannot change). */
+  update: (vendorId: number, txnId: number, data: VendorTxnInput & { paymentMode?: PaymentMode }) =>
+    api.put(`/vendors/${vendorId}/transactions/${txnId}`, data),
+  remove: (vendorId: number, txnId: number) => api.delete(`/vendors/${vendorId}/transactions/${txnId}`),
+  /** Cash the drawer should hold on a date (for the cash payment warning). */
+  cashAvailable: (branchId: number, date: string) =>
+    api.get<{ date: string; drawerCash: number }>(withBranch(`/vendors/cash-available?date=${date}`, branchId)),
+};

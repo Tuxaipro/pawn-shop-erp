@@ -73,3 +73,28 @@ export const settingsApi = {
   updateLending: (data: Partial<LendingSettings>) => api.put<LendingSettings>('/settings/lending', data),
   updateWhatsapp: (data: WhatsappSettingsInput) => api.put<WhatsappSettings>('/settings/whatsapp', data),
 };
+
+/** Opening capital and earlier years' profit of one branch (for the balance sheet). */
+export interface OpeningEquityRow {
+  branchId: number;
+  branchCode: string;
+  branchName: string;
+  asOfDate: string | null;
+  openingCapital: number;
+  retainedEarnings: number;
+  notes: string;
+  updatedOn: string | null;
+}
+
+export interface OpeningEquityInput {
+  asOfDate: string;
+  openingCapital: number;
+  retainedEarnings: number;
+  notes?: string;
+}
+
+export const openingEquityApi = {
+  list: () => api.get<OpeningEquityRow[]>('/settings/opening-equity'),
+  save: (branchId: number, data: OpeningEquityInput) =>
+    api.put<OpeningEquityRow>(`/settings/opening-equity/${branchId}`, data),
+};

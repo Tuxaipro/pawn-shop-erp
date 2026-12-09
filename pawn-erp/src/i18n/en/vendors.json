@@ -78,6 +78,13 @@
     "reference": "Bill / ref no.",
     "description": "Description",
     "save": "Save",
-    "cash_hint": "A cash payment comes out of the drawer for that day and shows in Cash & close day."
+    "cash_hint": "A cash payment comes out of the drawer for that day and shows in Cash & close day.",
+    "edit_bill_title": "Correct bill",
+    "edit_payment_title": "Correct payment",
+    "delete": "Delete",
+    "delete_confirm": "Delete this entry of {{amount}}? Its accounts entry is reversed and the change is recorded in the audit log.",
+    "drawer_cash": "Drawer cash on that date: {{amount}}.",
+    "cash_over": "The drawer has only {{amount}} on that date. Lower the amount or pay by bank or UPI.",
+    "edit_hint": "Saving reverses the old accounts entry and posts the corrected one. The change is recorded in the audit log."
   }
 }

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { requirePermission } from '../../middleware/auth.js';
+import { assertBranchInTenant, requirePermission } from '../../middleware/auth.js';
+import { listOpeningEquity, setOpeningEquity } from './opening-equity.service.js';
 import { sendSuccess } from '../../shared/response.js';
 import {
   MIN_DASHBOARD_REFRESH_SECONDS,
@@ -165,6 +166,35 @@ settingsRouter.put('/organization/all', requirePermission('branches.write'), asy
     const body = organizationSchema.parse(req.body);
     const data = await updateOrganizationSettings(body);
     sendSuccess(res, data);
+  } catch (e) {
+    next(e);
+  }
+});
+
+const openingEquitySchema = z.object({
+  asOfDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  openingCapital: z.number().min(-1e12).max(1e12),
+  retainedEarnings: z.number().min(-1e12).max(1e12),
+  notes: z.string().trim().max(500).optional(),
+});
+
+/** Opening capital and earlier years' profit per branch (used by the balance sheet). */
+settingsRouter.get('/opening-equity', requirePermission('reports.read'), async (_req, res, next) => {
+  try {
+    sendSuccess(res, await listOpeningEquity());
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** Only the owner sets the opening figures. */
+settingsRouter.put('/opening-equity/:branchId', async (req, res, next) => {
+  try {
+    if (req.user?.role !== 'SUPER_ADMIN') throw new AppError(403, 'FORBIDDEN', 'Only the owner can set opening capital');
+    const branchId = z.coerce.number().int().positive().parse(req.params.branchId);
+    assertBranchInTenant(req, branchId);
+    const body = openingEquitySchema.parse(req.body);
+    sendSuccess(res, await setOpeningEquity(branchId, body, req.user.sub));
   } catch (e) {
     next(e);
   }

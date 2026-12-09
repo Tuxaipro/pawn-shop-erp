@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { assertMetalCategory, assertMetalItemNames } from '../../lib/allowed-collateral.js';
 import { refreshCommodityIdCache } from '../../lib/interest.js';
 import { prisma } from '../../lib/prisma.js';
 import { pickLocalizedName, serializeBilingualName } from '../../lib/localized-name.js';
@@ -211,6 +212,8 @@ export async function listCategories(includeInactive = false) {
 
 export async function createCategory(input: BilingualNameInput) {
   const data = nameData(input);
+  // Only Gold and Silver: re-adding one that was deleted is the only reason to create a category.
+  assertMetalCategory(data.nameEn);
   const existing = await prisma.commodityMainCategory.findFirst({
     where: { nameEn: { equals: data.nameEn, mode: 'insensitive' }, isDeleted: false },
   });
@@ -228,6 +231,7 @@ export async function updateCategory(id: number, input: BilingualNameInput) {
   if (!existing) throw new AppError(404, 'NOT_FOUND', 'Category not found');
 
   const data = nameData(input);
+  assertMetalCategory(data.nameEn, existing.nameEn);
   const dup = await prisma.commodityMainCategory.findFirst({
     where: {
       nameEn: { equals: data.nameEn, mode: 'insensitive' },
@@ -304,6 +308,7 @@ export async function listSubCategories(params: {
 export async function createSubCategory(commodityTypeId: number, input: BilingualNameInput) {
   await assertActiveCategory(commodityTypeId);
   const data = nameData(input);
+  assertMetalItemNames(data);
 
   const existing = await prisma.commoditySubCategory.findFirst({
     where: {
@@ -328,6 +333,7 @@ export async function updateSubCategory(id: number, input: BilingualNameInput) {
   if (!existing) throw new AppError(404, 'NOT_FOUND', 'Sub category not found');
 
   const data = nameData(input);
+  assertMetalItemNames(data);
   const dup = await prisma.commoditySubCategory.findFirst({
     where: {
       commodityTypeId: existing.commodityTypeId,
@@ -430,6 +436,7 @@ export async function createSubItem(
   await assertActiveCategory(commodityTypeId);
   await assertActiveSubCategory(subCategoryId, commodityTypeId);
   const data = nameData(input);
+  assertMetalItemNames(data);
 
   const existing = await prisma.commoditySubItem.findFirst({
     where: {
@@ -455,6 +462,7 @@ export async function updateSubItem(id: number, input: BilingualNameInput) {
   if (!existing) throw new AppError(404, 'NOT_FOUND', 'Sub item not found');
 
   const data = nameData(input);
+  assertMetalItemNames(data);
   const dup = await prisma.commoditySubItem.findFirst({
     where: {
       commodityTypeId: existing.commodityTypeId,

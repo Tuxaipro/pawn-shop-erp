@@ -411,5 +411,19 @@ export const FOREIGN_KEYS: Record<string, ForeignKey[]> = {
       "model": "Branch",
       "references": "id"
     }
+  ],
+  "BankLoanRepayment": [
+    {
+      "field": "branchId",
+      "model": "Branch",
+      "references": "id"
+    }
+  ],
+  "OpeningEquity": [
+    {
+      "field": "branchId",
+      "model": "Branch",
+      "references": "id"
+    }
   ]
 };

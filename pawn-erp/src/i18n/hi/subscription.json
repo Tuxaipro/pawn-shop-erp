@@ -62,8 +62,9 @@
   "licence_state": "स्थिति",
   "licensed_to": "लाइसेंसधारी",
   "not_connected": "इस इंस्टॉलेशन पर बिलिंग जुड़ी नहीं है।",
+  "help": "बिलिंग के बारे में सवाल? {{phone}} पर कॉल या WhatsApp करें।",
   "support_banner": "Cyberzio सहायता ({{name}}) आपकी मदद के लिए साइन इन है। हर काम गतिविधि लॉग में दर्ज होता है।",
   "read_only_banner": "सदस्यता भुगतान बकाया: नए ऋण रुके हैं।",
   "read_only_link": "अभी चुकाएँ",
-  "not_linked": "This shop is not linked to a Cyberzio subscription (on-premise or a local test shop), so there is no plan or bill to show."
+  "not_linked": "यह दुकान किसी Cyberzio सदस्यता से जुड़ी नहीं है (ऑन-प्रिमाइस या लोकल टेस्ट दुकान), इसलिए दिखाने के लिए कोई प्लान या बिल नहीं है।"
 }

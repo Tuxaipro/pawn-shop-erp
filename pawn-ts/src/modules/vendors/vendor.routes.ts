@@ -5,7 +5,9 @@ import type { AppUserRole } from '../../lib/rbac.js';
 import { AppError } from '../../shared/errors.js';
 import { sendSuccess } from '../../shared/response.js';
 import {
+  cashAvailableQuerySchema,
   createVendorSchema,
+  updateVendorTxnSchema,
   ledgerQuerySchema,
   listVendorsQuerySchema,
   setActiveSchema,
@@ -49,6 +51,18 @@ vendorRouter.get('/', async (req, res, next) => {
     const branchId = resolveBranchId(req, raw ? idParam.parse(raw) : undefined);
     const q = listVendorsQuerySchema.parse(req.query);
     sendSuccess(res, await vendorService.listVendors(branchId, q.includeInactive));
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** Drawer cash expected on a date, so the payment form can warn before a cash payment. */
+vendorRouter.get('/cash-available', async (req, res, next) => {
+  try {
+    const raw = req.query.branchId;
+    const branchId = resolveBranchId(req, raw ? idParam.parse(raw) : undefined);
+    const q = cashAvailableQuerySchema.parse(req.query);
+    sendSuccess(res, await vendorService.cashAvailable(branchId, q.date));
   } catch (e) {
     next(e);
   }
@@ -119,6 +133,29 @@ vendorRouter.post('/:id/payments', allow(MANAGE), async (req, res, next) => {
     const id = await vendorInBranch(req);
     const body = vendorPaymentSchema.parse(req.body);
     sendSuccess(res, await vendorService.addTransaction(id, 'payment', body, req.user?.sub), 201);
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** Correct a bill or payment (the GL entry is reversed and posted again; audit-logged). */
+vendorRouter.put('/:id/transactions/:txnId', allow(MANAGE), async (req, res, next) => {
+  try {
+    const id = await vendorInBranch(req);
+    const txnId = idParam.parse(req.params.txnId);
+    const body = updateVendorTxnSchema.parse(req.body);
+    sendSuccess(res, await vendorService.updateTransaction(id, txnId, body, req.user!.sub));
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** Delete a bill or payment (the GL entry is reversed; audit-logged). */
+vendorRouter.delete('/:id/transactions/:txnId', allow(MANAGE), async (req, res, next) => {
+  try {
+    const id = await vendorInBranch(req);
+    const txnId = idParam.parse(req.params.txnId);
+    sendSuccess(res, await vendorService.deleteTransaction(id, txnId, req.user!.sub));
   } catch (e) {
     next(e);
   }

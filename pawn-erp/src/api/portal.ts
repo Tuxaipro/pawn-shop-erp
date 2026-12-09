@@ -1,8 +1,9 @@
 import { ApiError, type ApiResponse } from './client';
+import type { CustomerStatement } from './customers';
 import type { PaymentIntent, UpiPurpose } from './upi';
 
 /** Customer portal API: its own token (WhatsApp OTP), kept apart from staff sign-in. */
-const API_BASE = import.meta.env.VITE_API_URL ?? '/api/v1';
+export const API_BASE = import.meta.env.VITE_API_URL ?? '/api/v1';
 const KEY = 'pawn_portal_token';
 
 export function portalToken(shop: string) {
@@ -79,5 +80,15 @@ export const portalApi = {
     }
     return res.blob();
   },
+  /** The signed-in customer's own statement (the server takes the customer from the token). */
+  statement: (shop: string, range: { from?: string; to?: string }) => {
+    const qs = new URLSearchParams();
+    if (range.from) qs.set('from', range.from);
+    if (range.to) qs.set('to', range.to);
+    const q = qs.toString();
+    return call<CustomerStatement>(shop, `/statement${q ? `?${q}` : ''}`);
+  },
+  /** URL of the customer's live-update stream (read with fetch + the portal token). */
+  eventsUrl: (shop: string) => `${API_BASE}/portal/${encodeURIComponent(shop)}/events`,
   paid: (shop: string, id: number, utr?: string) => call<PaymentIntent>(shop, `/intents/${id}/paid`, { method: 'POST', body: { utr } }),
 };

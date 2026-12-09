@@ -20,14 +20,39 @@ interface PgClient {
 type PgModule = { Client: new (cfg: { connectionString: string }) => PgClient };
 
 let started = false;
+let enabled = false;
+let connected = false;
 let retryMs = 1000;
+let waiters: Array<() => void> = [];
 
 /** Start once per process; safe to call on every request. */
 export function startPgBridge() {
   if (started) return;
   started = true;
   if (process.env.LIVE_EVENTS_PG === 'false' || !process.env.DATABASE_URL) return;
+  enabled = true;
   void connect();
+}
+
+/**
+ * Resolves true once the bridge is connected (false when it is turned off or not up in time).
+ * The worker waits for this so its first events go to the API processes, not only to itself.
+ */
+export function bridgeReady(timeoutMs = 10_000): Promise<boolean> {
+  if (connected) return Promise.resolve(true);
+  if (!enabled) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    const timer = setTimeout(() => {
+      waiters = waiters.filter((w) => w !== done);
+      resolve(false);
+    }, timeoutMs);
+    timer.unref?.();
+    waiters.push(done);
+  });
 }
 
 let pgClientClass: PgModule['Client'] | null = null;
@@ -54,6 +79,7 @@ async function connect() {
   const onDown = (err?: Error) => {
     if (closed) return;
     closed = true;
+    connected = false;
     setTransport(null);
     if (err) console.warn('[events] Postgres bridge down, live updates stay in this process:', err.message);
     void c.end().catch(() => {});
@@ -76,6 +102,10 @@ async function connect() {
     setTransport(async (event) => {
       await c.query('SELECT pg_notify($1, $2)', [CHANNEL, JSON.stringify(event)]);
     });
+    connected = true;
+    const ready = waiters;
+    waiters = [];
+    ready.forEach((w) => w());
   } catch (err) {
     onDown(err as Error);
   }

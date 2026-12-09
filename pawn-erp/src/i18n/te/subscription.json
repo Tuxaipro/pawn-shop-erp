@@ -62,8 +62,9 @@
   "licence_state": "స్థితి",
   "licensed_to": "లైసెన్సుదారు",
   "not_connected": "ఈ ఇన్‌స్టాలేషన్‌లో బిల్లింగ్ జతచేయబడలేదు.",
+  "help": "బిల్లింగ్ గురించి సందేహాలా? {{phone}} కి కాల్ లేదా WhatsApp చేయండి.",
   "support_banner": "Cyberzio సహాయం ({{name}}) మీకు సహాయం చేయడానికి సైన్ ఇన్ అయ్యారు. ప్రతి చర్య కార్యకలాప లాగ్‌లో నమోదవుతుంది.",
   "read_only_banner": "సబ్‌స్క్రిప్షన్ చెల్లింపు బాకీ: కొత్త రుణాలు ఆగిపోయాయి.",
   "read_only_link": "ఇప్పుడే చెల్లించండి",
-  "not_linked": "This shop is not linked to a Cyberzio subscription (on-premise or a local test shop), so there is no plan or bill to show."
+  "not_linked": "ఈ షాపు Cyberzio సబ్‌స్క్రిప్షన్‌తో లింక్ కాలేదు (ఆన్-ప్రిమైస్ లేదా లోకల్ టెస్ట్ షాపు), కాబట్టి చూపడానికి ప్లాన్ లేదా బిల్లు లేదు."
 }

@@ -10,7 +10,10 @@ import { splitDue } from '../upi/upi.service.js';
 import { resolveSender } from '../notifications/notification.service.js';
 import { getWhatsAppProvider, toWhatsAppNumber } from '../notifications/whatsapp-provider.js';
 import { waLanguageFor } from '../notifications/templates.js';
-import { supportedLanguages } from '../settings/organization.service.js';
+import { settingsRow, supportedLanguages } from '../settings/organization.service.js';
+import { buildCustomerStatement } from '../customers/customer.statement.js';
+import { STATEMENT_LOAN_INCLUDE, toStatementLoan } from '../customers/customer.statement.service.js';
+import type { PortalFingerprint } from '../events/portal-events.js';
 
 export const OTP_TTL_MS = 5 * 60_000;
 export const OTP_MAX_PER_WINDOW = 3; // codes per mobile per 15 minutes
@@ -176,4 +179,73 @@ export async function myPayments(customerIds: number[]) {
     createdAt: r.createdAt.toISOString(),
     confirmedAt: r.confirmedAt?.toISOString() ?? null,
   }));
+}
+
+/**
+ * Statement of account for the signed-in customer: every loan of theirs at this shop, all
+ * branches. `customerIds` always come from the portal token, never from the request.
+ */
+export async function myStatement(customerIds: number[], range: { from?: string; to?: string }) {
+  if (range.from && range.to && range.from > range.to) {
+    throw new AppError(422, 'VALIDATION_ERROR', 'From date is after the to date');
+  }
+  const ids = customerIds.map((c) => BigInt(c));
+  const customers = await prisma.customer.findMany({
+    where: { id: { in: ids }, isDeleted: false },
+    select: { id: true, customerId: true, name: true, fatherHusbandName: true, mobileNo: true, address1: true, address2: true, city: true, pinCode: true },
+    orderBy: { id: 'asc' },
+  });
+  const customer = customers[0];
+  if (!customer) throw new AppError(404, 'CUSTOMER_NOT_FOUND', 'Customer not found');
+
+  const [rows, org] = await Promise.all([
+    prisma.loan.findMany({
+      where: { customerId: { in: customers.map((c) => c.id) } },
+      include: STATEMENT_LOAN_INCLUDE,
+      orderBy: { loanDate: 'asc' },
+    }),
+    settingsRow(),
+  ]);
+  // Branch line only when all the loans are at one branch.
+  const branchIds = [...new Set(rows.map((l) => l.branchId))];
+  const branch =
+    branchIds.length === 1
+      ? await prisma.branch.findUnique({ where: { id: branchIds[0] }, select: { name: true, address: true, licenceNo: true } })
+      : null;
+
+  const statement = buildCustomerStatement(rows.map(toStatementLoan), range);
+  return {
+    shop: {
+      name: org.companyName || branch?.name || '',
+      branch: branch?.name ?? '',
+      address: branch?.address ?? '',
+      licenceNo: branch?.licenceNo ?? '',
+    },
+    customer: {
+      id: Number(customer.id),
+      customerId: Number(customer.customerId),
+      name: customer.name,
+      fatherHusbandName: customer.fatherHusbandName,
+      mobileNo: customer.mobileNo,
+      address: [customer.address1, customer.address2, customer.city, customer.pinCode].filter(Boolean).join(', '),
+    },
+    ...statement,
+  };
+}
+
+/**
+ * Small summary of the customer's own loans, part payments and UPI payments, used by the
+ * portal live stream to tell whether a shop change touched this customer (see portal-events.ts).
+ */
+export async function portalFingerprint(customerIds: number[]): Promise<PortalFingerprint> {
+  const ids = customerIds.map((c) => BigInt(c));
+  const [loans, parts, intents] = await Promise.all([
+    prisma.loan.aggregate({ where: { customerId: { in: ids } }, _count: { _all: true }, _max: { updatedOn: true } }),
+    prisma.loanPartPayment.aggregate({ where: { loan: { customerId: { in: ids } } }, _count: { _all: true }, _max: { id: true } }),
+    prisma.paymentIntent.findMany({ where: { customerId: { in: ids } }, select: { id: true, status: true }, orderBy: { id: 'desc' }, take: 30 }),
+  ]);
+  return {
+    loans: [loans._count._all, loans._max.updatedOn?.getTime() ?? 0, parts._count._all, String(parts._max.id ?? 0)].join('|'),
+    payments: intents.map((i) => `${i.id}:${i.status}`).join(','),
+  };
 }

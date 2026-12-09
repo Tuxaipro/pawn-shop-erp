@@ -17,6 +17,7 @@ const links: { to: string; labelKey: string; roles: Role[] }[] = [
   { to: '/settings/whatsapp', labelKey: 'nav.whatsapp', roles: ['SUPER_ADMIN', 'BRANCH_MANAGER'] },
   { to: '/settings/upi', labelKey: 'nav.upi', roles: ['SUPER_ADMIN'] },
   { to: '/settings/approvals', labelKey: 'nav.approvals', roles: ['SUPER_ADMIN'] },
+  { to: '/settings/opening-capital', labelKey: 'nav.opening_capital', roles: ['SUPER_ADMIN'] },
   { to: '/settings/preferences', labelKey: 'nav.preferences', roles: ['SUPER_ADMIN'] },
   { to: '/settings/import', labelKey: 'nav.import', roles: ['SUPER_ADMIN'] },
   { to: '/settings/subscription', labelKey: 'nav.subscription', roles: ['SUPER_ADMIN'] },

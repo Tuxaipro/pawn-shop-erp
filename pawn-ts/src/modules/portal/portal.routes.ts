@@ -9,6 +9,11 @@ import { sendSuccess } from '../../shared/response.js';
 import { createIntent, getIntent, submitIntent } from '../upi/upi.service.js';
 import * as portal from './portal.service.js';
 import { pawnTicketPdf } from '../../lib/pawn-ticket-pdf.js';
+import { publishChange, subscribe } from '../events/event-bus.js';
+import { startPgBridge } from '../events/pg-bridge.js';
+import { createPortalWatcher } from '../events/portal-events.js';
+import { openSse } from '../events/sse.js';
+import { acquireStream, PORTAL_STREAMS_PER_CUSTOMER } from '../events/stream-limits.js';
 
 export const portalRouter = Router();
 
@@ -101,6 +106,55 @@ portalRouter.get('/:shop/payments', portalAuth, async (req, res, next) => {
   }
 });
 
+const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+// Statement of account. The customer is always the one in the portal token; the query only
+// carries the date range, so no other customer's statement can be asked for.
+portalRouter.get('/:shop/statement', portalAuth, async (req, res, next) => {
+  try {
+    const { from, to } = z.object({ from: ymd.optional(), to: ymd.optional() }).parse(req.query);
+    res.setHeader('Cache-Control', 'private, no-store');
+    sendSuccess(res, await portal.myStatement(req.portal!.customerIds, { from, to }));
+  } catch (e) {
+    next(e);
+  }
+});
+
+/**
+ * Live updates for the signed-in customer (Server-Sent Events, read with fetch + Bearer token).
+ * Sends {type:'changed', entities:['loans'|'payments']} only when the customer's OWN loans or
+ * payments changed; other customers' changes are never forwarded (see portal-events.ts).
+ */
+portalRouter.get('/:shop/events', portalAuth, (req, res) => {
+  startPgBridge();
+  const { tenantId, customerIds } = req.portal!;
+  const release = acquireStream(`portal:${tenantId}:${[...customerIds].sort().join(',')}`, PORTAL_STREAMS_PER_CUSTOMER);
+  if (!release) {
+    res.status(429).json({ success: false, error: { code: 'TOO_MANY_STREAMS', message: 'Too many live-update connections' } });
+    return;
+  }
+  const watcher = createPortalWatcher({
+    tenantId,
+    // Bus callbacks run outside this request's scope: read in the shop's tenant scope explicitly.
+    fingerprint: () => runWithTenant(tenantId, () => portal.portalFingerprint(customerIds)),
+    send: (entities) => send({ type: 'changed', entities }),
+  });
+  let unsubscribe = () => {};
+  const send = openSse(req, res, (req.portal as { exp?: number }).exp, () => {
+    unsubscribe();
+    watcher.close();
+    release();
+  });
+  unsubscribe = subscribe((event) => watcher.onEvent(event));
+  void watcher.ready.then(() => send({ type: 'ready' }));
+});
+
+/** The customer made or reported a UPI payment: the shop's UPI screen refreshes. */
+function announceUpi(tenantId: number) {
+  startPgBridge();
+  publishChange({ tenantId, branchId: null, entities: ['upi'] });
+}
+
 async function ownLoan(req: Request, loanId: number) {
   const loan = await prisma.loan.findFirst({
     where: { id: BigInt(loanId), customerId: { in: req.portal!.customerIds.map((c) => BigInt(c)) } },
@@ -135,7 +189,9 @@ portalRouter.post('/:shop/loans/:loanId/pay', portalAuth, async (req, res, next)
       .object({ purpose: z.enum(['interest', 'part_payment', 'closure']), amount: z.number().positive().optional() })
       .parse(req.body);
     await ownLoan(req, loanId);
-    sendSuccess(res, await createIntent({ loanId, purpose: body.purpose, amount: body.amount, source: 'portal' }), 201);
+    const intent = await createIntent({ loanId, purpose: body.purpose, amount: body.amount, source: 'portal' });
+    announceUpi(req.portal!.tenantId);
+    sendSuccess(res, intent, 201);
   } catch (e) {
     next(e);
   }
@@ -166,7 +222,9 @@ portalRouter.post('/:shop/intents/:id/paid', portalAuth, async (req, res, next) 
     const { utr } = z.object({ utr: z.string().max(40).optional() }).parse(req.body);
     if (!(await isMine(req, id))) throw new AppError(404, 'NOT_FOUND', 'Payment not found');
     const row = await prisma.paymentIntent.findUniqueOrThrow({ where: { id }, select: { customerId: true } });
-    sendSuccess(res, await submitIntent(id, row.customerId, utr || undefined));
+    const intent = await submitIntent(id, row.customerId, utr || undefined);
+    announceUpi(req.portal!.tenantId);
+    sendSuccess(res, intent);
   } catch (e) {
     next(e);
   }

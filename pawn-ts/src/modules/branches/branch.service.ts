@@ -1,4 +1,5 @@
 import { assertWithinLimit } from '../../lib/entitlements.js';
+import { ensureGlAccounts } from '../../lib/gl-posting.js';
 import { copyInterestSlabs, seedInterestSlabsForBranch } from '../../lib/interest-slabs.js';
 import { invalidateTenantBranches } from '../../lib/tenant-cache.js';
 import { requireTenantId } from '../../lib/tenant-context.js';
@@ -78,6 +79,8 @@ export async function createBranch(input: z.infer<typeof createBranchSchema>) {
   });
   if (source) await copyInterestSlabs(source.id, branch.id);
   else await seedInterestSlabsForBranch(branch.id);
+  // Its own chart of accounts, so app postings (renewal fees, vendors, bank loans) work from day one.
+  await ensureGlAccounts(branch.id);
   invalidateTenantBranches(requireTenantId());
 
   return serializeBranch(branch);

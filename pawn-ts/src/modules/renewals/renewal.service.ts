@@ -1,5 +1,7 @@
 import { ensurePacket, onLoanEvent as onVaultLoanEvent } from '../vault/vault.service.js';
 import { prisma } from '../../lib/prisma.js';
+import { renewalFeeLines } from '../../lib/gl-accounts.js';
+import { postAppJournal } from '../../lib/gl-posting.js';
 import {
   assertNoOpenBankDeposit,
   buildLoanInterestCalc,
@@ -270,6 +272,18 @@ export async function renewLoan(
       await tx.loan.update({ where: { id: newLoan.id }, data: { qrCode: packet.code } });
     } else {
       await ensurePacket(tx, newLoan.id, userId);
+    }
+
+    // The renewal fee is shop income taken in cash (it is counted in the day book collections).
+    if (renewalFee > 0) {
+      await postAppJournal(tx, {
+        branchId: loan.branchId,
+        date: loanDate,
+        description: `Renewal fee, receipt ${loan.invoiceNo} → ${newLoan.invoiceNo}`,
+        lines: renewalFeeLines(renewalFee),
+        ref: { type: 'renewal_fee', id: String(newLoan.id) },
+        userId,
+      });
     }
 
     return newLoan;

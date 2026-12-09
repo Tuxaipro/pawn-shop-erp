@@ -1,5 +1,6 @@
 import { hashMpin, mpinProblem, normalizeMobile } from './login-credentials.js';
 import { seedCommodityMasters } from './commodity-masters.js';
+import { ensureGlAccounts } from './gl-posting.js';
 import { refreshCommodityIdCache } from './interest.js';
 import { seedInterestSlabsForBranch } from './interest-slabs.js';
 import { basePrisma, prisma } from './prisma.js';
@@ -8,17 +9,8 @@ import { runWithTenant } from './tenant-context.js';
 import { AppError } from '../shared/errors.js';
 import { DEFAULT_TEMPLATES } from '../modules/notifications/templates.js';
 
-export const DEFAULT_GL_ACCOUNTS = [
-  { code: '1000', nameEn: 'Cash', nameTa: 'பணம்', accountType: 'asset' },
-  { code: '1010', nameEn: 'UPI Receipts (Bank)', nameTa: 'UPI வரவு (வங்கி)', accountType: 'asset' },
-  { code: '1100', nameEn: 'Loans Receivable', nameTa: 'கடன் பெறத்தக்கது', accountType: 'asset' },
-  { code: '2100', nameEn: 'Customer Payable', nameTa: 'வாடிக்கையாளர் செலுத்தவேண்டியது', accountType: 'liability' },
-  { code: '3000', nameEn: 'Owner Capital', nameTa: 'உரிமையாளர் மூலதனம்', accountType: 'equity' },
-  { code: '4000', nameEn: 'Interest Income', nameTa: 'வட்டி வருமானம்', accountType: 'income' },
-  { code: '4100', nameEn: 'Penalties Income', nameTa: 'அபராத வருமானம்', accountType: 'income' },
-  { code: '4200', nameEn: 'Auction Charges Income', nameTa: 'விற்பனை கட்டண வருமானம்', accountType: 'income' },
-  { code: '5000', nameEn: 'Interest Expense', nameTa: 'வட்டி செலவு', accountType: 'expense' },
-] as const;
+// The chart of accounts lives in gl-accounts.ts; re-exported for the seed scripts.
+export { DEFAULT_GL_ACCOUNTS } from './gl-accounts.js';
 
 /** WhatsApp message templates every new shop starts with (drafts until approved by Meta). */
 export const DEFAULT_NOTIFICATION_TEMPLATES = DEFAULT_TEMPLATES.map((t) => ({
@@ -102,13 +94,7 @@ export async function provisionTenant(input: ProvisionTenantInput) {
     await refreshCommodityIdCache();
     await seedInterestSlabsForBranch(branch.id);
 
-    for (const a of DEFAULT_GL_ACCOUNTS) {
-      await prisma.glAccount.upsert({
-        where: { branchId_code: { branchId: branch.id, code: a.code } },
-        update: {},
-        create: { branchId: branch.id, ...a },
-      });
-    }
+    await ensureGlAccounts(branch.id);
     for (const t of DEFAULT_NOTIFICATION_TEMPLATES) {
       await prisma.notificationTemplate.upsert({
         where: { tenantId_key: { tenantId, key: t.key } },

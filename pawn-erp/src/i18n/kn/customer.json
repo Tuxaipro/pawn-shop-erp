@@ -99,21 +99,21 @@
       "name": "ಹೆಸರು",
       "father_husband": "ತಂದೆ/ಪತಿ",
       "status": "ಸ್ಥಿತಿ",
-      "town": "Town",
-      "open_loans": "Open loans",
+      "town": "ಊರು",
+      "open_loans": "ತೆರೆದ ಸಾಲಗಳು",
       "kyc": "KYC",
-      "last_visit": "Last visit"
+      "last_visit": "ಕೊನೆಯ ಭೇಟಿ"
     },
     "status": {
       "active": "ಸಕ್ರಿಯ"
     },
-    "chip_all": "All",
-    "chip_open_loans": "With open loans",
-    "chip_kyc_incomplete": "KYC incomplete",
-    "chip_watchlist": "Watch-list",
-    "chip_no_whatsapp": "WhatsApp not opted in",
-    "kyc_done": "Done",
-    "kyc_missing": "Incomplete"
+    "chip_all": "ಎಲ್ಲ",
+    "chip_open_loans": "ತೆರೆದ ಸಾಲ ಇರುವವರು",
+    "chip_kyc_incomplete": "KYC ಅಪೂರ್ಣ",
+    "chip_watchlist": "ಗಮನ ಪಟ್ಟಿ",
+    "chip_no_whatsapp": "WhatsApp ಒಪ್ಪಿಗೆ ಇಲ್ಲ",
+    "kyc_done": "ಪೂರ್ಣ",
+    "kyc_missing": "ಅಪೂರ್ಣ"
   },
   "aadhaar": {
     "replace": "ಬದಲಿಸಿ",
@@ -138,6 +138,28 @@
     "use": "ಈ ಸಹಿ ಬಳಸಿ",
     "clear": "ಅಳಿಸಿ",
     "cancel": "ರದ್ದುಮಾಡಿ"
+  },
+  "profile": {
+    "since": "{{date}} ರಿಂದ ಗ್ರಾಹಕರು · ID {{id}}",
+    "edit": "ಬದಲಿಸಿ",
+    "loans": "ಸಾಲಗಳು",
+    "net_g": "ನಿವ್ವಳ (ಗ್ರಾಂ)",
+    "no_loans": "ಇನ್ನೂ ಯಾವುದೇ ಅಡವು ಇಲ್ಲ.",
+    "kyc_documents": "KYC ದಾಖಲೆಗಳು",
+    "document": "ದಾಖಲೆ",
+    "detail": "ವಿವರ",
+    "verified": "ಪರಿಶೀಲಿಸಲಾಗಿದೆ",
+    "missing": "ಇಲ್ಲ",
+    "not_given": "ನೀಡಿಲ್ಲ",
+    "on_file": "ದಾಖಲೆಯಲ್ಲಿದೆ",
+    "not_captured": "ಸಂಗ್ರಹಿಸಿಲ್ಲ",
+    "summary": "ಸಾರಾಂಶ",
+    "open_loans": "ತೆರೆದ ಸಾಲಗಳು",
+    "gold_pledged": "ಅಡವಿಟ್ಟ ಚಿನ್ನ",
+    "all_loans": "ಎಲ್ಲಾ ಅಡವುಗಳು",
+    "watch_list": "ಗಮನ ಪಟ್ಟಿ",
+    "yes": "ಹೌದು",
+    "no": "ಇಲ್ಲ"
   },
   "statement": {
     "tab": "ಖಾತೆ ವಿವರಣೆ",

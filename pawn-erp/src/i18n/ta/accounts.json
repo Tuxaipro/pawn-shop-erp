@@ -118,25 +118,25 @@
   },
   "close": {
     "count_title": "பெட்டியை எண்ணுங்கள்",
-    "note": "நோட்டு",
+    "note": "ரூபாய் நோட்டு",
     "count": "எண்ணிக்கை",
     "amount": "தொகை",
     "expenses_title": "இன்றைய செலவுகள்",
-    "item": "Item",
-    "no_expenses": "No expenses entered today.",
-    "add_expense": "Add expense",
+    "item": "செலவு விவரம்",
+    "no_expenses": "இன்று எந்தச் செலவும் பதியவில்லை.",
+    "add_expense": "செலவு சேர்",
     "today": "இன்று",
     "received": "பெற்றது",
-    "paid_out": "Paid out (loans + expenses)",
+    "paid_out": "கொடுத்தது (கடன்கள் + செலவுகள்)",
     "expected": "பெட்டியில் இருக்க வேண்டியது",
     "counted": "எண்ணியது",
     "difference": "வித்தியாசம்",
     "balanced": "சரியாக உள்ளது",
-    "extra": "Extra cash in the drawer — add a note",
-    "short": "Cash short — add a note",
+    "extra": "பெட்டியில் கூடுதல் பணம் — குறிப்பு எழுதவும்",
+    "short": "பணம் குறைகிறது — குறிப்பு எழுதவும்",
     "close_button": "நாளை முடித்து உரிமையாளருக்கு அனுப்பு",
-    "close_hint": "The owner gets the day summary on WhatsApp. A difference needs a note before closing.",
-    "limit": "Cash limit {{limit}}"
+    "close_hint": "நாள் சுருக்கம் உரிமையாளருக்கு WhatsApp-ல் போகும். வித்தியாசம் இருந்தால் நாளை முடிக்கும் முன் குறிப்பு எழுத வேண்டும்.",
+    "limit": "பண வரம்பு {{limit}}"
   },
   "cash": {
     "drawer_only": "கல்லாப்பெட்டி மட்டும்",
@@ -167,7 +167,8 @@
     "reason_placeholder": "எ.கா. நேற்றைய எண்ணிக்கையில் ₹10 நாணயம் குறைவு",
     "save_adjustment": "சரிசெய்தலைச் சேமி",
     "adjust_owner_only": "உரிமையாளர் அல்லது கிளை மேலாளர் மட்டுமே ரொக்க சரிசெய்தலைப் பதிவு செய்ய முடியும்.",
-    "no_adjustments": "இந்தத் தேதியில் சரிசெய்தல்கள் இல்லை."
+    "no_adjustments": "இந்தத் தேதியில் சரிசெய்தல்கள் இல்லை.",
+    "bank_loan_cash": "வங்கிக் கடன் திருப்பிச் செலுத்தியது (ரொக்கம்)"
   },
   "ledger_types": {
     "income": "வருமானம்",
@@ -183,6 +184,7 @@
     "vault_in": "கல்லாப்பெட்டி → பெட்டகம்",
     "vault_out": "பெட்டகம் → கல்லாப்பெட்டி",
     "adjustment": "ரொக்க சரிசெய்தல்",
-    "vendor_payment": "விற்பனையாளர் செலுத்துதல்"
+    "vendor_payment": "விற்பனையாளர் செலுத்துதல்",
+    "bank_loan_repayment": "வங்கிக் கடன் திருப்பிச் செலுத்துதல்"
   }
 }

@@ -8,6 +8,8 @@
  * - 02:30 IST daily: follow-up risk score for every open pledge;
  * - every 15 minutes (SaaS with a control plane): refresh each shop's plan and status.
  * Each job runs once per shop inside that shop's tenant scope.
+ * When a run changes data, one small change event per shop goes out over Postgres NOTIFY
+ * (modules/events/pg-bridge.ts) so the API processes refresh that shop's open screens.
  */
 import 'dotenv/config';
 import PgBoss from 'pg-boss';
@@ -20,6 +22,9 @@ import { refreshRiskScores } from './modules/risk/risk.service.js';
 import { callControlPlane, controlPlaneConfigured } from './lib/control-plane.js';
 import { applyEntitlements, type SignedEntitlements } from './lib/entitlements.js';
 import { isOnPrem } from './lib/deployment.js';
+import { publishChange } from './modules/events/event-bus.js';
+import { bridgeReady, startPgBridge } from './modules/events/pg-bridge.js';
+import { JOB_ENTITIES, planChanged } from './modules/events/job-events.js';
 
 const JOBS = {
   send: 'notifications-send',
@@ -34,29 +39,38 @@ async function syncEntitlements() {
   if (isOnPrem() || !controlPlaneConfigured()) return;
   const tenants = await basePrisma.tenant.findMany({
     where: { status: { in: ['active', 'read_only', 'suspended'] } },
-    select: { slug: true },
+    select: { id: true, slug: true, entitlements: true },
   });
   for (const t of tenants) {
     try {
       const file = await callControlPlane<SignedEntitlements>('GET', `/v1/erp/tenants/${t.slug}/entitlements`);
-      await applyEntitlements(t.slug, file);
+      const r = await applyEntitlements(t.slug, file);
+      const before = (t.entitlements as SignedEntitlements | null)?.payload;
+      announce(t.id, JOB_ENTITIES.plan(r.applied && planChanged(before, file.payload)));
     } catch (e) {
       console.warn(`[worker] entitlements for ${t.slug}:`, (e as Error).message);
     }
   }
 }
 
-async function forEachShop(label: string, fn: () => Promise<unknown>) {
+/** One change event for a shop (whole shop, no row data) after a job run changed something. */
+function announce(tenantId: number, entities: string[]) {
+  if (entities.length) publishChange({ tenantId, branchId: null, entities });
+}
+
+/** Runs `fn` in each shop's scope; `changed` turns its result into entities to announce. */
+async function forEachShop<T>(label: string, fn: () => Promise<T>, changed?: (result: T) => string[]) {
   const tenants = await basePrisma.tenant.findMany({
     where: { status: { in: ['active', 'read_only'] } },
     select: { id: true },
   });
   for (const t of tenants) {
     try {
-      await runWithTenant(t.id, async () => {
+      const result = await runWithTenant(t.id, async () => {
         await ensureCommodityIdCache();
-        await fn();
+        return fn();
       });
+      if (changed) announce(t.id, changed(result));
     } catch (e) {
       console.error(`[worker] ${label} failed for shop ${t.id}:`, e);
     }
@@ -89,6 +103,9 @@ async function main() {
   const boss = new PgBoss({ connectionString: process.env.DATABASE_URL!, schema: 'pgboss' });
   boss.on('error', (e) => console.error('[worker] pg-boss', e));
   await boss.start();
+  // Live updates: job changes reach the API processes over Postgres NOTIFY.
+  startPgBridge();
+  if (!(await bridgeReady())) console.warn('[worker] live-update bridge not connected; open screens refresh on their slow poll.');
 
   for (const name of Object.values(JOBS)) await boss.createQueue(name);
   await boss.schedule(JOBS.send, '* * * * *');
@@ -96,12 +113,12 @@ async function main() {
   await boss.schedule(JOBS.atRisk, '15 8 * * *', {}, { tz: 'Asia/Kolkata' });
 
   await boss.work(JOBS.send, async () =>
-    forEachShop('send', () => processPendingNotifications())
+    forEachShop('send', () => processPendingNotifications(), JOB_ENTITIES.send)
   );
-  await boss.work(JOBS.reminders, async () => forEachShop('reminders', () => queueInterestDueReminders()));
-  await boss.work(JOBS.atRisk, async () => forEachShop('at-risk', () => queueMarginAlerts()));
+  await boss.work(JOBS.reminders, async () => forEachShop('reminders', () => queueInterestDueReminders(), JOB_ENTITIES.queued));
+  await boss.work(JOBS.atRisk, async () => forEachShop('at-risk', () => queueMarginAlerts(), JOB_ENTITIES.queued));
   await boss.schedule(JOBS.riskScores, '30 2 * * *', {}, { tz: 'Asia/Kolkata' });
-  await boss.work(JOBS.riskScores, async () => forEachShop('risk-scores', () => refreshRiskScores()));
+  await boss.work(JOBS.riskScores, async () => forEachShop('risk-scores', () => refreshRiskScores(), JOB_ENTITIES.riskScores));
   await boss.schedule(JOBS.entitlements, '*/15 * * * *');
   await boss.work(JOBS.entitlements, async () => syncEntitlements());
 

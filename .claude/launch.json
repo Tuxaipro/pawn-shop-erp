@@ -6,6 +6,11 @@
       "runtimeExecutable": "cmd",
       "runtimeArgs": ["/c", "set ERP_APP_URL=http://{slug}.localhost:5174&& set TRUST_PROXY=1&& npm run dev"],
       "port": 5174
+    },
+    {
+      "name": "pawn-erp-running",
+      "url": "http://demo-business.localhost:5174",
+      "port": 5174
     }
   ]
 }

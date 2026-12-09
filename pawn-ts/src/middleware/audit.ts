@@ -30,10 +30,18 @@ export function auditMiddleware(req: Request, res: Response, next: NextFunction)
   next();
 }
 
-function sanitizeBody(body: unknown): unknown {
-  if (!body || typeof body !== 'object') return body;
-  const copy = { ...(body as Record<string, unknown>) };
-  if ('password' in copy) copy.password = '[redacted]';
-  if ('passwordHash' in copy) copy.passwordHash = '[redacted]';
+/**
+ * Field names never written to the audit log: PINs (security PIN, MPIN), passwords, OTPs,
+ * tokens and secrets (e.g. the WhatsApp access token), and Aadhaar numbers (encrypted at rest).
+ */
+const SECRET_KEY = /(pin|password|passwordhash|otp|token|secret|apikey|aadhaar\w*)$/i;
+
+export function sanitizeBody(body: unknown, depth = 0): unknown {
+  if (!body || typeof body !== 'object' || depth > 5) return body;
+  if (Array.isArray(body)) return body.map((v) => sanitizeBody(v, depth + 1));
+  const copy: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(body as Record<string, unknown>)) {
+    copy[k] = SECRET_KEY.test(k) && v != null && v !== '' ? '[redacted]' : sanitizeBody(v, depth + 1);
+  }
   return copy;
 }
