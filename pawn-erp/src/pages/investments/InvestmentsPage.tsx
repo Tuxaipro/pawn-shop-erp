@@ -12,7 +12,7 @@ import { formatDateIN } from '../../lib/formatDate';
 import { Field, Input, Select } from '../../components/ui/Input';
 
 function formatMoney(value: number) {
-  return `₹${value.toLocaleString('en-IN')}`;
+  return `${value < 0 ? '-' : ''}₹${Math.abs(value).toLocaleString('en-IN')}`;
 }
 
 export function InvestmentsPage() {

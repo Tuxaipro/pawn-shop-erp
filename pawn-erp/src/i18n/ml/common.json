@@ -260,7 +260,7 @@
     "kpi_loans_today_sub_one": "{{count}} പണയം · {{weight}} g സ്വർണം",
     "kpi_loans_today_sub_other": "{{count}} പണയങ്ങൾ · {{weight}} g സ്വർണം",
     "kpi_collected": "ഇന്ന് ശേഖരിച്ചത്",
-    "kpi_collected_sub": "Interest {{interest}} · part payments {{part}}",
+    "kpi_collected_sub": "പലിശ {{interest}} · മുതലും അടച്ചുതീർക്കലും {{part}}",
     "kpi_outstanding": "ബാക്കി വായ്പകൾ",
     "kpi_outstanding_sub_one": "{{count}} തുറന്ന പണയം",
     "kpi_outstanding_sub_other": "{{count}} തുറന്ന പണയങ്ങൾ",

@@ -13,7 +13,7 @@ import { DataTable, TableCard, TBody, TD, TH, THead } from '../../components/ui/
 type Tab = 'trial' | 'accounts' | 'journal' | 'sub-ledger';
 
 function formatMoney(value: number) {
-  return `₹${value.toLocaleString('en-IN')}`;
+  return `${value < 0 ? '-' : ''}₹${Math.abs(value).toLocaleString('en-IN')}`;
 }
 
 export function GlPage() {

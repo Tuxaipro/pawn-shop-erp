@@ -23,7 +23,7 @@ import { DataTable, TableCard, TBody, TD, TH, THead } from '../../components/ui/
 type Tab = 'book' | 'close' | 'safe' | 'transfers';
 
 function formatMoney(value: number) {
-  return `₹${value.toLocaleString('en-IN')}`;
+  return `${value < 0 ? '-' : ''}₹${Math.abs(value).toLocaleString('en-IN')}`;
 }
 
 function DenominationCountGrid({

@@ -45,6 +45,30 @@ export async function listOpeningEquity() {
   });
 }
 
+/**
+ * Opening figures saved before saves posted to the GL get their entry once (runDataMigrations,
+ * per shop). A branch whose figures already have any opening-equity entry is skipped.
+ */
+export async function postMissingOpeningEquity() {
+  let posted = 0;
+  for (const r of await prisma.openingEquity.findMany()) {
+    const ref = { type: 'opening_equity', id: String(r.branchId) };
+    const has = await prisma.journalEntry.count({ where: { branchId: r.branchId, referenceType: ref.type, referenceId: ref.id } });
+    if (has > 0) continue;
+    const lines = openingEquityLines(dec(r.openingCapital), dec(r.retainedEarnings));
+    if (lines.length === 0) continue;
+    await postAppJournal(prisma, {
+      branchId: r.branchId,
+      date: r.asOfDate,
+      description: 'Opening capital and earlier years profit (from settings, saved before GL postings)',
+      lines,
+      ref,
+    });
+    posted++;
+  }
+  return posted;
+}
+
 export async function setOpeningEquity(branchId: number, input: OpeningEquityInput, userId: number) {
   const branch = await prisma.branch.findFirst({ where: { id: branchId }, select: { id: true } });
   if (!branch) throw new AppError(404, 'NOT_FOUND', 'Branch not found');

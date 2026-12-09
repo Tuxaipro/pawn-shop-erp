@@ -511,7 +511,7 @@
         "User signs in with email and password; can switch UI language."
       ],
       "example_title": "New cashier account",
-      "example": "cashier@pawn.local, role Cashier — can create loans and part payments but cannot change roles or organization settings.",
+      "example": "Mobile 98XXXXXXXX, role Cashier — signs in with mobile number and MPIN; can create loans and part payments but cannot change roles or shop settings.",
       "tips": [
         "Use strong passwords in production.",
         "Deactivate users who leave instead of sharing admin login."
@@ -526,7 +526,7 @@
         "Save — applies on next login for users with that role."
       ],
       "example_title": "Restrict auction access",
-      "example": "Cashier role: Loans ✓, Renewals ✓, Auctions ✗ — only Manager and Super Admin can open Auction screen.",
+      "example": "Cashier role: Loans ✓, Renewals ✓, Auctions ✗ — only the Branch manager and the Owner can open the Auctions screen.",
       "tips": [
         "Super Admin bypasses all checks.",
         "Review after adding new modules."

@@ -301,8 +301,8 @@
     "chip_followup": "ఫాలో-అప్"
   },
   "summary": {
-    "gold_value": "బంగారం విలువ ({{weight}} g నికరం)",
-    "silver_value": "వెండి విలువ ({{weight}} g నికరం)",
+    "gold_value": "బంగారం విలువ ({{weight}} గ్రా నికరం)",
+    "silver_value": "వెండి విలువ ({{weight}} గ్రా నికరం)",
     "eligible": "{{cap}}% వద్ద అర్హత",
     "ltv_of_limit": "{{cap}}% పరిమితిలో {{pct}}%",
     "scheme": "వడ్డీ పథకం",

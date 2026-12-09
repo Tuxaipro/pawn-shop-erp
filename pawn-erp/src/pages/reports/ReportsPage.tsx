@@ -57,7 +57,7 @@ const REPORTS: {
 ];
 
 function formatMoney(value: number) {
-  return `₹${value.toLocaleString('en-IN')}`;
+  return `${value < 0 ? '-' : ''}₹${Math.abs(value).toLocaleString('en-IN')}`;
 }
 
 const DATE_TIME_KEYS = new Set(['dateTime', 'createdOn', 'updatedOn', 'timestamp']);

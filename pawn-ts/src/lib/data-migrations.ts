@@ -15,7 +15,17 @@ export async function runDataMigrations(log: (msg: string) => void = console.log
   await extraMasters(log);
   await glAccounts(log);
   await openingBankBorrowings(log);
+  await openingEquityJournals(log);
   await redactAuditSecrets(log);
+}
+
+/** Opening capital saved before saves posted to the GL gets its entry (needs 3000/3100/3900 from glAccounts). */
+export async function openingEquityJournals(log: (msg: string) => void) {
+  const { postMissingOpeningEquity } = await import('../modules/settings/opening-equity.service.js');
+  const tenants = await basePrisma.tenant.findMany({ select: { id: true } });
+  let posted = 0;
+  for (const t of tenants) await runWithTenant(t.id, async () => (posted += await postMissingOpeningEquity()));
+  log(`Opening capital: ${posted} GL entr${posted === 1 ? 'y' : 'ies'} posted for figures saved earlier.`);
 }
 
 /**
