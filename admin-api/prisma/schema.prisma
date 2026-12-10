@@ -99,6 +99,10 @@ model Client {
   state          String    @db.VarChar(40)
   language       String    @default("en") @db.VarChar(5)
   gstin          String?   @db.VarChar(15)
+  /// When the owner ticked "I agree" to the terms, privacy and refund policies at sign-up
+  termsAcceptedAt DateTime? @map("terms_accepted_at")
+  /// Version of the policies they agreed to (TERMS_VERSION in public.routes.ts)
+  termsVersion   String?   @map("terms_version") @db.VarChar(20)
   /// saas | onprem
   deployment     String    @default("saas") @db.VarChar(10)
   /// pending_payment | provisioning | active | past_due | read_only | suspended | cancelled

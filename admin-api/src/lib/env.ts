@@ -35,6 +35,8 @@ export const env = {
       supportEmail: process.env.SUPPORT_EMAIL ?? '',
       /** Not GST-registered yet: payment receipts, no GST. */
       gstin: process.env.COMPANY_GSTIN ?? '',
+      /** Named on the privacy and grievance pages (DPDP Act / IT Rules). */
+      grievanceOfficer: process.env.GRIEVANCE_OFFICER_NAME ?? '',
     };
   },
 };

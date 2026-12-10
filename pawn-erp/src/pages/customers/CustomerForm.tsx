@@ -269,6 +269,7 @@ export function CustomerForm({
                   />
                 )}
                 <p className="mt-1 text-xs text-zinc-500">{t('aadhaar.stored_encrypted')}</p>
+                <p className="mt-1 text-xs text-zinc-500">{t('aadhaar.consent_note')}</p>
               </Field>
               <Field label={t('fields.pan')}>
                 <Input

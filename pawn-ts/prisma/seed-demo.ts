@@ -25,6 +25,7 @@ import { DEFAULT_GL_ACCOUNTS } from '../src/lib/tenant-provisioning.js';
 import { packetCode } from '../src/lib/packet-code.js';
 import { buildLoanInterestCalc } from '../src/lib/loan-helper.js';
 import { addCalendarDays, parseDateOnly, todayInIndia } from '../src/lib/loan-dates.js';
+import { refuseOnProduction } from './seed-guard.js';
 
 /** MPIN for every demo login (local and test use only). */
 export const DEMO_MPIN = '482916';
@@ -587,6 +588,7 @@ Demo logins (MPIN ${DEMO_MPIN}), at http://<shop-id>.localhost:5174:`);
 
 const isMain = process.argv[1]?.replace(/\\/g, '/').endsWith('prisma/seed-demo.ts');
 if (isMain) {
+  refuseOnProduction('db:seed-demo');
   const { values } = parseArgs({ options: { shop: { type: 'string', multiple: true } } });
   seedDemo(values.shop)
     .catch((e) => {

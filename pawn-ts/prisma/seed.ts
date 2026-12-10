@@ -5,6 +5,7 @@ import { DEFAULT_GL_ACCOUNTS, DEFAULT_NOTIFICATION_TEMPLATES } from '../src/lib/
 import { refreshCommodityIdCache } from '../src/lib/interest.js';
 import { seedInterestSlabsForBranch } from '../src/lib/interest-slabs.js';
 import { seedCommodityMasters, type CommodityMasterSeedResult } from './seed-commodity-masters.js';
+import { refuseOnProduction } from './seed-guard.js';
 
 
 async function seedOrganization() {
@@ -243,6 +244,7 @@ async function seedTenant() {
 }
 
 async function main() {
+  refuseOnProduction('db:seed');
   const tenant = await ensureDefaultTenant();
   await runWithTenant(tenant.id, seedTenant);
   console.log(`Seed completed. Logins for http://default.localhost:5174 (MPIN ${DEV_MPIN}):`);

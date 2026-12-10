@@ -122,6 +122,7 @@
     "undo": "Undo",
     "new_number": "New 12-digit number",
     "stored_encrypted": "Stored encrypted; only the last 4 digits are shown.",
+    "consent_note": "Take Aadhaar only with the customer's consent, for KYC. Tell them why it is needed; any copy you keep should hide the first 8 digits.",
     "twelve_digits": "Aadhaar must be 12 digits.",
     "show_full": "Show full number",
     "reveal_reason": "Reason for viewing the full Aadhaar number (recorded in the audit log):"

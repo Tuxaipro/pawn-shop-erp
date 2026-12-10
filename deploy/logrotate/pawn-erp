@@ -1,0 +1,16 @@
+# PM2 app logs (ecosystem.config.cjs). Install:
+#   sudo cp deploy/logrotate/pawn-erp /etc/logrotate.d/pawn-erp
+#   sudo logrotate -d /etc/logrotate.d/pawn-erp     # dry run
+# copytruncate: PM2 keeps the files open, so they are copied then truncated (no restart needed).
+# Use this OR pm2-logrotate (see ecosystem.config.cjs), not both.
+/var/log/pawn-erp/*.log {
+    daily
+    rotate 14
+    maxsize 50M
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+    dateext
+}

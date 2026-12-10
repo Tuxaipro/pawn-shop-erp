@@ -29,6 +29,9 @@ async function fillContact() {
       el.href = el.dataset.phone === 'wa' ? `https://wa.me/${c.phone.replace(/\D/g, '')}` : `tel:${c.phone}`;
     });
     $$('[data-company]').forEach((el) => (el.textContent = c.company));
+    $$('[data-phone-text]').forEach((el) => (el.textContent = c.phone && !c.phone.startsWith('[') ? c.phone : el.textContent));
+    $$('[data-address]').forEach((el) => (el.textContent = c.address && !c.address.startsWith('[') ? c.address : el.textContent));
+    $$('[data-grievance]').forEach((el) => (el.textContent = c.grievanceOfficer || el.textContent));
   } catch (e) {
     /* offline: keep defaults */
   }

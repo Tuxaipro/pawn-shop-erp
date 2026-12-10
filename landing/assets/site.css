@@ -205,3 +205,14 @@ label.plan-card:has(input:checked) .pc-btn::after { content: 'Selected'; backgro
   .auth-side { padding: 24px; }
 }
 .mobile-row .btn { white-space: nowrap; }
+
+/* Sign-up consent and policy pages */
+.agree { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--muted); margin: 4px 0 12px; }
+.agree input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+.legal { max-width: 760px; margin: 0 auto; padding: 40px 20px 64px; }
+.legal h1 { font-size: 32px; margin: 0 0 6px; }
+.legal h2 { font-size: 20px; margin: 32px 0 8px; }
+.legal p, .legal li { color: var(--muted); font-size: 15px; }
+.legal .updated { font-size: 13px; color: var(--muted); margin-bottom: 24px; }
+.legal .note { background: #FFF8E6; border: 1px solid #F1D48A; border-radius: 10px; padding: 12px 14px; font-size: 14px; color: var(--ink); }
+.legal-links a { margin-right: 14px; }

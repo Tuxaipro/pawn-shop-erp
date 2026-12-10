@@ -8,6 +8,12 @@
       "port": 5174
     },
     {
+      "name": "admin-api-local",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "admin-api", "run", "dev"],
+      "port": 3010
+    },
+    {
       "name": "pawn-erp-running",
       "url": "http://demo-business.localhost:5174",
       "port": 5174

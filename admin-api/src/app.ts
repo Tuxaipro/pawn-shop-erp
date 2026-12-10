@@ -17,6 +17,15 @@ import { sendSuccess } from './lib/response.js';
 export function createApp() {
   const app = express();
   app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+  // Basic security headers (nginx may add the same; kept here for direct access too).
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (process.env.NODE_ENV === 'production') res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+    next();
+  });
   const origins = (process.env.CORS_ORIGINS ?? 'http://localhost:5175,http://localhost:3010').split(',').map((s) => s.trim());
   app.use('/v1/admin', cors({ origin: origins }));
   app.use('/v1/public', cors({ origin: origins }));

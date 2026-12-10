@@ -11,6 +11,7 @@
 import 'dotenv/config';
 import { hashMpin } from '../lib/mpin.js';
 import { prisma } from '../lib/prisma.js';
+import { refuseOnProduction } from './seed-guard.js';
 import { addDays, addMonths, todayIST } from '../lib/dates.js';
 import { activateClient, currentPlan, nextReceiptNumber } from '../billing/billing.service.js';
 
@@ -31,6 +32,7 @@ const LEADS = [
 ] as const;
 
 async function main() {
+  refuseOnProduction('seed:demo');
   const mpinHash = await hashMpin(DEMO_MPIN);
   const today = todayIST();
 

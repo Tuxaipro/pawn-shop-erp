@@ -81,8 +81,16 @@ publicRouter.get('/plans', async (_req, res, next) => {
 });
 
 publicRouter.get('/contact', (_req, res) => {
-  sendSuccess(res, { phone: env.company.supportPhone, company: env.company.name });
+  sendSuccess(res, {
+    phone: env.company.supportPhone,
+    company: env.company.name,
+    address: env.company.address,
+    grievanceOfficer: env.company.grievanceOfficer,
+  });
 });
+
+/** Version of the terms, privacy and refund pages; change it when their wording changes. */
+const TERMS_VERSION = '2026-12-10';
 
 // ─── demo request → CRM ────────────────────────────────────────────────────
 
@@ -164,8 +172,12 @@ publicRouter.post('/signup', limit(10, 3_600_000), async (req, res, next) => {
         mpinConfirm: z.string().max(10).optional(),
         state: z.enum(STATES),
         branches: z.coerce.number().int().positive().max(200).default(1),
+        acceptTerms: z.boolean().optional(),
       })
       .parse(req.body);
+    if (b.acceptTerms !== true) {
+      throw new AppError(422, 'TERMS_NOT_ACCEPTED', 'Please agree to the Terms of Service, Privacy Policy and Refund Policy to continue');
+    }
     const mobile = normalizeMobile(b.mobile);
     if (!mobile) throw new AppError(422, 'VALIDATION_ERROR', 'Enter a 10-digit mobile number');
     const problem = mpinProblem(b.mpin);
@@ -188,6 +200,8 @@ publicRouter.post('/signup', limit(10, 3_600_000), async (req, res, next) => {
       branches: b.branches,
       mpinHash,
       signupToken,
+      termsAcceptedAt: new Date(),
+      termsVersion: TERMS_VERSION,
     };
     const client = existing
       ? await prisma.client.update({ where: { id: existing.id }, data })

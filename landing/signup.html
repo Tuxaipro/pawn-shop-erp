@@ -48,6 +48,7 @@
           <div class="hint">Sets the receipt language and state register; you can change it later.</div></div>
         <div class="field"><label for="branches">Number of branches</label><input id="branches" type="number" min="1" value="1" required /></div>
       </div>
+      <label class="agree"><input type="checkbox" id="agree" required /> <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>, <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="/refund" target="_blank" rel="noopener">Refund &amp; Cancellation Policy</a>.</span></label>
       <p class="error" id="e1" role="alert"></p>
       <button class="btn primary wide" type="submit">Continue to plans</button>
     </form>
@@ -166,10 +167,12 @@
       const pinProblem = mpinProblem(mpin);
       if (pinProblem) { $('#e1').textContent = pinProblem; return; }
       if (mpin !== mpin2) { $('#e1').textContent = 'The two MPINs do not match.'; return; }
+      if (!$('#agree').checked) { $('#e1').textContent = 'Please agree to the Terms of Service, Privacy Policy and Refund Policy to continue.'; return; }
       try {
         const r = await call('/signup', {
           ownerName: $('#ownerName').value, shopName: $('#shopName').value, mobile: $('#mobile').value, otp: $('#otp').value,
           mpin, mpinConfirm: mpin2, state: $('#state').value, branches: Number($('#branches').value || 1),
+          acceptTerms: true,
         });
         token = r.token;
         sessionStorage.setItem('pe_signup', token);

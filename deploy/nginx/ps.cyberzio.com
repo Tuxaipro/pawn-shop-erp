@@ -6,6 +6,13 @@ server {
 
     client_max_body_size 10M;
 
+    # Security headers. A location with its own add_header drops these, so the asset location
+    # below repeats nosniff. HSTS without includeSubDomains (other *.cyberzio.com hosts).
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header X-Frame-Options SAMEORIGIN always;
+
     location / {
         try_files $uri $uri/ /index.html;
     }
@@ -18,6 +25,8 @@ server {
         expires 30d;
         access_log off;
         add_header Cache-Control "public, max-age=2592000";
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options nosniff always;
         try_files $uri =404;
     }
 

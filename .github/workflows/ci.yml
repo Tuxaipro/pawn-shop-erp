@@ -1,0 +1,150 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Shop API: type checks, unit tests (they mock the database), build.
+  pawn-ts:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pawn-ts
+    env:
+      # Unit tests never connect; Prisma only needs a well-formed URL.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: pawn-ts/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run typecheck:prisma
+      - run: npm test
+      - run: npm run build
+
+  # Shop web app: i18n check, type check + build (the build script runs tsc --noEmit first).
+  pawn-erp:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pawn-erp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: pawn-erp/package-lock.json
+      - run: npm ci
+      - run: npm run i18n:check
+      - run: npm run build
+
+  # Control plane API: type check, unit tests, build.
+  admin-api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin-api
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: admin-api/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
+
+  # Admin panel: type check + build. No lock file committed yet, so fall back to npm install.
+  admin-web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+      - run: npm run build
+
+  # Migrations on an empty database, schema drift check, and the PostgreSQL integration tests.
+  integration:
+    runs-on: ubuntu-latest
+    needs: [pawn-ts, admin-api]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-dummy-password
+          POSTGRES_DB: pawn_erp_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d pawn_erp_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PAWN_TEST_DB: postgresql://ci:ci-dummy-password@localhost:5432/pawn_erp_test?schema=public
+      ADMIN_TEST_DB: postgresql://ci:ci-dummy-password@localhost:5432/pawn_admin_test?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            pawn-ts/package-lock.json
+            admin-api/package-lock.json
+      - name: Create control-plane test database
+        run: PGPASSWORD=ci-dummy-password psql -h localhost -U ci -d pawn_erp_test -c 'CREATE DATABASE pawn_admin_test'
+      - name: pawn-ts - migrate, drift check, integration tests
+        working-directory: pawn-ts
+        env:
+          DATABASE_URL: ${{ env.PAWN_TEST_DB }}
+          TEST_DATABASE_URL: ${{ env.PAWN_TEST_DB }}
+        run: |
+          npm ci
+          npx tsx src/cli/migrate.ts
+          npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+          npm run test:integration
+      - name: admin-api - migrate, integration tests
+        working-directory: admin-api
+        env:
+          DATABASE_URL: ${{ env.ADMIN_TEST_DB }}
+          TEST_DATABASE_URL: ${{ env.ADMIN_TEST_DB }}
+        run: |
+          npm ci
+          npx prisma migrate deploy
+          npm run test:integration
+
+  # Images build (not pushed).
+  docker:
+    runs-on: ubuntu-latest
+    needs: [pawn-ts, pawn-erp, admin-api, admin-web]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - run: docker build -t pawn-erp-api ./pawn-ts
+      - run: docker build -t pawn-erp-web ./pawn-erp
+      - run: docker build --build-context landing=./landing -t pawn-admin-api ./admin-api
+      - run: docker build -t pawn-admin-web ./admin-web

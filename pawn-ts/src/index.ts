@@ -10,10 +10,13 @@ import { apiRouter } from './routes/index.js';
 import { internalRouter } from './modules/internal/internal.routes.js';
 import { portalRouter } from './modules/portal/portal.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { securityHeaders } from './middleware/securityHeaders.js';
 import { corsOrigin, hostShopMiddleware } from './lib/shop-host.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3002);
+app.disable('x-powered-by');
+app.use(securityHeaders);
 
 // Behind a reverse proxy (nginx, Caddy, a load balancer): trust its X-Forwarded-* headers.
 const trustProxy = process.env.TRUST_PROXY?.trim();
@@ -51,6 +54,9 @@ async function start() {
   const mode = getDeploymentMode();
   const licence = loadLicenceStatus(mode === 'onprem');
   console.log(`Deployment mode: ${mode}; licence: ${licence.state}`);
+  if (process.env.NODE_ENV === 'production' && !process.env.ADMIN_SECURITY_PIN) {
+    console.warn('ADMIN_SECURITY_PIN is not set: actions that need the security PIN are blocked until it is.');
+  }
   if (licence.state === 'invalid' || licence.state === 'expired') {
     console.warn('Licence problem:', licence.state === 'invalid' ? licence.reason : `expired ${licence.daysOver} day(s) ago`);
   }
