@@ -1,9 +1,10 @@
 /**
  * A copy of the pawn ticket as a PDF, for download from the app and the customer portal.
  *
- * English only (the printed ticket at the counter stays the legal original, in the receipt
- * language). Amounts use "Rs." because the built-in PDF fonts have no rupee sign. The QR code
- * holds only the packet code, never customer details. The mobile number is partly hidden.
+ * Labels are in English (the printed ticket at the counter stays the legal original, in the
+ * receipt language). Names, addresses and items print in whatever script they were entered in,
+ * with embedded fonts (see pdf-fonts.ts), and amounts use the rupee sign. The QR code holds only
+ * the packet code, never customer details. The mobile number is partly hidden.
  */
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
@@ -13,12 +14,10 @@ import { dec } from './loan-helper.js';
 import { prisma } from './prisma.js';
 import { commodityLabel, ensureCommodityIdCache } from './interest.js';
 import { STATES, type StateCode } from './registers.js';
+import { clean, drawText, registerPdfFonts, textHeight, type Weight } from './pdf-fonts.js';
 
-const rs = (n: number) => `Rs. ${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const rs = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const ddmmyyyy = (d: Date) => formatDateOnly(d).split('-').reverse().join('-');
-
-/** Only Latin text renders in the built-in fonts; anything else is dropped. */
-const latin = (s: string | null | undefined) => (s ?? '').replace(/[^\x20-\x7E -ÿ]/g, '').replace(/\s+/g, ' ').trim();
 
 export function maskMobile(m: string | null | undefined) {
   const d = (m ?? '').replace(/\D/g, '');
@@ -47,7 +46,7 @@ export async function pawnTicketPdf(loanId: bigint): Promise<Buffer> {
   const state = b.state && b.state in STATES ? STATES[b.state as StateCode] : null;
   const commodity = commodityLabel(loan.commodityTypeId);
 
-  const doc = new PDFDocument({ size: 'A4', margin: 40, info: { Title: `Pawn ticket ${loan.invoiceNo}`, Author: latin(org?.companyName) } });
+  const doc = new PDFDocument({ size: 'A4', margin: 40, info: { Title: `Pawn ticket ${loan.invoiceNo}`, Author: clean(org?.companyName) } });
   const chunks: Buffer[] = [];
   doc.on('data', (c: Buffer) => chunks.push(c));
   const done = new Promise<Buffer>((resolve, reject) => {
@@ -55,25 +54,31 @@ export async function pawnTicketPdf(loanId: bigint): Promise<Buffer> {
     doc.on('error', reject);
   });
 
+  registerPdfFonts(doc);
   const left = doc.page.margins.left;
   const width = doc.page.width - left - doc.page.margins.right;
 
   // Header
-  doc.font('Helvetica-Bold').fontSize(16).text(latin(org?.companyName) || latin(b.name) || 'Pawn shop', left, 40, { width: width - 110 });
-  doc.font('Helvetica').fontSize(9).fillColor('#334155');
-  const contact = [latin(b.name), latin(b.address), b.phone ? `Phone ${latin(b.phone)}` : ''].filter(Boolean).join(' · ');
-  if (contact) doc.text(contact, { width: width - 110 });
-  if (state || b.licenceNo) doc.text([state?.act, b.licenceNo ? `Licence no. ${latin(b.licenceNo)}` : ''].filter(Boolean).join(' · '), { width: width - 110 });
+  doc.fontSize(16).fillColor('#0f172a');
+  drawText(doc, clean(org?.companyName) || clean(b.name) || 'Pawn shop', 'bold', left, 40, { width: width - 110 });
+  doc.fontSize(9).fillColor('#334155');
+  const contact = [clean(b.name), clean(b.address), b.phone ? `Phone ${clean(b.phone)}` : ''].filter(Boolean).join(' · ');
+  if (contact) drawText(doc, contact, 'regular', undefined, undefined, { width: width - 110 });
+  if (state || b.licenceNo) {
+    drawText(doc, [state?.act, b.licenceNo ? `Licence no. ${clean(b.licenceNo)}` : ''].filter(Boolean).join(' · '), 'regular', undefined, undefined, { width: width - 110 });
+  }
 
   if (loan.packet?.code) {
     const qr = await QRCode.toBuffer(loan.packet.code, { margin: 0, width: 160, errorCorrectionLevel: 'M' });
     doc.image(qr, left + width - 80, 40, { width: 80 });
-    doc.font('Helvetica').fontSize(7).fillColor('#334155').text(loan.packet.code, left + width - 100, 124, { width: 100, align: 'center' });
+    doc.fontSize(7).fillColor('#334155');
+    drawText(doc, loan.packet.code, 'regular', left + width - 100, 124, { width: 100, align: 'center' });
   }
 
   doc.moveDown(1.2);
   let y = Math.max(doc.y, loan.packet?.code ? 140 : doc.y) + 6;
-  doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(12).text('PAWN TICKET - CUSTOMER COPY', left, y, { width, align: 'center' });
+  doc.fillColor('#0f172a').fontSize(12);
+  drawText(doc, 'PAWN TICKET - CUSTOMER COPY', 'bold', left, y, { width, align: 'center' });
   y = doc.y + 8;
 
   // Key facts table
@@ -81,28 +86,31 @@ export async function pawnTicketPdf(loanId: bigint): Promise<Buffer> {
     ['Ticket no.', String(loan.invoiceNo)],
     ['Loan date', ddmmyyyy(loan.loanDate)],
     ['Renewal date', ddmmyyyy(loan.renewalDate)],
-    ['Customer', latin(loan.customer.name) || `Customer ${loan.customer.customerId}`],
-    ['Father / husband', latin(loan.customer.fatherHusbandName)],
-    ['Address', latin(loan.customer.address1)],
+    ['Customer', clean(loan.customer.name) || `Customer ${loan.customer.customerId}`],
+    ['Father / husband', clean(loan.customer.fatherHusbandName)],
+    ['Address', clean(loan.customer.address1)],
     ['Mobile', maskMobile(loan.customer.mobileNo)],
-    ['Loan amount', `${rs(dec(loan.loanAmount))}${loan.loanAmountWords ? `  (${latin(loan.loanAmountWords)})` : ''}`],
+    ['Loan amount', `${rs(dec(loan.loanAmount))}${loan.loanAmountWords ? `  (${clean(loan.loanAmountWords)})` : ''}`],
     ['Interest', `${dec(loan.interest)}% per month`],
   ];
   const labelW = 120;
   doc.fontSize(10);
   for (const [label, value] of rows) {
     if (!value) continue;
-    const h = Math.max(doc.heightOfString(value, { width: width - labelW - 12 }), 12) + 6;
+    const h = Math.max(textHeight(doc, value, 'bold', { width: width - labelW - 12 }), 12) + 6;
     doc.rect(left, y, labelW, h).fillAndStroke('#f1f5f9', '#cbd5e1');
     doc.rect(left + labelW, y, width - labelW, h).stroke('#cbd5e1');
-    doc.fillColor('#334155').font('Helvetica').text(label, left + 6, y + 4, { width: labelW - 12 });
-    doc.fillColor('#0f172a').font('Helvetica-Bold').text(value, left + labelW + 6, y + 4, { width: width - labelW - 12 });
+    doc.fillColor('#334155');
+    drawText(doc, label, 'regular', left + 6, y + 4, { width: labelW - 12 });
+    doc.fillColor('#0f172a');
+    drawText(doc, value, 'bold', left + labelW + 6, y + 4, { width: width - labelW - 12 });
     y += h;
   }
 
   // Items
   y += 14;
-  doc.font('Helvetica-Bold').fontSize(11).fillColor('#0f172a').text(`${commodity} items pledged`, left, y);
+  doc.fontSize(11).fillColor('#0f172a');
+  drawText(doc, `${commodity} items pledged`, 'bold', left, y);
   y = doc.y + 4;
   const cols = [
     { h: '#', w: 22 },
@@ -116,13 +124,15 @@ export async function pawnTicketPdf(loanId: bigint): Promise<Buffer> {
   ];
   const drawRow = (cells: string[], bold: boolean, fill?: string) => {
     let x = left;
-    doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(9);
-    const h = Math.max(...cells.map((c, i) => doc.heightOfString(c, { width: cols[i]!.w - 6 }))) + 6;
+    const weight: Weight = bold ? 'bold' : 'regular';
+    doc.fontSize(9);
+    const h = Math.max(...cells.map((c, i) => textHeight(doc, c || ' ', weight, { width: cols[i]!.w - 6 }))) + 6;
     cells.forEach((c, i) => {
       const w = cols[i]!.w;
       if (fill) doc.rect(x, y, w, h).fillAndStroke(fill, '#cbd5e1');
       else doc.rect(x, y, w, h).stroke('#cbd5e1');
-      doc.fillColor('#0f172a').text(c, x + 3, y + 3, { width: w - 6, align: i >= 3 ? 'right' : 'left' });
+      doc.fillColor('#0f172a');
+      if (c) drawText(doc, c, weight, x + 3, y + 3, { width: w - 6, align: i >= 3 ? 'right' : 'left' });
       x += w;
     });
     y += h;
@@ -134,8 +144,8 @@ export async function pawnTicketPdf(loanId: bigint): Promise<Buffer> {
     drawRow(
       [
         String(i + 1),
-        [latin(it.subCategory.nameEn), latin(it.item.nameEn)].filter(Boolean).join(' - '),
-        commodityLabel(loan.commodityTypeId) === 'Silver' ? '-' : latin(it.purity.nameEng),
+        [clean(it.subCategory.nameEn), clean(it.item.nameEn)].filter(Boolean).join(' - '),
+        commodityLabel(loan.commodityTypeId) === 'Silver' ? '-' : clean(it.purity.nameEng),
         String(it.noOfItems),
         dec(it.grossWeight).toFixed(3),
         dec(it.stoneWeight).toFixed(3),
@@ -148,14 +158,17 @@ export async function pawnTicketPdf(loanId: bigint): Promise<Buffer> {
   drawRow(['', 'Total', '', String(loan.items.reduce((s, i) => s + i.noOfItems, 0)), '', '', '', net.toFixed(3)], true);
 
   y += 16;
-  doc.font('Helvetica').fontSize(8.5).fillColor('#475569').text(
+  doc.fontSize(8.5).fillColor('#475569');
+  drawText(
+    doc,
     'This is a copy of your pawn ticket for your records. Bring the original printed ticket and your ID to the shop to renew or redeem the loan. ' +
       'The QR code shows only the packet number of your sealed items.',
+    'regular',
     left,
     y,
     { width }
   );
-  doc.text(`Generated on ${ddmmyyyy(new Date())}.`, { width });
+  drawText(doc, `Generated on ${ddmmyyyy(new Date())}.`, 'regular', undefined, undefined, { width });
 
   doc.end();
   return done;
